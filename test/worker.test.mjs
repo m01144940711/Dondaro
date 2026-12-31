@@ -1160,7 +1160,7 @@ test("v3.6 شاشة نتيجة عربية منفصلة وضبط شاشات وص�
   // صور بلا تمديد: نسب ثابتة وcover للصور المفردة
   assert.match(page.text, /\.char-face\{[^}]*aspect-ratio:3\/4[^}]*background-size:500% auto/);
   assert.match(page.text, /\.char-card \.cf\{[^}]*aspect-ratio:4\/3[^}]*background-size:500% auto/);
-  assert.match(page.text, /\.dlg-hero\{[^}]*background-size:cover/);
+  assert.match(page.text, /\.dlg-hero\{[^}]*background-size:contain/);
   assert.match(page.text, /\.item-card img\{[^}]*object-fit:cover/);
   assert.doesNotMatch(page.text, /\.char-face\{width:92px;min-height:112px[^}]*background-size:500% 100%/);
   // كتابة مبانٍ بلا خلفية + نهار فقط + خريطة مضيئة بلا تظليم

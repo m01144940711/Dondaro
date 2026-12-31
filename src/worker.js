@@ -2421,7 +2421,7 @@ background:rgba(3,2,6,.55);padding:10px}
 .overlay.open{display:flex}
 .panel{width:min(520px,92vw);max-height:90dvh;overflow:auto;border-radius:18px;border:2px solid rgba(245,197,66,.75);
 background:linear-gradient(180deg,rgba(26,18,14,.97),rgba(12,9,14,.97));box-shadow:0 18px 50px rgba(0,0,0,.8);padding:12px}
-.panel-head{display:flex;align-items:center;gap:10px;margin:-12px -12px 8px;padding:10px 12px 6px;position:sticky;top:-12px;z-index:3;background:linear-gradient(180deg,rgba(26,18,14,.99),rgba(26,18,14,.94))}
+.panel-head{display:flex;align-items:center;gap:10px;margin:-12px -12px 8px;padding:10px 12px 6px;position:relative;top:auto;z-index:3;background:linear-gradient(180deg,rgba(26,18,14,.99),rgba(26,18,14,.94))}
 .panel-head h3{margin:0;color:#ffd968;font-size:18px;flex:1}
 .close-x{width:40px;height:40px;border-radius:50%;border:1px solid #f5c542;background:#2a0d12;color:#ffe9a8;
 font-size:17px;font-weight:800;cursor:pointer;flex:none}
@@ -2472,7 +2472,7 @@ padding:8px 10px;line-height:1.65;font-size:14.5px}
 .item-card b{color:#ffe9a8;font-size:14.5px}
 .item-card small{display:block;color:#bcd2ff;line-height:1.55;margin:2px 0 5px}
 .item-card .gold-btn,.item-card .ghost-btn{width:100%;padding:8px 6px;font-size:13.5px}
-.panel-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;position:sticky;bottom:-12px;z-index:3;background:linear-gradient(180deg,rgba(12,9,14,.92),rgba(12,9,14,.99));padding:8px 0 10px}
+.panel-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;position:static;bottom:auto;z-index:3;background:linear-gradient(180deg,rgba(12,9,14,.92),rgba(12,9,14,.99));padding:8px 0 10px}
 .panel-actions .wide{grid-column:1/-1}
 #listActions .gold-btn{background:linear-gradient(180deg,#8f1220,#5c0a14 60%,#3d060d);color:#ffe9a8;border:1px solid #f5c542;box-shadow:0 4px 14px rgba(160,20,35,.45),inset 0 1px 0 rgba(255,217,104,.5)}
 #listActions .ghost-btn{background:linear-gradient(180deg,#2a0d12,#14060a);color:#ffe9a8;border:1px solid rgba(245,197,66,.8)}
@@ -2647,7 +2647,7 @@ input,select{border-color:var(--don-gold);background:#1c0509;color:var(--don-ink
 .char-card span{overflow-wrap:anywhere;line-height:1.45}
 .items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .item-card img{aspect-ratio:4/3;object-fit:cover;object-position:center}
-.dlg-hero{height:clamp(190px,30dvh,270px);min-height:0;background-size:cover;background-position:center 18%}
+.dlg-hero{height:clamp(190px,30dvh,270px);min-height:0;background-size:contain;background-position:center}
 .dlg-avatar{background-size:500% auto;background-repeat:no-repeat}
 .gang-portrait{width:clamp(84px,26vw,104px);height:auto;aspect-ratio:1;background-size:500% auto;background-repeat:no-repeat}
 .gang-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2665,7 +2665,7 @@ input,select{border-color:var(--don-gold);background:#1c0509;color:var(--don-ink
 .result-metric b{display:block;color:#ffd968;font-size:25px;line-height:1.35;direction:ltr}
 .result-metric small{color:#ffe9a8;font-weight:700}
 .result-note{color:#ffe9a8;line-height:1.65;margin:11px 2px 0}
-#resultOk{width:calc(100% - 8px);min-height:76px;font-size:32px}
+#resultOk{width:100%;min-height:56px;font-size:24px}
 #resultPanel .close-x{width:50px;height:50px;flex:none;font-size:25px;font-weight:900;border:3px solid #f5c542;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 @media (max-width:420px){
  .panel{padding:10px}.panel-head{margin:-10px -10px 8px;padding:9px 10px 5px}
@@ -2705,7 +2705,7 @@ input,select{background:#fffdf4;color:#3a1208;border-color:#c8102e}
 /* v3.10: لوحة حوار ونتيجة بارتفاع ثابت ومكان ثابت — لا قفزة لفوق عند إضافة رسائل */
 #scenarioOverlay .panel,#resultPanel,#listOverlay .panel.dialogue-panel{height:min(calc(100dvh - 16px),780px)}
 #scenarioOverlay .panel-scroll,#resultPanel .panel-scroll,#listOverlay .panel.dialogue-panel #listBody{flex:1 1 auto;min-height:0}
-.chat-log{min-height:54px}
+.chat-log{min-height:0}
 .chat-msg.out{min-height:44px}
 .dlg-bubble{min-height:88px}
 #scenarioOverlay .speech{min-height:74px}
@@ -3361,6 +3361,43 @@ button:focus-visible{outline:3px solid #fff!important;outline-offset:2px!importa
 button:disabled{opacity:.62!important}
 @media (max-width:380px){.overlay{padding:6px}.panel{width:96vw!important;padding:10px}.panel-head{margin:-10px -10px 6px}.decision-btn{min-height:52px}}
 .dlg-hero.cine-char.approved-dialogue-hero,#cineOverlay .dlg-hero.cine-char{width:100%!important;height:auto!important;max-height:none!important;max-width:100%!important;aspect-ratio:768/594!important;flex:none!important}
+
+/* إصلاح لقطات 18:42: تخطيط مدمج بلا قص أو تغطية أو فراغات */
+.overlay{padding:6px!important}
+.overlay .panel{max-height:calc(100dvh - 12px)!important}
+.panel-head{position:relative!important;top:auto!important}
+.panel-actions{position:static!important;bottom:auto!important}
+#buildingOverlay .panel-actions{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin-top:6px!important;padding:6px 0 0!important;background:transparent!important}
+#buildingOverlay .panel-actions:has(#bTrain.hidden){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#buildingOverlay .panel-actions button{min-height:52px!important;padding:6px 4px!important;font-size:13px!important;line-height:1.35!important;overflow-wrap:break-word}
+.dlg-hero.cine-char.approved-dialogue-hero,#cineOverlay .dlg-hero.cine-char{height:min(26dvh,250px)!important;width:auto!important;max-width:100%!important;aspect-ratio:640/500!important;margin-inline:auto!important;background-size:contain!important;background-position:center!important}
+#buildingOverlay #bFace,#scenarioOverlay .char-face,.approved-char-face{height:min(25dvh,230px)!important;width:auto!important;max-width:100%!important;aspect-ratio:640/500!important;margin-inline:auto!important;background-size:contain!important;background-position:center!important}
+.char-card .cf,.gang-member .gang-portrait{aspect-ratio:640/500!important;background-size:contain!important;background-position:center!important}
+.cine-bar{padding:10px!important}.cine-bar .cine-name{margin:-19px auto 7px!important;padding:6px 22px!important}
+.cine-bar .cine-text{font-size:15.5px!important;line-height:1.55!important;min-height:0!important}
+.chat-log:empty{display:none!important}.chat-log{min-height:0!important;margin-top:6px!important}
+.dlg-choose{margin:7px 0 2px!important}
+#listOverlay .panel.dialogue-panel .decision-btn,#scenarioOverlay .decision-btn,#cineOverlay .decision-btn{min-height:48px!important;padding:7px 10px!important}
+.result-reply{padding:10px!important;line-height:1.55!important}
+.result-grid{gap:6px!important;margin-top:8px!important}
+.result-metric{padding:7px 5px!important;min-height:0!important}
+.result-metric span{font-size:14px!important;line-height:1.35!important}
+.result-metric b{font-size:22px!important;line-height:1.25!important}
+.result-metric small{display:block!important;font-size:13px!important;line-height:1.45!important}
+.result-note{margin:7px 2px 0!important;font-size:14px!important;line-height:1.5!important}
+#resultOk{width:100%!important;min-height:56px!important;font-size:24px!important;margin:0!important}
+.tier-card{padding:8px!important}.tier-card .tc-icon{font-size:24px!important;line-height:1.15!important}
+.tier-card>b{font-size:15px!important;line-height:1.4!important;margin:2px 0 5px!important}
+.tc-stats{display:grid;gap:3px;color:#3a2705!important;font-size:13.5px;font-weight:850;line-height:1.45}
+.tc-stats span{display:flex;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(122,82,0,.18);padding-bottom:2px}
+.tc-stats bdi{font-weight:950;white-space:nowrap}
+.tier-card label{display:block;margin-top:6px;font-weight:900;color:#3a2705!important}
+.tier-card input{min-height:44px!important;margin-top:3px!important}
+@media (max-height:700px){
+ .dlg-hero.cine-char.approved-dialogue-hero,#cineOverlay .dlg-hero.cine-char{height:min(21dvh,190px)!important}
+ #buildingOverlay #bFace,#scenarioOverlay .char-face,.approved-char-face{height:min(20dvh,180px)!important}
+ .panel-head h3{font-size:16px!important}.close-x{width:42px!important;height:42px!important}
+}
 </style>
 </head>
 <body>
@@ -3654,7 +3691,7 @@ function lockDialogueChoices(actionsId){
 }
 function resetDialogueChoice(){dialogueChosen=false}
 dialogueReturn={type:'map'},resultReturn={type:'map'},charCardReturn={type:'map'};
-function ratio(a,b){return '<bdi class="ratio" dir="ltr">'+a+' / '+b+'</bdi>'}
+function ratio(a,b){return '\u2066'+a+' / '+b+'\u2069'}
 function resetPanelScroll(id){var o=el(id);if(!o)return;var box=o.querySelector('.panel-scroll,#listBody');if(box)box.scrollTop=0;var panel=o.querySelector('.panel');if(panel)panel.scrollTop=0}
 function hideMsg(){var m=el('msg');if(m){m.classList.remove('show');m.textContent=''}document.querySelectorAll('.inline-msg').forEach(function(x){x.remove()});if(msgTimer){clearTimeout(msgTimer);msgTimer=null}}
 function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}hideMsg();if(!t)return;var open=document.querySelector('.overlay.open:not(#loginOverlay)');var box=open?open.querySelector('.panel-scroll,#listBody'):null;if(box){var d=document.createElement('div');d.className='inline-msg'+(err?' err':'');d.setAttribute('role','status');d.textContent=t;box.insertBefore(d,box.firstChild);box.scrollTop=0;msgTimer=setTimeout(hideMsg,5000);return}var m=el('msg');m.textContent=t;m.className=(err?'err ':'')+'show';msgTimer=setTimeout(hideMsg,5000)}
@@ -3961,8 +3998,8 @@ function fillBuilding(id){
   return '<div class="tier-head">الأعضاء T'+tier+'</div><div class="tier-grid">'+cards.map(function(u){
    var locked=u.unlocked===false;
    return '<div class="tier-card'+(locked?' locked':'')+'"><div class="tc-icon">'+(locked?'🔒':esc(u.icon||'🪖'))+'</div>'
-    +'<b>'+esc(u.name)+'</b><small>العدد عندك '+u.owned+' • قوة الفرد '+(u.power||1)+'<br>الفرد بـ '+u.cost.toLocaleString('en-US')+' 💵'
-    +(locked?'<br>🔒 تتفتح عند مستوى مبنى '+u.req:'')+'</small>'
+    +'<b>'+esc(u.name)+'</b><div class="tc-stats"><span>العدد عندك <bdi dir="ltr">'+u.owned+'</bdi></span><span>قوة الفرد <bdi dir="ltr">'+(u.power||1)+'</bdi></span><span>سعر الفرد <bdi dir="ltr">'+u.cost.toLocaleString('en-US')+'</bdi> 💵</span>'
+    +(locked?'<span>🔒 تتفتح عند مستوى مبنى <bdi dir="ltr">'+u.req+'</bdi></span>':'')+'</div>'
     +'<label>العدد <input type="number" inputmode="numeric" min="0" max="100" step="1" value="0" '+(locked?'disabled ':'')
     +'data-unit="'+esc(u.name)+'" data-cost="'+u.cost+'" oninput="updateTrainTotal()" aria-label="عدد '+esc(u.name)+'"></label></div>';
   }).join('')+'</div>';
@@ -4990,7 +5027,8 @@ async function decideApplicant(role,applicantId,decision){
  if(j&&currentBuilding)fillBuilding(currentBuilding);
 }
 /* سيناريوهات */
-var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia','جابرييل':'gabriel','تاجر السلاح':'armsdealer'};
+var SC_FACES={'الزعيم دون أدريان':'don','دون أدريان':'don','روكو':'roco','فيكتور الذئب':'victor','الدكتورة صوفيا':'sofia','صوفيا':'sofia','كايرو':'cairo','أناستازيا':'anastasia','ميا':'anastasia','زيرو':'zero','فاليريا':'valeria','ماركو':'marco','فيفيان كروس':'vivian','فيفيان':'vivian','كلارا مينديز':'clara','كلارا':'clara','فيني':'fini','برونو كوستا':'bruno','برونو':'bruno','الشيف':'chef','الضابط دييجو':'diego','دييجو':'diego','القاضي فولكوف':'volkov','فولكوف':'volkov','المحامي أليخاندرو':'lawyer','المحامي':'lawyer','جوزيبي صاحب المحل':'giuseppe','جوزيبي':'giuseppe','دون سيلفانو':'silvano','سيلفانو':'silvano','المدام ريناتا':'renata','ريناتا':'renata','الحكيم':'wise','جابرييل':'gabriel','تاجر السلاح':'armsdealer'};
+function scenarioFaceId(from){var name=String(from||'').trim();if(SC_FACES[name])return SC_FACES[name];var keys=Object.keys(SC_FACES);for(var i=0;i<keys.length;i++){if(name.indexOf(keys[i])>=0)return SC_FACES[keys[i]]}return 'wise'}
 /* مكان صورة الحكيم الجديدة جاهز: محمد يختار من نماذج رجل كبير شيك
    خفيف الدقن، وبعد اعتماده تتحط هنا '/img/wise.webp?v=30' وتترفع. */
 var WISE_FACE_IMG='/img/hero-wise-v342.webp?v=342';
@@ -4999,7 +5037,7 @@ function openScenario(){
  pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
   var sc=player.scenario;
  el('scTitle').textContent='📜 '+(sc.title||'مهمة جديدة');
- el('scFace').setAttribute('style','background-image:url(/img/hero-'+(SC_FACES[sc.from]||'don')+'-v342.webp?v=342);background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f');
+ el('scFace').setAttribute('style','background-image:url(/img/hero-'+scenarioFaceId(sc.from)+'-v342.webp?v=342);background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f');
  el('scFrom').textContent='رسالة من '+sc.from;
  el('scText').textContent=sc.text;el('scenarioLog').innerHTML='';
  el('scChoices').innerHTML=sc.choices.map(function(c,i){

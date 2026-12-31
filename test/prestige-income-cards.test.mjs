@@ -253,8 +253,15 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   assert.match(html, /approved-dialogue-stage/);
   assert.match(html, /approved-char-row/);
   assert.doesNotMatch(html, /\/img\/card-[a-z]+-v34[0-9]/, "لا كارت كامل بنص مرسوم في أي شاشة");
-  assert.match(html, /hero-'\+\(SC_FACES\[sc\.from\]\|\|'don'\)\+'-v342/, "السيناريو يستخدم Hero نظيفًا");
-  assert.match(html, /function ratio\(a,b\)[\s\S]*dir="ltr"/, "النسب الرقمية لا تنعكس في RTL");
+  assert.match(html, /hero-'\+scenarioFaceId\(sc\.from\)\+'-v342/, "السيناريو يستخدم Hero نظيفًا");
+  for (const pair of ["'الضابط دييجو':'diego'","'القاضي فولكوف':'volkov'","'الزعيم دون أدريان':'don'","'دون سيلفانو':'silvano'","'جوزيبي صاحب المحل':'giuseppe'"]) assert.ok(html.includes(pair), pair);
+  assert.ok(html.includes("function ratio(a,b){return '\u2066'+a+' / '+b+'\u2069'}") || html.includes("function ratio(a,b){return '\\u2066'+a+' / '+b+'\\u2069'}"), "ratio نص آمن معزول الاتجاه بلا HTML");
+  assert.doesNotMatch(html, /function ratio\(a,b\)[^}]*<bdi/, "لا وسوم HTML داخل ratio");
+  assert.doesNotMatch(html, /\.panel-actions\{[^}]*position:sticky/, "أزرار اللوحات ليست sticky");
+  assert.doesNotMatch(html, /\.panel-head\{[^}]*position:sticky/, "رأس اللوحة ليس sticky");
+  assert.match(html, /\.chat-log:empty\{display:none!important\}/, "لا فراغ حوار فارغ");
+  assert.match(html, /class="tc-stats"/, "إحصاءات القوات منظمة");
+  assert.match(html, /#resultOk\{width:100%!important;min-height:56px!important/, "زر نتيجة القرار مدمج");
   assert.match(html, /\.dlg-bar\{direction:ltr!important\}/, "شريط الهيبة يمتلئ من الشمال");
   assert.match(html, /class="dlg-bar" dir="ltr" role="progressbar"/);
   assert.match(html, /\.inline-msg\{/, "تنبيه التطوير داخل اللوحة لا يغطي التوظيف");
