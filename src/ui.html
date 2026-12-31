@@ -3029,8 +3029,9 @@ async function googleLink(){
  try{var j=await api('/api/auth/google/link-start','POST',{});location.href=j.url}
  catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
 }
-function logout(){
- api('/api/auth/logout','POST',{}).catch(function(){});
+async function logout(){
+ if(player&&!player.google_linked&&!confirm('حسابك مش مربوط بـGoogle، وتسجيل الخروج هيقفل الدخول للحساب ده. متأكد؟'))return;
+ try{await api('/api/auth/logout','POST',{})}catch(e){}
  localStorage.removeItem('dondaro_token');tok=null;player=null;
  closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
 }

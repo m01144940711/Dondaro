@@ -897,10 +897,10 @@ const INCOME_CAP_MINUTES = 120;
 const LEADERBOARD_RETURN = 20;
 const LEADERBOARD_STORE = 100;
 
-function json(obj, status = 200) {
+function json(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extraHeaders },
   });
 }
 
@@ -1110,17 +1110,55 @@ async function sha256Hex(text) {
 
 // ربط Google/Gmail: OAuth/OpenID Connect فقط، بلا كلمة سر Gmail عندنا.
 // الأسرار في Cloudflare Secrets: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
-let authSchemaReady = false;
-async function ensureAuthSchema(db) {
-  if (authSchemaReady) return;
+// تهيئة مخطط المصادقة: وعد واحد لكل كائن DB (WeakMap) فلا علامة عامة
+// تتسرب بين قواعد منفصلة، وكل خطوة idempotent وآمنة عند التزامن حتى
+// لو وصلت طلبات متوازية بكائنات DB مختلفة لنفس القاعدة.
+const authSchemaPromises = new WeakMap();
+async function tableColumns(db, table) {
+  const cols = await db.prepare("PRAGMA table_info(" + table + ")").bind().all();
+  return new Set(((cols && cols.results) || []).map((c) => c.name));
+}
+async function addColumnIfMissing(db, table, column, type) {
+  if ((await tableColumns(db, table)).has(column)) return;
+  try {
+    await db.prepare("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type).bind().run();
+  } catch (e) {
+    // سباق تهيئة متزامن: عمود أُضيف بين الفحص والإضافة ليس خطأ.
+    if (!/duplicate column/i.test(String(e && e.message || e))) throw e;
+  }
+}
+async function initAuthSchema(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player_token TEXT, created INTEGER, expires INTEGER)").bind().run();
-  await db.prepare("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, mode TEXT, player_token TEXT, created INTEGER, expires INTEGER)").bind().run();
-  const cols = await db.prepare("PRAGMA table_info(players)").bind().all();
-  const names = new Set(((cols && cols.results) || []).map((c) => c.name));
-  if (!names.has("google_sub")) await db.prepare("ALTER TABLE players ADD COLUMN google_sub TEXT").bind().run();
-  if (!names.has("google_email")) await db.prepare("ALTER TABLE players ADD COLUMN google_email TEXT").bind().run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, mode TEXT, player_token TEXT, browser_hash TEXT, nonce_hash TEXT, created INTEGER, expires INTEGER)").bind().run();
+  await addColumnIfMissing(db, "players", "google_sub", "TEXT");
+  await addColumnIfMissing(db, "players", "google_email", "TEXT");
+  await addColumnIfMissing(db, "oauth_states", "browser_hash", "TEXT");
+  await addColumnIfMissing(db, "oauth_states", "nonce_hash", "TEXT");
   await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_players_google_sub ON players(google_sub) WHERE google_sub IS NOT NULL").bind().run();
-  authSchemaReady = true;
+  // تحقق فعلي من اكتمال المخطط قبل إعلان الجاهزية.
+  const need = {
+    players: ["google_sub", "google_email"],
+    oauth_states: ["state_hash", "mode", "player_token", "browser_hash", "nonce_hash", "expires"],
+    sessions: ["token_hash", "player_token", "expires"],
+  };
+  for (const [table, cols] of Object.entries(need)) {
+    const have = await tableColumns(db, table);
+    for (const c of cols) if (!have.has(c)) throw new Error("auth schema incomplete: " + table + "." + c);
+  }
+  const idx = await db.prepare("PRAGMA index_list(players)").bind().all();
+  const found = ((idx && idx.results) || []).find((r) => r.name === "idx_players_google_sub");
+  if (!found || !Number(found.unique)) throw new Error("auth schema incomplete: idx_players_google_sub");
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("DELETE FROM oauth_states WHERE expires < ?").bind(now).run();
+  await db.prepare("DELETE FROM sessions WHERE expires < ?").bind(now).run();
+}
+function ensureAuthSchema(db) {
+  let p = authSchemaPromises.get(db);
+  if (!p) {
+    p = initAuthSchema(db).catch((e) => { authSchemaPromises.delete(db); throw e; });
+    authSchemaPromises.set(db, p);
+  }
+  return p;
 }
 function googleConfig(env, request) {
   const clientId = env && env.GOOGLE_CLIENT_ID;
@@ -1130,27 +1168,53 @@ function googleConfig(env, request) {
   return { clientId, clientSecret, redirectUri: origin + "/auth/google/callback" };
 }
 const GOOGLE_SETUP_MSG = "ربط Google لسه محتاج إعداد OAuth Client من محمد (GOOGLE_CLIENT_ID/SECRET في Cloudflare Secrets)";
+const OAUTH_COOKIE = "dondaro_oauth";
+function getCookie(request, name) {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(request.headers.get("Cookie") || "");
+  return m ? m[1] : null;
+}
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 async function googleStart(request, db, env, mode, playerToken) {
   const cfg = googleConfig(env, request);
   if (!cfg) return errorJson(GOOGLE_SETUP_MSG, 501, { code: "google_setup_needed" });
   await ensureAuthSchema(db);
   const state = randomHex(24);
+  // ربط التدفق بالمتصفح الذي بدأه (ضد Login CSRF): قيمة عشوائية في
+  // كوكي مؤقت HttpOnly، ولا نحفظ في القاعدة إلا بصمتها. SameSite=Lax
+  // ضروري حتى يصل الكوكي مع عودة Google كتنقل علوي GET، وStrict يحجبه.
+  const browserNonce = randomHex(24);
+  const nonce = randomHex(24);
   const now = Math.floor(Date.now() / 1000);
-  await db.prepare("INSERT INTO oauth_states (state_hash,mode,player_token,created,expires) VALUES (?,?,?,?,?)")
-    .bind(await sha256Hex(state), mode, playerToken || null, now, now + 600).run();
+  await db.prepare("INSERT INTO oauth_states (state_hash,mode,player_token,browser_hash,nonce_hash,created,expires) VALUES (?,?,?,?,?,?,?)")
+    .bind(await sha256Hex(state), mode, playerToken || null,
+      await sha256Hex(browserNonce), await sha256Hex(nonce), now, now + 600).run();
   const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   u.searchParams.set("client_id", cfg.clientId);
   u.searchParams.set("redirect_uri", cfg.redirectUri);
   u.searchParams.set("response_type", "code");
   u.searchParams.set("scope", "openid email profile");
   u.searchParams.set("state", state);
+  u.searchParams.set("nonce", nonce);
   u.searchParams.set("prompt", "select_account");
-  return json({ url: u.toString() });
+  return json({ url: u.toString() }, 200, {
+    "Set-Cookie": OAUTH_COOKIE + "=" + browserNonce +
+      "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600",
+  });
 }
 async function googleCallback(request, db, env) {
   const url = new URL(request.url);
-  const back = (q, cookie) => new Response(null, { status: 302, headers: {
-    Location: "/?" + q, ...(cookie ? { "Set-Cookie": cookie } : {}) } });
+  const clearOauth = OAUTH_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
+  const back = (q, cookie) => {
+    const headers = new Headers({ Location: "/?" + q });
+    headers.append("Set-Cookie", clearOauth);
+    if (cookie) headers.append("Set-Cookie", cookie);
+    return new Response(null, { status: 302, headers });
+  };
   const cfg = googleConfig(env, request);
   if (!cfg) return back("google=setup-needed");
   const code = url.searchParams.get("code");
@@ -1159,9 +1223,16 @@ async function googleCallback(request, db, env) {
   await ensureAuthSchema(db);
   const stateHash = await sha256Hex(state);
   const st = await db.prepare("SELECT * FROM oauth_states WHERE state_hash = ?").bind(stateHash).first();
+  // استعمال واحد: يُستهلك state حتى عند فشل التحقق، فلا إعادة تشغيل.
   await db.prepare("DELETE FROM oauth_states WHERE state_hash = ?").bind(stateHash).run();
   const now = Math.floor(Date.now() / 1000);
-  if (!st || st.expires < now) return back("google=error&reason=state");
+  if (!st || st.expires < now || (st.mode !== "link" && st.mode !== "login"))
+    return back("google=error&reason=state");
+  // العودة يجب أن تأتي من نفس المتصفح الذي بدأ التدفق.
+  const browserNonce = getCookie(request, OAUTH_COOKIE);
+  if (!browserNonce || !st.browser_hash ||
+      !timingSafeEqual(await sha256Hex(browserNonce), st.browser_hash))
+    return back("google=error&reason=browser");
   // تبادل الكود والتحقق من id_token عند Google مباشرة
   const tokRes = await fetch("https://oauth2.googleapis.com/token", { method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -1169,13 +1240,24 @@ async function googleCallback(request, db, env) {
       redirect_uri: cfg.redirectUri, grant_type: "authorization_code" }) });
   if (!tokRes.ok) return back("google=error&reason=exchange");
   const tok = await tokRes.json().catch(() => null);
-  if (!tok || !tok.id_token) return back("google=error&reason=exchange");
+  if (!tok || typeof tok.id_token !== "string" || !tok.id_token ||
+      (tok.token_type && String(tok.token_type).toLowerCase() !== "bearer"))
+    return back("google=error&reason=exchange");
   const infoRes = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(tok.id_token));
   if (!infoRes.ok) return back("google=error&reason=verify");
   const info = await infoRes.json().catch(() => null);
-  if (!info || info.aud !== cfg.clientId || !info.sub ||
+  // شروط OpenID Connect: الجمهور والمُصدِر والهوية والانتهاء ووقت الإصدار
+  // والبريد الموثق وnonce المربوط بهذا التدفق، وazp إن وُجد.
+  const exp = Number(info && info.exp || 0);
+  const iat = Number(info && info.iat || 0);
+  if (!info || info.aud !== cfg.clientId || typeof info.sub !== "string" || !info.sub ||
       !(info.iss === "accounts.google.com" || info.iss === "https://accounts.google.com") ||
-      Number(info.exp || 0) < now || String(info.email_verified) !== "true")
+      !(exp > now) || !(iat > 0) || iat > now + 300 || iat < now - 7200 ||
+      String(info.email_verified) !== "true" ||
+      typeof info.email !== "string" || !info.email.includes("@") ||
+      (info.azp && info.azp !== cfg.clientId) ||
+      !st.nonce_hash || typeof info.nonce !== "string" ||
+      !timingSafeEqual(await sha256Hex(info.nonce), st.nonce_hash))
     return back("google=error&reason=verify");
   const existing = await db.prepare("SELECT * FROM players WHERE google_sub = ?").bind(info.sub).first();
   let playerToken = null;
@@ -1205,13 +1287,16 @@ async function authPlayer(request, db) {
   let token = match ? match[1].trim() : "";
   let row = token ? await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first() : null;
   if (!row) {
-    const cookie = /(?:^|;\s*)dondaro_session=([^;]+)/.exec(request.headers.get("Cookie") || "");
+    const cookie = getCookie(request, "dondaro_session");
     if (cookie) {
       try {
         await ensureAuthSchema(db);
+        const sessHash = await sha256Hex(cookie);
         const sess = await db.prepare("SELECT * FROM sessions WHERE token_hash = ?")
-          .bind(await sha256Hex(cookie[1])).first();
-        if (sess && sess.expires >= Math.floor(Date.now() / 1000)) {
+          .bind(sessHash).first();
+        if (sess && sess.expires < Math.floor(Date.now() / 1000))
+          await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(sessHash).run();
+        else if (sess) {
           token = sess.player_token;
           row = await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first();
         }
@@ -4972,8 +5057,9 @@ async function googleLink(){
  try{var j=await api('/api/auth/google/link-start','POST',{});location.href=j.url}
  catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
 }
-function logout(){
- api('/api/auth/logout','POST',{}).catch(function(){});
+async function logout(){
+ if(player&&!player.google_linked&&!confirm('حسابك مش مربوط بـGoogle، وتسجيل الخروج هيقفل الدخول للحساب ده. متأكد؟'))return;
+ try{await api('/api/auth/logout','POST',{})}catch(e){}
  localStorage.removeItem('dondaro_token');tok=null;player=null;
  closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
 }
@@ -6144,8 +6230,12 @@ export default {
           await db.prepare("UPDATE players SET google_sub=NULL,google_email=NULL WHERE token=?").bind(auth.token).run();
           return json({ ok: true, google_linked: false });
         }
-        const cookie = /(?:^|;\s*)dondaro_session=([^;]+)/.exec(request.headers.get("Cookie") || "");
-        if (cookie) await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(cookie[1])).run();
+        // تسجيل الخروج يُبطل كل جلسات اللاعب ويدوّر رمز اللاعب نفسه،
+        // فلا يبقى الرمز القديم (Bearer أو محلي) وسيلة دخول بعد الخروج.
+        // العودة تكون بتسجيل الدخول بـGoogle إن كان الحساب مربوطًا.
+        await db.prepare("DELETE FROM sessions WHERE player_token = ?").bind(auth.token).run();
+        await db.prepare("DELETE FROM oauth_states WHERE player_token = ?").bind(auth.token).run();
+        await db.prepare("UPDATE players SET token=? WHERE token=?").bind(randomHex(24), auth.token).run();
         return new Response(JSON.stringify({ ok: true }), { headers: {
           "Content-Type": "application/json; charset=utf-8",
           "Set-Cookie": "dondaro_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0" } });
