@@ -1,4 +1,4 @@
-// طبقة عرض المركبات: SVG حقيقي من أعلى، صغير جدًا على مقاس الخريطة،
+// طبقة عرض المركبات: صور WebP حقيقية من أعلى، صغير جدًا على مقاس الخريطة،
 // دوران مع اتجاه الشارع، rAF + Delta Time،
 // دوريات حراسة قليلة ودراجات تتجول، ومركبات المهمة على نفس النظام.
 var raf = typeof window !== 'undefined' && window.requestAnimationFrame ? window.requestAnimationFrame : function(){};
@@ -12,7 +12,7 @@ var VEHICLE_SPRITES = {
 };
 function vehicleSprite(kind) {
   return '<img src="' + VEHICLE_SPRITES[kind === 'bike' ? 'bike' : 'car'] + '" alt="" draggable="false"'
-    + ' style="width:100%;height:100%;display:block;object-fit:fill">';
+    + ' style="width:100%;height:100%;display:block;object-fit:contain">';
 }
 function spawnVehicle(kind, from, to, delay) {
   var cfg = kind === 'bike' ? VEHICLE_CONFIG.bike : VEHICLE_CONFIG.car;
@@ -134,7 +134,7 @@ function startVehicleMission(buildingId) {
 var ASPHALT_SEGMENTS = ROAD_DATA.segments.map(function (s) {
   return [s.a[0], s.a[1], s.b[0], s.b[1]];
 });
-var STREET_X = [8.4, 32.1, 47.4, 66.5, 94.8];
+var STREET_X = [8.4, 32.1, 66.5, 94.8]; // بلا x=47.4: ليس شارعًا رأسيًا
 var STREET_Y = [4.2, 15.6, 26.2, 38.3, 50.4, 62.0, 73.8, 87.4, 96.8];
 function pointOnAsphalt(p) {
   return Array.isArray(p) && roadSystem.isRoad(p[0], p[1]);

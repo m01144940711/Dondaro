@@ -283,6 +283,10 @@ test("parallel work preserved: human scale, vehicles, roads, music, intro togeth
   assert.match(ui, /silent-square\.mp3\?v=337/);
   assert.match(ui, /id="introOverlay"/);
   assert.doesNotMatch(ui, /personH=Math\.min\(mapWorldH\*CITY_H\*mapScale\*0\.0085,28\)/);
+  assert.match(ui, /var STREET_X = \[8\.4, 32\.1, 66\.5, 94\.8\]/);
+  assert.doesNotMatch(ui, /var STREET_X = \[[^\]]*47\.4/);
+  assert.match(ui, /vehicleSprite[\s\S]*object-fit:contain/);
+  assert.doesNotMatch(ui, /vehicleSprite[\s\S]{0,300}object-fit:fill/);
 });
 
 test("worker: health reports intro version, homepage contains intro", async () => {
