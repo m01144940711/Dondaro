@@ -1,4 +1,4 @@
-// طبقة عرض المركبات: SVG حقيقي من أعلى، صغير جدًا على مقاس الخريطة،
+// طبقة عرض المركبات: صور WebP حقيقية من أعلى، صغير جدًا على مقاس الخريطة،
 // دوران مع اتجاه الشارع، rAF + Delta Time،
 // دوريات حراسة قليلة ودراجات تتجول، ومركبات المهمة على نفس النظام.
 var raf = typeof window !== 'undefined' && window.requestAnimationFrame ? window.requestAnimationFrame : function(){};
@@ -6,20 +6,13 @@ var roadNet = buildNetwork(ROAD_DATA);
 var roadSystem = createRoadSystem(roadNet);
 var patrolVehicles = [], missionVehicles = [], vehicleRaf = null, vehicleLast = 0;
 
-function vehicleSvg(kind) {
-  if (kind === 'bike') return '<svg viewBox="0 0 40 16" width="100%" height="100%">'
-    + '<ellipse cx="7" cy="8" rx="6" ry="2.6" fill="#111"/>'
-    + '<ellipse cx="33" cy="8" rx="6" ry="2.6" fill="#111"/>'
-    + '<path d="M7 8 L17 5 L26 6 L33 8 L25 10 L14 10 Z" fill="#c0272d"/>'
-    + '<ellipse cx="19" cy="8" rx="5" ry="3.4" fill="#222"/>'
-    + '<circle cx="23" cy="8" r="2.6" fill="#e8c39a"/></svg>';
-  return '<svg viewBox="0 0 52 26" width="100%" height="100%">'
-    + '<rect x="2" y="4" width="48" height="18" rx="7" fill="#1b2432"/>'
-    + '<rect x="14" y="6" width="20" height="14" rx="4" fill="#3d5a80"/>'
-    + '<rect x="36" y="7" width="8" height="12" rx="3" fill="#0e141f"/>'
-    + '<rect x="6" y="7" width="6" height="12" rx="2" fill="#0e141f"/>'
-    + '<rect x="22" y="11" width="8" height="4" rx="2" fill="#e63946"/>'
-    + '<circle cx="48" cy="8" r="2" fill="#ffe9a8"/><circle cx="48" cy="18" r="2" fill="#ffe9a8"/></svg>';
+var VEHICLE_SPRITES = {
+  car: '/img/guard-car.webp?v=338',
+  bike: '/img/bike-rider.webp?v=338'
+};
+function vehicleSprite(kind) {
+  return '<img src="' + VEHICLE_SPRITES[kind === 'bike' ? 'bike' : 'car'] + '" alt="" draggable="false"'
+    + ' style="width:100%;height:100%;display:block;object-fit:contain">';
 }
 function spawnVehicle(kind, from, to, delay) {
   var cfg = kind === 'bike' ? VEHICLE_CONFIG.bike : VEHICLE_CONFIG.car;
@@ -32,9 +25,9 @@ function spawnVehicle(kind, from, to, delay) {
   var div = document.createElement('div');
   div.className = 'vehicle-unit';
   div.style.cssText = 'position:absolute;z-index:8;pointer-events:none;'
-    + 'width:' + cfg.length + '%;aspect-ratio:' + (kind === 'bike' ? '40/16' : '52/26')
+    + 'width:' + cfg.length + '%;aspect-ratio:' + (cfg.length / cfg.width)
     + ';transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.8))';
-  div.innerHTML = vehicleSvg(kind);
+  div.innerHTML = vehicleSprite(kind);
   layer.appendChild(div);
   return { kind: kind, sim: new VehicleSim(route, cfg, delay || 0), el: div, cfg: cfg };
 }
@@ -85,7 +78,7 @@ function vehicleLoop(now) {
   // لا استمرار بلا داعٍ: الحلقة تقف لما ما يبقاش فيه مركبات
   if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
 }
-var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
+var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [32.1, 15.6], [8.4, 73.8]];
 var patrolIdx = 0;
 function patrolDestination() {
   patrolIdx = (patrolIdx + 1) % PATROL_POINTS.length;
@@ -141,7 +134,7 @@ function startVehicleMission(buildingId) {
 var ASPHALT_SEGMENTS = ROAD_DATA.segments.map(function (s) {
   return [s.a[0], s.a[1], s.b[0], s.b[1]];
 });
-var STREET_X = [8.4, 32.1, 47.4, 66.5, 94.8];
+var STREET_X = [8.4, 32.1, 66.5, 94.8]; // بلا x=47.4: ليس شارعًا رأسيًا
 var STREET_Y = [4.2, 15.6, 26.2, 38.3, 50.4, 62.0, 73.8, 87.4, 96.8];
 function pointOnAsphalt(p) {
   return Array.isArray(p) && roadSystem.isRoad(p[0], p[1]);

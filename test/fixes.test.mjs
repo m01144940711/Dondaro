@@ -161,7 +161,7 @@ test("مسارات المركبات على الأسفلت الظاهر في ال
   }
   // مسار الدراجين على خطوط منتصف الشبكة المستخرجة من الصورة
   const bikersRoute = streetRoute("bikers", [32.1, 87.4]);
-  assert.deepEqual(bikersRoute[0], [47.4, 9.5]); // أقرب شارع بالبكسل الفعلي (103.7px غربًا مقابل 124.9px جنوبًا)
+  assert.deepEqual(bikersRoute[0], [66.5, 9.5]); // أقرب شارع حقيقي بالبكسل (116.4px شرقًا) بعد استبعاد خط x=47.4 الوهمي فوق المباني
   assert.deepEqual(bikersRoute[bikersRoute.length - 1], [32.1, 87.4]);
   // نقاط العيب القديمة مش أسفلت: x=32.1 في المسكن، x=48 في القصر، قلب السوق
   assert.equal(pointOnAsphalt([32.1, 20]), false);
@@ -306,7 +306,7 @@ test("validateStreetRoute يرفض القطر وعبور المباني ويقب
   const c = BUILDING_POLYGONS.palace.center;
   assert.equal(validateStreetRoute([[48, 25.9], [48, 37.9]], [48, 25.9], [48, 37.9], null), false);
   assert.equal(validateStreetRoute([[32.1, 15.8], [32.1, 25.9]], [32.1, 15.8], [32.1, 25.9], null), false);
-  assert.deepEqual(streetGate(from, "bikers"), [47.4, 9.5]); // أقرب بوابة بالبكسل 1152×2048 لا بوحدات %
+  assert.deepEqual(streetGate(from, "bikers"), [66.5, 9.5]); // أقرب بوابة حقيقية بالبكسل 1152×2048، لا خط x=47.4 الوهمي
   // بوابة لنقطة جوه مبنى من غير استثناء: null مش أول مرشح
   assert.equal(streetGate(c, null), null);
   // نقطة نهاية غلط أو بره الحدود: مرفوض
