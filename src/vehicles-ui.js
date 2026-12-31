@@ -40,15 +40,25 @@ function spawnVehicle(kind, from, to) {
 }
 function renderVehicle(v) {
   var p = v.sim.pos;
-  // اتجاه الشاشة: محور y مضغوط بنسبة أبعاد صورة الخريطة
-  var deg = Math.atan2(Math.sin(v.sim.heading) / 1.778, Math.cos(v.sim.heading)) * 180 / Math.PI;
+  // heading محسوب في فضاء بكسل الخريطة 1152×2048، وطبقة العرض
+  // بنفس نسبة الأبعاد، فزاوية الشاشة هي heading نفسه.
+  var deg = v.sim.heading * 180 / Math.PI;
   v.el.style.left = p[0] + '%';
   v.el.style.top = p[1] + '%';
   v.el.style.transform = 'translate(-50%,-50%) rotate(' + deg + 'deg)';
 }
-function vehicleLoop(now) {
+function ensureVehicleLoop() {
+  if (vehicleRaf !== null) return; // حلقة واحدة فقط مهما تعددت البدايات
+  vehicleLast = performance.now();
   vehicleRaf = raf(vehicleLoop);
-  if (document.hidden) { vehicleLast = now; return; }
+}
+function vehicleLoop(now) {
+  vehicleRaf = null; // هذا الإطار يُستهلك الآن؛ إعادة الجدولة في النهاية
+  if (document.hidden) {
+    vehicleLast = now;
+    if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
+    return;
+  }
   var dt = Math.min(0.05, (now - vehicleLast) / 1000 || 0.016);
   vehicleLast = now;
   var all = patrolVehicles.concat(missionVehicles);
@@ -66,6 +76,8 @@ function vehicleLoop(now) {
     if (v.sim.done) { setTimeout(function () { v.el.remove(); }, 800); return false; }
     return true;
   });
+  // لا استمرار بلا داعٍ: الحلقة تقف لما ما يبقاش فيه مركبات
+  if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
 }
 var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
 var patrolIdx = 0;
@@ -85,7 +97,7 @@ function startPatrols() {
                          PATROL_POINTS[(i + 4) % PATROL_POINTS.length]);
     if (b) patrolVehicles.push(b);
   }
-  if (!vehicleRaf) { vehicleLast = performance.now(); vehicleRaf = raf(vehicleLoop); }
+  ensureVehicleLoop();
 }
 function startVehicleMission(buildingId) {
   var origin = BUILDING_POLYGONS[buildingId];
@@ -101,13 +113,14 @@ function startVehicleMission(buildingId) {
   var spawned = 0;
   for (var i = 0; i < count; i++) {
     var v = spawnVehicle(kind, origin.center, to);
-    if (v) { v.sim.segDist = 0; v.sim.speed = -i * 0.9; missionVehicles.push(v); spawned++; }
+    if (v) { v.sim.segDist = 0; v.sim.speed = -i * 12; // تأخير انطلاق متدرج (سرعة سالبة px/s)
+      missionVehicles.push(v); spawned++; }
   }
   if (!spawned) {
     alert('تعذر تحريك المركبات: مفيش مسار أسفلت صالح للوجهة دي. المهمة نفسها شغالة.');
     return false;
   }
-  if (!vehicleRaf) { vehicleLast = performance.now(); vehicleRaf = raf(vehicleLoop); }
+  ensureVehicleLoop();
   return true;
 }
 
@@ -124,7 +137,7 @@ function streetGate(point, exceptId) {
   if (!Array.isArray(point) || !isFinite(point[0]) || !isFinite(point[1])) return null;
   if (pointOnAsphalt(point)) return [point[0], point[1]];
   if (!exceptId || !BUILDING_POLYGONS[exceptId]) return null;
-  var near = nearestRoadPoint(roadNet, point, 14, VEHICLE_CONFIG.bike);
+  var near = nearestRoadPoint(roadNet, point, 161, VEHICLE_CONFIG.bike);
   return near ? near.point : null;
 }
 function streetRoute(fromId, to) {
@@ -132,8 +145,8 @@ function streetRoute(fromId, to) {
   var origin = BUILDING_POLYGONS[fromId];
   if (!origin || !Array.isArray(to) || !isFinite(to[0]) || !isFinite(to[1])) return null;
   if (to[0] < 0 || to[0] > 100 || to[1] < 0 || to[1] > 100) return null;
-  var destNear = nearestRoadPoint(roadNet, to, 14, VEHICLE_CONFIG.bike);
-  if (!destNear || destNear.dist > 1.0) return null; // وجهة جوه مبنى: مرفوضة
+  var destNear = nearestRoadPoint(roadNet, to, 161, VEHICLE_CONFIG.bike);
+  if (!destNear || destNear.dist > 11.52) return null; // وجهة جوه مبنى (>1% عرض بالبكسل): مرفوضة
   var route = roadSystem.getRoadPath(origin.center, to, VEHICLE_CONFIG.bike);
   return route ? route.map(function (s) { return s.point; }) : null;
 }
@@ -145,7 +158,7 @@ function validateStreetRoute(route, from, to, exceptId) {
     return Array.isArray(p) && Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9;
   };
   if (!same(route[0], gate)) return false;
-  var destNear = nearestRoadPoint(roadNet, to, 14, VEHICLE_CONFIG.bike);
+  var destNear = nearestRoadPoint(roadNet, to, 161, VEHICLE_CONFIG.bike);
   if (!destNear || !same(route[route.length - 1], destNear.point)) return false;
   for (var i = 1; i < route.length; i++) {
     if (Math.abs(route[i][0] - route[i - 1][0]) > 1e-9 &&

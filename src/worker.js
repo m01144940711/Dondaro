@@ -3147,7 +3147,19 @@ function detectRoadsFromImage(img, threshold = 0.35) {
 // المستخرجة هندسيًا (src/road-network.json) وقناع طريق للاستعلام.
 
 const key = (p) => p[0].toFixed(3) + "," + p[1].toFixed(3);
-const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// أبعاد صورة الخريطة الفعلية: كل المسافات والسرعات والأطوال بالبكسل،
+// لأن 1% أفقي = 11.52px بينما 1% رأسي = 20.48px؛ حسابها بوحدات %
+// كان يشوّه المسافات الرأسية بنسبة 2048/1152.
+const MAP_W = 1152;
+const MAP_H = 2048;
+const toPx = (p) => [p[0] / 100 * MAP_W, p[1] / 100 * MAP_H];
+const fromPx = (p) => [p[0] / MAP_W * 100, p[1] / MAP_H * 100];
+const pctWidthToPx = (v) => v / 100 * MAP_W;
+// مسافة إقليدية بالبكسل الفعلي بين نقطتين بإحداثيات %.
+const dist = (a, b) => {
+  const A = toPx(a), B = toPx(b);
+  return Math.hypot(B[0] - A[0], B[1] - A[1]);
+};
 
 // ترقيق Zhang-Suen: يحذف بكسلات الحافة تكراريًا حتى يبقى الهيكل
 // المركزي (خط المنتصف) بعرض بكسل واحد دون قطع الاتصال.
@@ -3225,26 +3237,78 @@ function buildNetwork(data) {
     adj[a].push({ to: b, edge: e });
     adj[b].push({ to: a, edge: e });
   }
-  return { nodes, adj, edges, mapSize: data.map_size };
+  return { nodes, adj, edges, mapSize: data.map_size || [MAP_W, MAP_H] };
 }
 
-// قناع طريق هندسي: نسبة بُعد النقطة عن خط منتصف أقرب مقطع صالح
-// إلى نصف عرضه؛ <=1 داخل الأسفلت، وقريب من صفر على المنتصف بالضبط.
+// قناع طريق هندسي: بُعد النقطة بالبكسل عن خط منتصف أقرب مقطع صالح
+// مقسومًا على نصف عرضه بالبكسل؛ <=1 داخل الأسفلت، وقريب من صفر
+// على المنتصف بالضبط. عرض المقطع مسجل % من عرض الخريطة.
 function roadMaskAt(net, x, y) {
-  let best = Infinity, bestEdge = null;
-  const aspect = net.mapSize[0] / net.mapSize[1];
+  let best = Infinity, bestEdge = null, bestDistPx = Infinity;
+  const P = toPx([x, y]);
   for (const e of net.edges) {
-    const a = net.nodes[e.a], b = net.nodes[e.b];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const A = toPx(net.nodes[e.a]), B = toPx(net.nodes[e.b]);
+    const dx = B[0] - A[0], dy = B[1] - A[1];
     const len2 = dx * dx + dy * dy;
-    let t = len2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / len2 : 0;
+    let t = len2 ? ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / len2 : 0;
     t = Math.max(0, Math.min(1, t));
-    const qx = a[0] + dx * t, qy = a[1] + dy * t;
-    const d = Math.hypot(x - qx, (y - qy) / aspect);
-    const ratio = d / (e.width / 2);
-    if (ratio < best) { best = ratio; bestEdge = e; }
+    const d = Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t));
+    const ratio = d / (pctWidthToPx(e.width) / 2);
+    if (ratio < best) { best = ratio; bestEdge = e; bestDistPx = d; }
   }
-  return { inside: best <= 1, ratio: best, edge: bestEdge };
+  return { inside: best <= 1, ratio: best, edge: bestEdge, distPx: bestDistPx };
+}
+
+// أركان بصمة المركبة (مستطيل موجّه) بإحداثيات %: الطول على اتجاه
+// الحركة heading (راديان في فضاء البكسل) والعرض عمودي عليه.
+function footprintCorners(center, heading, vehicle, margin = 0) {
+  const c = toPx(center);
+  const hl = pctWidthToPx(vehicle.length + 2 * margin) / 2;
+  const hw = pctWidthToPx(vehicle.width + 2 * margin) / 2;
+  const ux = Math.cos(heading), uy = Math.sin(heading);
+  const vx = -uy, vy = ux;
+  return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([a, b]) =>
+    fromPx([c[0] + a * ux + b * vx, c[1] + a * uy + b * vy]));
+}
+
+// البصمة الكاملة داخل الأسفلت؟ عينات شبكية كل ~2.5px على كامل
+// مستطيل المركبة الموجّه، وكل عينة لازم تقع داخل اتحاد مقاطع
+// الأسفلت الصالحة — ده الفحص اللي بيغطي الانعطاف، مش العرض بس.
+function footprintInsideRoad(net, center, heading, vehicle, margin = 0) {
+  const c = toPx(center);
+  const L = pctWidthToPx(vehicle.length + 2 * margin);
+  const W = pctWidthToPx(vehicle.width + 2 * margin);
+  const ux = Math.cos(heading), uy = Math.sin(heading);
+  const vx = -uy, vy = ux;
+  // مقاطع مرشحة فقط: اللي ممكن تلمس البصمة (قربها من المركز)
+  const diag = Math.hypot(L, W) / 2;
+  const candidates = [];
+  for (const e of net.edges) {
+    const A = toPx(net.nodes[e.a]), B = toPx(net.nodes[e.b]);
+    const dx = B[0] - A[0], dy = B[1] - A[1];
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((c[0] - A[0]) * dx + (c[1] - A[1]) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(c[0] - (A[0] + dx * t), c[1] - (A[1] + dy * t));
+    if (d <= diag + pctWidthToPx(e.width) / 2)
+      candidates.push({ A, B, dx, dy, len2, half: pctWidthToPx(e.width) / 2 });
+  }
+  if (!candidates.length) return false;
+  const na = Math.max(2, Math.ceil(L / 2.5)), nb = Math.max(2, Math.ceil(W / 2.5));
+  for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) {
+    const a = -L / 2 + L * i / na, b = -W / 2 + W * j / nb;
+    const px = c[0] + a * ux + b * vx, py = c[1] + a * uy + b * vy;
+    let inside = false;
+    for (const e of candidates) {
+      let t = e.len2 ? ((px - e.A[0]) * e.dx + (py - e.A[1]) * e.dy) / e.len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(px - (e.A[0] + e.dx * t), py - (e.A[1] + e.dy * t)) <= e.half) {
+        inside = true; break;
+      }
+    }
+    if (!inside) return false;
+  }
+  return true;
 }
 
 function isRoad(net, x, y) {
@@ -3257,18 +3321,32 @@ function isRoad(net, x, y) {
 // نظام المركبات: إعدادات سيارات الحراسة والدراجات الصغيرة جدًا،
 // محاكاة حركة Delta Time بسرعة وتسارع وتباطؤ انعطاف ومنع تصادم،
 // وتحويل إحداثيات الخريطة/الشاشة مع الزوم والتحريك.
+// كل المسافات والسرعات بالبكسل الفعلي لصورة الخريطة 1152×2048.
 
 
 const VEHICLE_CONFIG = {
   guardCars: 3,          // سيارات حراسة قليلة
   bikes: 4,              // دراجات تتجول
   // الأحجام بوحدة % من عرض الخريطة، صغيرة جدًا على مقاس المباني:
-  // عرض الشارع النموذجي ~3% من العرض، فالسيارة 1.5% والدراجة 0.7%.
-  car: { length: 2.6, width: 1.5, speed: 3.2, accel: 2.4 },
-  bike: { length: 1.6, width: 0.7, speed: 4.4, accel: 3.6 },
+  // عرض الشارع النموذجي ~3% من العرض، فالسيارة 1.2% والدراجة 0.64%
+  // (نفس نسبة رسم SVG، وبصمتها الكاملة تعدّي أضيق انعطافات الشبكة).
+  // السرعة والتسارع بالبكسل/ثانية وبكسل/ثانية² على الصورة الفعلية:
+  // سيارة ~37px/s ودراجة ~51px/s (نفس الإيقاع البصري السابق).
+  car: { length: 2.4, width: 1.2, speed: 37, accel: 28 },
+  bike: { length: 1.6, width: 0.64, speed: 51, accel: 42 },
   safetyMargin: 0.25,    // هامش أمان من حدود الأسفلت (% عرض)
   turnSlowFactor: 0.45,  // تباطؤ عند الانعطاف
+  turnSlowDistPx: 35,    // بدء التباطؤ قبل الانعطاف بهذه المسافة (px)
+  followGapPx: 4,        // فجوة أمان إضافية بين مركبتين متتاليتين (px)
 };
+
+// أبعاد المركبة بالبكسل الفعلي.
+function vehicleDimsPx(vehicle) {
+  return {
+    lengthPx: pctWidthToPx(vehicle.length),
+    widthPx: pctWidthToPx(vehicle.width),
+  };
+}
 
 // تحويل إحداثيات الخريطة % إلى شاشة مع الزوم والتحريك (نفس نظام الواجهة).
 function mapToScreen(p, view) {
@@ -3281,42 +3359,67 @@ function screenToMap(p, view) {
 }
 
 // محاكاة حركة على مسار: سرعة وتسارع وتباطؤ عند الانعطاف، Delta Time،
-// المركز دائمًا على خط المنتصف لأن المسار نفسه خطوط منتصف.
+// المركز دائمًا على خط المنتصف لأن المسار نفسه خطوط منتصف،
+// والتقدم والسرعة والمسافات كلها بالبكسل الفعلي.
 class VehicleSim {
   constructor(route, vehicle) {
     this.route = route; this.vehicle = vehicle;
     this.seg = 0; this.segDist = 0; this.speed = 0; this.done = false;
     this.pos = route[0].point.slice();
     this.heading = this.#segHeading(0);
+    this.segLens = [];
+    for (let i = 1; i < route.length; i++)
+      this.segLens.push(dist(route[i - 1].point, route[i].point));
+    this.routeLengthPx = this.segLens.reduce((a, b) => a + b, 0);
   }
+  // اتجاه المقطع في فضاء البكسل (محور y أطول: 20.48px لكل 1%).
   #segHeading(i) {
-    const a = this.route[i].point, b = this.route[Math.min(i + 1, this.route.length - 1)].point;
+    const a = toPx(this.route[i].point);
+    const b = toPx(this.route[Math.min(i + 1, this.route.length - 1)].point);
     return Math.atan2(b[1] - a[1], b[0] - a[0]);
   }
   get edge() { return this.route[Math.min(this.seg + 1, this.route.length - 1)].edge; }
+  // التقدم الكلي على المسار بالبكسل من نقطة البداية.
+  progressPx() {
+    let p = this.segDist;
+    for (let i = 0; i < this.seg && i < this.segLens.length; i++) p += this.segLens[i];
+    return p;
+  }
   step(dt, others = []) {
     if (this.done) return this.pos;
     const v = this.vehicle;
-    const a = this.route[this.seg].point, b = this.route[this.seg + 1].point;
-    const segLen = dist(a, b);
+    const dims = vehicleDimsPx(v);
+    const segLen = this.segLens[this.seg];
     const remaining = segLen - this.segDist;
     const isLast = this.seg === this.route.length - 2;
     // سرعة مستهدفة: تباطؤ قبل الانعطاف/النهاية
     let target = v.speed;
-    if (!isLast && remaining < 3) target = v.speed * VEHICLE_CONFIG.turnSlowFactor;
-    if (isLast) target = Math.min(v.speed, Math.sqrt(2 * v.accel * Math.max(remaining, 0)) + 0.05);
-    // منع التصادم: توقف خلف مركبة قريبة في نفس الاتجاه
+    if (!isLast && remaining < VEHICLE_CONFIG.turnSlowDistPx)
+      target = v.speed * VEHICLE_CONFIG.turnSlowFactor;
+    if (isLast) target = Math.min(v.speed, Math.sqrt(2 * v.accel * Math.max(remaining, 0)) + 0.5);
+    // منع التصادم بموقع وتقدم حقيقيين: مركبة أمامي في نفس الممر
+    // (إزاحة جانبية بالبكسل أصغر من مجموع نصفي العرضين) تفرض سقفًا
+    // للسرعة وحدًا أقصى للتقدم يحفظ فجوة = نصفا الطولين + أمان.
+    const me = toPx(this.pos);
+    const ux = Math.cos(this.heading), uy = Math.sin(this.heading);
+    let maxMove = Infinity;
     for (const o of others) {
       if (o === this || o.done) continue;
-      const d = dist(this.pos, o.pos);
-      const ahead = (o.pos[0] - this.pos[0]) * Math.cos(this.heading) +
-                    (o.pos[1] - this.pos[1]) * Math.sin(this.heading);
-      if (d < v.length * 1.6 && ahead > 0) target = 0;
+      const op = toPx(o.pos);
+      const ahead = (op[0] - me[0]) * ux + (op[1] - me[1]) * uy;
+      const lateral = Math.abs((op[0] - me[0]) * -uy + (op[1] - me[1]) * ux);
+      const oDims = vehicleDimsPx(o.vehicle);
+      if (ahead <= 0) continue;
+      if (lateral > (dims.widthPx + oDims.widthPx) / 2 + 2) continue;
+      const minGap = (dims.lengthPx + oDims.lengthPx) / 2 + VEHICLE_CONFIG.followGapPx;
+      if (ahead < minGap + dims.lengthPx * 1.2) target = Math.min(target, Math.max(0, o.speed));
+      maxMove = Math.min(maxMove, Math.max(0, ahead - minGap));
     }
     this.speed += Math.max(-v.accel * dt, Math.min(v.accel * dt, target - this.speed));
-    let move = this.speed * dt;
+    let move = Math.min(this.speed * dt, maxMove);
+    if (move <= 0) { this.speed = Math.min(this.speed, 0); return this.pos; }
     while (move > 0 && !this.done) {
-      const left = segLen - this.segDist;
+      const left = this.segLens[this.seg] - this.segDist;
       if (move < left) {
         this.segDist += move; move = 0;
       } else {
@@ -3330,19 +3433,18 @@ class VehicleSim {
         }
       }
       const p = this.route[this.seg].point, q = this.route[this.seg + 1].point;
-      const L = dist(p, q), t = L ? this.segDist / L : 0;
+      const L = this.segLens[this.seg], t = L ? this.segDist / L : 0;
       this.pos = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       // دوران سلس نحو اتجاه المقطع
       const want = this.#segHeading(this.seg);
       let diff = want - this.heading;
       while (diff > Math.PI) diff -= 2 * Math.PI;
       while (diff < -Math.PI) diff += 2 * Math.PI;
-      this.heading += diff * Math.min(1, dt * 6);
+      this.heading += diff * Math.min(1, dt * 8);
     }
     return this.pos;
   }
 }
-
 
 // ── src/road-pathfinder.js ──
 // البحث عن المسارات: A* على شبكة خطوط المنتصف الصالحة، تحقق هندسي
@@ -3351,17 +3453,22 @@ class VehicleSim {
 
 
 // أقرب نقطة على خط منتصف مقطع صالح (بوابة خروج من مبنى/وجهة).
-function nearestRoadPoint(net, p, maxDist = 14, vehicle = null) {
+// الإسقاط والمسافة بالبكسل الفعلي 1152×2048، وmaxDist بالبكسل
+// (الافتراضي 161px ≈ 14% من عرض الخريطة).
+function nearestRoadPoint(net, p, maxDist = 161, vehicle = null) {
+  if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1])) return null;
+  const P = toPx(p);
   let best = null;
   for (const e of net.edges) {
     if (vehicle && !footprintFits(e.width, vehicle)) continue;
-    const a = net.nodes[e.a], b = net.nodes[e.b];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const A = toPx(net.nodes[e.a]), B = toPx(net.nodes[e.b]);
+    const dx = B[0] - A[0], dy = B[1] - A[1];
     const len2 = dx * dx + dy * dy;
-    let t = len2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2 : 0;
+    let t = len2 ? ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / len2 : 0;
     t = Math.max(0, Math.min(1, t));
-    const q = [a[0] + dx * t, a[1] + dy * t];
-    const d = dist(p, q);
+    const a = net.nodes[e.a], b = net.nodes[e.b];
+    const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const d = dist(p, q); // بكسل فعلي
     if (!best || d < best.dist) best = { point: q, dist: d, edge: e, t };
   }
   return best && best.dist <= maxDist ? best : null;
@@ -3375,8 +3482,8 @@ function footprintFits(edgeWidth, vehicle, margin = VEHICLE_CONFIG.safetyMargin)
 
 // A* على شبكة المقاطع الصالحة، مع رفض أي مقطع لا تتسع له بصمة المركبة.
 function findRoute(net, fromPoint, toPoint, vehicle) {
-  const start = nearestRoadPoint(net, fromPoint, 14, vehicle);
-  const goal = nearestRoadPoint(net, toPoint, 14, vehicle);
+  const start = nearestRoadPoint(net, fromPoint, 161, vehicle);
+  const goal = nearestRoadPoint(net, toPoint, 161, vehicle);
   if (!start || !goal) return null;
   if (!footprintFits(start.edge.width, vehicle) ||
       !footprintFits(goal.edge.width, vehicle)) return null;
@@ -3443,22 +3550,40 @@ function findRoute(net, fromPoint, toPoint, vehicle) {
 }
 
 
-// كل عينة كثيفة على المسار داخل الأسفلت، مركزها على المنتصف،
-// وبصمة المركبة كاملة داخل عرض الطريق.
+// كل عينة كثيفة على المسار داخل الأسفلت ومركزها على المنتصف،
+// والبصمة الكاملة للمركبة (مستطيل موجّه) داخل اتحاد الأسفلت:
+// على المقاطع المستقيمة باتجاه المقطع، وأثناء الانعطاف على
+// مسار الحركة الفعلي — مش فحص عرض الطريق بس.
 function validatePath(net, path, vehicle = VEHICLE_CONFIG.bike) {
   if (!Array.isArray(path) || path.length < 2) return false;
   const pts = path.map(p => Array.isArray(p) ? p : p.point);
+  const headingOf = (a, b) => {
+    const A = toPx(a), B = toPx(b);
+    return Math.atan2(B[1] - A[1], B[0] - A[0]);
+  };
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i];
-    const steps = Math.max(4, Math.ceil(dist(a, b) * 10));
-    for (let s = 0; s <= steps; s++) {
-      const x = a[0] + (b[0] - a[0]) * s / steps;
-      const y = a[1] + (b[1] - a[1]) * s / steps;
+    const heading = headingOf(a, b);
+    const steps = Math.max(4, Math.ceil(dist(a, b) / 4)); // عينة كل 4px
+    for (let sIdx = 0; sIdx <= steps; sIdx++) {
+      const x = a[0] + (b[0] - a[0]) * sIdx / steps;
+      const y = a[1] + (b[1] - a[1]) * sIdx / steps;
       const m = roadMaskAt(net, x, y);
       if (!m.inside || m.ratio > 0.35) return false;
       if (!footprintFits(m.edge.width, vehicle)) return false;
+      if (!footprintInsideRoad(net, [x, y], heading, vehicle)) return false;
     }
   }
+  // بصمة الانعطاف على مسار الحركة الفعلي: محاكاة كاملة بنفس
+  // VehicleSim (تباطؤ ودوران سلس) وفحص المستطيل الموجّه كل خطوة،
+  // لأن المركبة لا تدور حول محورها عند رأس التقاطع بل تعبره.
+  const sim = new VehicleSim(pts.map(point => ({ point, edge: null })), vehicle);
+  let guard = 0;
+  while (!sim.done && guard++ < 30000) {
+    sim.step(1 / 30);
+    if (!footprintInsideRoad(net, sim.pos, sim.heading, vehicle)) return false;
+  }
+  if (!sim.done) return false;
   return true;
 }
 
@@ -3530,15 +3655,25 @@ function spawnVehicle(kind, from, to) {
 }
 function renderVehicle(v) {
   var p = v.sim.pos;
-  // اتجاه الشاشة: محور y مضغوط بنسبة أبعاد صورة الخريطة
-  var deg = Math.atan2(Math.sin(v.sim.heading) / 1.778, Math.cos(v.sim.heading)) * 180 / Math.PI;
+  // heading محسوب في فضاء بكسل الخريطة 1152×2048، وطبقة العرض
+  // بنفس نسبة الأبعاد، فزاوية الشاشة هي heading نفسه.
+  var deg = v.sim.heading * 180 / Math.PI;
   v.el.style.left = p[0] + '%';
   v.el.style.top = p[1] + '%';
   v.el.style.transform = 'translate(-50%,-50%) rotate(' + deg + 'deg)';
 }
-function vehicleLoop(now) {
+function ensureVehicleLoop() {
+  if (vehicleRaf !== null) return; // حلقة واحدة فقط مهما تعددت البدايات
+  vehicleLast = performance.now();
   vehicleRaf = raf(vehicleLoop);
-  if (document.hidden) { vehicleLast = now; return; }
+}
+function vehicleLoop(now) {
+  vehicleRaf = null; // هذا الإطار يُستهلك الآن؛ إعادة الجدولة في النهاية
+  if (document.hidden) {
+    vehicleLast = now;
+    if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
+    return;
+  }
   var dt = Math.min(0.05, (now - vehicleLast) / 1000 || 0.016);
   vehicleLast = now;
   var all = patrolVehicles.concat(missionVehicles);
@@ -3556,6 +3691,8 @@ function vehicleLoop(now) {
     if (v.sim.done) { setTimeout(function () { v.el.remove(); }, 800); return false; }
     return true;
   });
+  // لا استمرار بلا داعٍ: الحلقة تقف لما ما يبقاش فيه مركبات
+  if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
 }
 var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
 var patrolIdx = 0;
@@ -3575,7 +3712,7 @@ function startPatrols() {
                          PATROL_POINTS[(i + 4) % PATROL_POINTS.length]);
     if (b) patrolVehicles.push(b);
   }
-  if (!vehicleRaf) { vehicleLast = performance.now(); vehicleRaf = raf(vehicleLoop); }
+  ensureVehicleLoop();
 }
 function startVehicleMission(buildingId) {
   var origin = BUILDING_POLYGONS[buildingId];
@@ -3591,13 +3728,14 @@ function startVehicleMission(buildingId) {
   var spawned = 0;
   for (var i = 0; i < count; i++) {
     var v = spawnVehicle(kind, origin.center, to);
-    if (v) { v.sim.segDist = 0; v.sim.speed = -i * 0.9; missionVehicles.push(v); spawned++; }
+    if (v) { v.sim.segDist = 0; v.sim.speed = -i * 12; // تأخير انطلاق متدرج (سرعة سالبة px/s)
+      missionVehicles.push(v); spawned++; }
   }
   if (!spawned) {
     alert('تعذر تحريك المركبات: مفيش مسار أسفلت صالح للوجهة دي. المهمة نفسها شغالة.');
     return false;
   }
-  if (!vehicleRaf) { vehicleLast = performance.now(); vehicleRaf = raf(vehicleLoop); }
+  ensureVehicleLoop();
   return true;
 }
 
@@ -3614,7 +3752,7 @@ function streetGate(point, exceptId) {
   if (!Array.isArray(point) || !isFinite(point[0]) || !isFinite(point[1])) return null;
   if (pointOnAsphalt(point)) return [point[0], point[1]];
   if (!exceptId || !BUILDING_POLYGONS[exceptId]) return null;
-  var near = nearestRoadPoint(roadNet, point, 14, VEHICLE_CONFIG.bike);
+  var near = nearestRoadPoint(roadNet, point, 161, VEHICLE_CONFIG.bike);
   return near ? near.point : null;
 }
 function streetRoute(fromId, to) {
@@ -3622,8 +3760,8 @@ function streetRoute(fromId, to) {
   var origin = BUILDING_POLYGONS[fromId];
   if (!origin || !Array.isArray(to) || !isFinite(to[0]) || !isFinite(to[1])) return null;
   if (to[0] < 0 || to[0] > 100 || to[1] < 0 || to[1] > 100) return null;
-  var destNear = nearestRoadPoint(roadNet, to, 14, VEHICLE_CONFIG.bike);
-  if (!destNear || destNear.dist > 1.0) return null; // وجهة جوه مبنى: مرفوضة
+  var destNear = nearestRoadPoint(roadNet, to, 161, VEHICLE_CONFIG.bike);
+  if (!destNear || destNear.dist > 11.52) return null; // وجهة جوه مبنى (>1% عرض بالبكسل): مرفوضة
   var route = roadSystem.getRoadPath(origin.center, to, VEHICLE_CONFIG.bike);
   return route ? route.map(function (s) { return s.point; }) : null;
 }
@@ -3635,7 +3773,7 @@ function validateStreetRoute(route, from, to, exceptId) {
     return Array.isArray(p) && Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[1] - q[1]) < 1e-9;
   };
   if (!same(route[0], gate)) return false;
-  var destNear = nearestRoadPoint(roadNet, to, 14, VEHICLE_CONFIG.bike);
+  var destNear = nearestRoadPoint(roadNet, to, 161, VEHICLE_CONFIG.bike);
   if (!destNear || !same(route[route.length - 1], destNear.point)) return false;
   for (var i = 1; i < route.length; i++) {
     if (Math.abs(route[i][0] - route[i - 1][0]) > 1e-9 &&

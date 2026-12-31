@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   VEHICLE_CONFIG, buildNetwork, nearestRoadPoint, footprintFits,
-  findRoute, mapToScreen, screenToMap, VehicleSim,
+  findRoute, mapToScreen, screenToMap, VehicleSim, dist, toPx,
+  footprintInsideRoad, vehicleDimsPx, MAP_W, MAP_H,
 } from "../src/vehicles-core.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../src/road-network.json", import.meta.url), "utf8"));
@@ -72,7 +73,7 @@ test("محاكاة حركة كاملة: المركز على المنتصف وا�
       steps++;
       // المركز على خط منتصف مقطع صالح: أقرب نقطة طريق على بُعد ~صفر
       const near = nearestRoadPoint(net, sim.pos, 1);
-      assert.ok(near && near.dist < 0.01,
+      assert.ok(near && near.dist < 0.5, // انحراف بالبكسل
         `انحراف عن المنتصف ${near?.dist} عند ${sim.pos}`);
       assert.ok(footprintFits(sim.edge.width, vehicle),
         `بصمة خارج عرض الطريق ${sim.edge.width}`);
@@ -88,18 +89,91 @@ test("تباطؤ عند الانعطاف وسرعة مستقلة عن عدد ا�
   const a = new VehicleSim(route, bike), b = new VehicleSim(route, bike);
   for (let i = 0; i < 300; i++) a.step(1 / 30);       // 10 ثوانٍ بـ30fps
   for (let i = 0; i < 600; i++) b.step(1 / 60);       // 10 ثوانٍ بـ60fps
-  assert.ok(Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) < 1.5,
-    "Delta Time: نفس المسافة تقريبًا");
+  assert.ok(dist(a.pos, b.pos) < 17,
+    "Delta Time: نفس المسافة تقريبًا بالبكسل");
 });
 
-test("منع التصادم: مركبة تقف خلف أخرى", () => {
-  const route = findRoute(net, [8.4, 15.6], [8.4, 87.4], car);
-  const lead = new VehicleSim(route, car), follow = new VehicleSim(route, car);
-  lead.pos = [8.4, 30]; lead.done = false; lead.speed = 0;
-  follow.pos = [8.4, 27]; follow.speed = car.speed;
-  // محاكاة قصيرة: التابع لا يتجاوز القائد
-  for (let i = 0; i < 90; i++) follow.step(1 / 30, [lead, follow]);
-  assert.ok(follow.pos[1] <= lead.pos[1] + 0.01 || follow.speed === 0);
+test("منع التصادم: مركبتان بتقدم حقيقي على نفس المسار بلا تداخل", () => {
+  const route = findRoute(net, [20, 50.4], [94.8, 50.4], car);
+  assert.ok(route);
+  const lead = new VehicleSim(route, car), follow = new VehicleSim(route, bike); // دراجة أسرع تلحق بسيارة
+  // القائد يتقدم فعليًا أولًا بمحاكاة حقيقية، ثم يبدأ التابع خلفه
+  for (let i = 0; i < 150; i++) lead.step(1 / 30);
+  assert.ok(lead.progressPx() > 100, `تقدم القائد ${lead.progressPx()}px`);
+  assert.equal(follow.progressPx(), 0);
+  const carLenPx = vehicleDimsPx(car).lengthPx;
+  let minGapPx = Infinity, followSlowed = false, caughtUp = false;
+  for (let i = 0; i < 3000 && !lead.done; i++) {
+    lead.step(1 / 30, [lead, follow]);
+    follow.step(1 / 30, [lead, follow]);
+    const gapPx = dist(lead.pos, follow.pos);
+    minGapPx = Math.min(minGapPx, gapPx);
+    if (follow.speed < bike.speed * 0.85 && follow.progressPx() > 200) followSlowed = true;
+    if (gapPx < carLenPx * 2.2) caughtUp = true;
+    assert.ok(follow.progressPx() < lead.progressPx(),
+      "التابع لا يتجاوز القائد أبدًا");
+  }
+  assert.ok(caughtUp, "التابع لحق بالقائد فعلًا (الاختبار مش شكلي)");
+  assert.ok(followSlowed, "التابع بطّأ خلف القائد");
+  const minAllowedPx = (carLenPx + vehicleDimsPx(bike).lengthPx) / 2;
+  assert.ok(minGapPx >= minAllowedPx,
+    `أصغر فجوة مراكز ${minGapPx.toFixed(1)}px >= نصفا الطولين ${minAllowedPx.toFixed(1)}px: لا تداخل`);
+});
+
+test("مسافات وسرعات بالبكسل الفعلي 1152×2048 لا بوحدات %", () => {
+  assert.equal(MAP_W, 1152); assert.equal(MAP_H, 2048);
+  assert.equal(dist([0, 0], [100, 0]), 1152);
+  assert.equal(dist([0, 0], [0, 100]), 2048);
+  assert.ok(Math.abs(dist([0, 0], [100, 100]) - Math.hypot(1152, 2048)) < 1e-9);
+  assert.deepEqual(toPx([50, 50]), [576, 1024]);
+  // أقرب شارع لمركز الدراجين بالبكسل: الغربي 103.7px لا الجنوبي 124.9px
+  const near = nearestRoadPoint(net, [56.4, 9.5], 161, bike);
+  assert.deepEqual(near.point, [47.4, 9.5]);
+  assert.ok(Math.abs(near.dist - 103.68) < 0.01, `dist=${near.dist}px`);
+  // A* بتكلفة بكسل: طول المسار = مجموع أطوال مقاطعه بالبكسل
+  const route = findRoute(net, [56.4, 9.5], [8.4, 87.4], bike);
+  const sim = new VehicleSim(route, bike);
+  let sum = 0;
+  for (let i = 1; i < route.length; i++) sum += dist(route[i - 1].point, route[i].point);
+  assert.ok(Math.abs(sim.routeLengthPx - sum) < 1e-9);
+  assert.ok(sim.routeLengthPx > 1900 && sim.routeLengthPx < 2200,
+    `طول مسار الدراجين ${sim.routeLengthPx.toFixed(0)}px`);
+  // سرعة الدراجة بالبكسل/ثانية: بعد 10 ثوانٍ تقدم ~450-510px
+  const straight = findRoute(net, [8.4, 62.0], [94.8, 62.0], bike);
+  const s2 = new VehicleSim(straight, bike);
+  for (let i = 0; i < 300; i++) s2.step(1 / 30);
+  assert.ok(s2.progressPx() > 420 && s2.progressPx() < 520,
+    `تقدم 10 ثوانٍ ${s2.progressPx().toFixed(0)}px بسرعة قصوى ${bike.speed}px/s`);
+  assert.ok(Math.abs(s2.pos[1] - 62.0) < 1e-9, "على خط المنتصف الأفقي");
+});
+
+test("بصمة كاملة أثناء الانعطاف: مستطيل موجّه داخل الأسفلت كل خطوة", () => {
+  const cases = [
+    { from: [8.4, 15.6], to: [66.5, 62.0], vehicle: car },
+    { from: [94.8, 26.2], to: [47.4, 15.6], vehicle: car },
+    { from: [66.5, 62.0], to: [8.4, 15.6], vehicle: car },
+    { from: [47.4, 15.6], to: [94.8, 26.2], vehicle: car },
+    { from: [56.4, 9.5], to: [8.4, 87.4], vehicle: bike },
+  ];
+  for (const { from, to, vehicle } of cases) {
+    const route = findRoute(net, from, to, vehicle);
+    assert.ok(route, `مسار ${from} -> ${to}`);
+    for (const dt of [1 / 20, 1 / 30, 1 / 60]) {
+      const sim = new VehicleSim(route, vehicle);
+      let guard = 0;
+      while (!sim.done && guard++ < 30000) {
+        sim.step(dt);
+        assert.ok(footprintInsideRoad(net, sim.pos, sim.heading, vehicle),
+          `بصمة خارج الأسفلت عند ${sim.pos} اتجاه ${sim.heading} dt=${dt}`);
+      }
+      assert.ok(sim.done);
+    }
+  }
+  // سلبي: بصمة فوق قصر، وقطر سيارة عند تقاطع T ضيق، مرفوضة
+  assert.equal(footprintInsideRoad(net, [49.5, 31.0], 0, car), false);
+  assert.equal(footprintInsideRoad(net, [32.1, 26.2], Math.PI / 4,
+    { ...car, length: 2.6, width: 1.5 }), false);
+  assert.ok(footprintInsideRoad(net, [32.1, 50.4], 0, car));
 });
 
 test("تحويل الإحداثيات مع الزوم والتحريك قابل للعكس", () => {

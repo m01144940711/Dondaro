@@ -3,7 +3,19 @@
 // المستخرجة هندسيًا (src/road-network.json) وقناع طريق للاستعلام.
 
 const key = (p) => p[0].toFixed(3) + "," + p[1].toFixed(3);
-export const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// أبعاد صورة الخريطة الفعلية: كل المسافات والسرعات والأطوال بالبكسل،
+// لأن 1% أفقي = 11.52px بينما 1% رأسي = 20.48px؛ حسابها بوحدات %
+// كان يشوّه المسافات الرأسية بنسبة 2048/1152.
+export const MAP_W = 1152;
+export const MAP_H = 2048;
+export const toPx = (p) => [p[0] / 100 * MAP_W, p[1] / 100 * MAP_H];
+export const fromPx = (p) => [p[0] / MAP_W * 100, p[1] / MAP_H * 100];
+export const pctWidthToPx = (v) => v / 100 * MAP_W;
+// مسافة إقليدية بالبكسل الفعلي بين نقطتين بإحداثيات %.
+export const dist = (a, b) => {
+  const A = toPx(a), B = toPx(b);
+  return Math.hypot(B[0] - A[0], B[1] - A[1]);
+};
 
 // ترقيق Zhang-Suen: يحذف بكسلات الحافة تكراريًا حتى يبقى الهيكل
 // المركزي (خط المنتصف) بعرض بكسل واحد دون قطع الاتصال.
@@ -81,26 +93,78 @@ export function buildNetwork(data) {
     adj[a].push({ to: b, edge: e });
     adj[b].push({ to: a, edge: e });
   }
-  return { nodes, adj, edges, mapSize: data.map_size };
+  return { nodes, adj, edges, mapSize: data.map_size || [MAP_W, MAP_H] };
 }
 
-// قناع طريق هندسي: نسبة بُعد النقطة عن خط منتصف أقرب مقطع صالح
-// إلى نصف عرضه؛ <=1 داخل الأسفلت، وقريب من صفر على المنتصف بالضبط.
+// قناع طريق هندسي: بُعد النقطة بالبكسل عن خط منتصف أقرب مقطع صالح
+// مقسومًا على نصف عرضه بالبكسل؛ <=1 داخل الأسفلت، وقريب من صفر
+// على المنتصف بالضبط. عرض المقطع مسجل % من عرض الخريطة.
 export function roadMaskAt(net, x, y) {
-  let best = Infinity, bestEdge = null;
-  const aspect = net.mapSize[0] / net.mapSize[1];
+  let best = Infinity, bestEdge = null, bestDistPx = Infinity;
+  const P = toPx([x, y]);
   for (const e of net.edges) {
-    const a = net.nodes[e.a], b = net.nodes[e.b];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const A = toPx(net.nodes[e.a]), B = toPx(net.nodes[e.b]);
+    const dx = B[0] - A[0], dy = B[1] - A[1];
     const len2 = dx * dx + dy * dy;
-    let t = len2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / len2 : 0;
+    let t = len2 ? ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / len2 : 0;
     t = Math.max(0, Math.min(1, t));
-    const qx = a[0] + dx * t, qy = a[1] + dy * t;
-    const d = Math.hypot(x - qx, (y - qy) / aspect);
-    const ratio = d / (e.width / 2);
-    if (ratio < best) { best = ratio; bestEdge = e; }
+    const d = Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t));
+    const ratio = d / (pctWidthToPx(e.width) / 2);
+    if (ratio < best) { best = ratio; bestEdge = e; bestDistPx = d; }
   }
-  return { inside: best <= 1, ratio: best, edge: bestEdge };
+  return { inside: best <= 1, ratio: best, edge: bestEdge, distPx: bestDistPx };
+}
+
+// أركان بصمة المركبة (مستطيل موجّه) بإحداثيات %: الطول على اتجاه
+// الحركة heading (راديان في فضاء البكسل) والعرض عمودي عليه.
+export function footprintCorners(center, heading, vehicle, margin = 0) {
+  const c = toPx(center);
+  const hl = pctWidthToPx(vehicle.length + 2 * margin) / 2;
+  const hw = pctWidthToPx(vehicle.width + 2 * margin) / 2;
+  const ux = Math.cos(heading), uy = Math.sin(heading);
+  const vx = -uy, vy = ux;
+  return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([a, b]) =>
+    fromPx([c[0] + a * ux + b * vx, c[1] + a * uy + b * vy]));
+}
+
+// البصمة الكاملة داخل الأسفلت؟ عينات شبكية كل ~2.5px على كامل
+// مستطيل المركبة الموجّه، وكل عينة لازم تقع داخل اتحاد مقاطع
+// الأسفلت الصالحة — ده الفحص اللي بيغطي الانعطاف، مش العرض بس.
+export function footprintInsideRoad(net, center, heading, vehicle, margin = 0) {
+  const c = toPx(center);
+  const L = pctWidthToPx(vehicle.length + 2 * margin);
+  const W = pctWidthToPx(vehicle.width + 2 * margin);
+  const ux = Math.cos(heading), uy = Math.sin(heading);
+  const vx = -uy, vy = ux;
+  // مقاطع مرشحة فقط: اللي ممكن تلمس البصمة (قربها من المركز)
+  const diag = Math.hypot(L, W) / 2;
+  const candidates = [];
+  for (const e of net.edges) {
+    const A = toPx(net.nodes[e.a]), B = toPx(net.nodes[e.b]);
+    const dx = B[0] - A[0], dy = B[1] - A[1];
+    const len2 = dx * dx + dy * dy;
+    let t = len2 ? ((c[0] - A[0]) * dx + (c[1] - A[1]) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(c[0] - (A[0] + dx * t), c[1] - (A[1] + dy * t));
+    if (d <= diag + pctWidthToPx(e.width) / 2)
+      candidates.push({ A, B, dx, dy, len2, half: pctWidthToPx(e.width) / 2 });
+  }
+  if (!candidates.length) return false;
+  const na = Math.max(2, Math.ceil(L / 2.5)), nb = Math.max(2, Math.ceil(W / 2.5));
+  for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) {
+    const a = -L / 2 + L * i / na, b = -W / 2 + W * j / nb;
+    const px = c[0] + a * ux + b * vx, py = c[1] + a * uy + b * vy;
+    let inside = false;
+    for (const e of candidates) {
+      let t = e.len2 ? ((px - e.A[0]) * e.dx + (py - e.A[1]) * e.dy) / e.len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(px - (e.A[0] + e.dx * t), py - (e.A[1] + e.dy * t)) <= e.half) {
+        inside = true; break;
+      }
+    }
+    if (!inside) return false;
+  }
+  return true;
 }
 
 export function isRoad(net, x, y) {
