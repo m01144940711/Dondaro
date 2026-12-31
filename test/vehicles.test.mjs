@@ -321,3 +321,125 @@ test("تصادم مع تأخير انطلاق: قافلة واحدة بلا تد
   }
   assert.ok(convoy.every(s => s.done));
 });
+
+// ── تصادم متقاطع (مراجعة ChatGPT على PR #2) ──
+// تداخل مستطيلين موجّهين بفحص SAT مستقل عن كود المحاكاة.
+function bodiesOverlap(a, b) {
+  const corners = (s) => {
+    const c = toPx(s.pos), d = vehicleDimsPx(s.vehicle);
+    const hl = d.lengthPx / 2, hw = d.widthPx / 2;
+    const u = [Math.cos(s.heading), Math.sin(s.heading)], v = [-u[1], u[0]];
+    return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([x, y]) =>
+      [c[0] + x * u[0] + y * v[0], c[1] + x * u[1] + y * v[1]]);
+  };
+  const A = corners(a), B = corners(b), axes = [];
+  for (const s of [a, b]) {
+    axes.push([Math.cos(s.heading), Math.sin(s.heading)]);
+    axes.push([-Math.sin(s.heading), Math.cos(s.heading)]);
+  }
+  for (const ax of axes) {
+    const pa = A.map(p => p[0] * ax[0] + p[1] * ax[1]);
+    const pb = B.map(p => p[0] * ax[0] + p[1] * ax[1]);
+    if (Math.max(...pa) < Math.min(...pb) ||
+        Math.max(...pb) < Math.min(...pa)) return false;
+  }
+  return true;
+}
+
+// محاكاة جماعية: لا تداخل أجسام أبدًا، البصمة داخل الأسفلت، والكل يصل.
+function runCrossing(sims, dt = 1 / 30) {
+  let steps = 0, yielded = false;
+  while (!sims.every(s => s.done) && steps < 20000) {
+    for (const s of sims) s.step(dt, sims);
+    steps++;
+    for (let i = 0; i < sims.length; i++)
+      for (let j = i + 1; j < sims.length; j++) {
+        // المنتهية تزيلها الواجهة من قائمة المركبات فور وصولها
+        if (sims[i].delay > 0 || sims[j].delay > 0 ||
+            sims[i].done || sims[j].done) continue;
+        assert.ok(!bodiesOverlap(sims[i], sims[j]),
+          `تداخل أجسام عند ${sims[i].pos} و${sims[j].pos}`);
+      }
+    if (steps % 5 === 0)
+      for (const s of sims)
+        if (s.delay === 0 && !s.done)
+          assert.ok(footprintInsideRoad(net, s.pos, s.heading, s.vehicle),
+            `بصمة خارج الأسفلت عند ${s.pos}`);
+    if (steps > 90 && sims.some(s => !s.done && s.delay === 0 && s.speed < 5))
+      yielded = true;
+  }
+  assert.ok(sims.every(s => s.done), "كل المركبات وصلت بلا جمود");
+  return yielded;
+}
+
+test("تصادم متقابل: سيارتان وسيارة/دراجة تتجاوزان بانحراف يمين داخل الأسفلت", () => {
+  runCrossing([
+    new VehicleSim(findRoute(net, [8.4, 62.0], [94.8, 62.0], car), car),
+    new VehicleSim(findRoute(net, [94.8, 62.0], [8.4, 62.0], car), car),
+  ]);
+  runCrossing([
+    new VehicleSim(findRoute(net, [8.4, 50.4], [94.8, 50.4], car), car),
+    new VehicleSim(findRoute(net, [94.8, 50.4], [8.4, 50.4], bike), bike, 1),
+  ]);
+  // شارع رأسي ضيق نسبيًا (عرض 3%) سيارة قصاد سيارة
+  runCrossing([
+    new VehicleSim(findRoute(net, [47.4, 15.6], [47.4, 87.4], car), car),
+    new VehicleSim(findRoute(net, [47.4, 87.4], [47.4, 15.6], car), car),
+  ]);
+});
+
+test("تصادم تقاطع: وصول متزامن لمركز التقاطع وأحدهما ينتظر", () => {
+  const yielded = runCrossing([
+    new VehicleSim(findRoute(net, [32.1, 50.4], [94.8, 50.4], car), car),
+    new VehicleSim(findRoute(net, [47.4, 41.8], [47.4, 87.4], car), car),
+  ]);
+  assert.ok(yielded, "مركبة انتظرت قبل منطقة التعارض فعلًا");
+  // أربع مركبات من الجهات الأربع في وقت واحد
+  runCrossing([
+    new VehicleSim(findRoute(net, [32.1, 50.4], [94.8, 50.4], car), car),
+    new VehicleSim(findRoute(net, [66.5, 50.4], [8.4, 50.4], bike), bike),
+    new VehicleSim(findRoute(net, [47.4, 41.8], [47.4, 87.4], bike), bike),
+    new VehicleSim(findRoute(net, [47.4, 59.0], [47.4, 15.6], car), car),
+  ]);
+});
+
+test("تصادم انعطاف: سيارة تنعطف أمام دراجة قادمة مستقيمًا", () => {
+  const turnRoute = [
+    { point: [32.1, 50.4], edge: { width: 3.38 } },
+    { point: [47.4, 50.4], edge: { width: 3 } },
+    { point: [47.4, 87.4], edge: { width: 3 } },
+  ];
+  for (const delay of [0, 0.5, 1, 1.5, 2])
+    runCrossing([
+      new VehicleSim(turnRoute, car),
+      new VehicleSim(findRoute(net, [66.5, 50.4], [8.4, 50.4], bike),
+                     bike, delay),
+    ]);
+});
+
+test("مقطع ضيق لا يتسع للتجاوز: لا دخول على مقابلة بداخله", () => {
+  // y=38.3 عرضه 2.13%: سيارتان لا تتجاوزان، فتنتظر الثانية عند مدخله
+  const a = [
+    { point: [32.1, 26.2], edge: { width: 3 } },
+    { point: [32.1, 38.3], edge: { width: 3 } },
+    { point: [47.4, 38.3], edge: { width: 2.13 } },
+    { point: [47.4, 50.4], edge: { width: 3 } },
+  ];
+  const b = [
+    { point: [47.4, 50.4], edge: { width: 3 } },
+    { point: [47.4, 38.3], edge: { width: 3 } },
+    { point: [32.1, 38.3], edge: { width: 2.13 } },
+    { point: [32.1, 26.2], edge: { width: 3 } },
+  ];
+  for (const delay of [0, 1, 3])
+    runCrossing([new VehicleSim(a, car), new VehicleSim(b, car, delay)]);
+});
+
+test("انطلاق من نفس النقطة: لا ظهور فوق مركبة انطلقت قبلي", () => {
+  const route = findRoute(net, [94.8, 26.2], [47.4, 15.6], car);
+  assert.ok(route);
+  runCrossing([
+    new VehicleSim(route, car, 1.6),
+    new VehicleSim(route, bike, 0.8),
+  ]);
+});
