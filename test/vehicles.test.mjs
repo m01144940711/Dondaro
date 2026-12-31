@@ -468,8 +468,8 @@ test("إصلاح لقطات محمد: لا مركبات فوق المباني و
     }
   }
   // الأشخاص: مقياس مركزي 2.083% من عرض الخريطة (24px على مرجع 1152) بلا سقف بكسل
-  assert.match(ui, /function getHumanDimensions\(mapWidth, variant\)/);
-  assert.match(ui, /getHumanScreenDimensions\(mapWorldW\*CITY_W,mapScale,w\.def\.heightVariant\)/);
+  assert.match(ui, /function getHumanDimensions\(displayedMapWidth, variant\)/);
+  assert.match(ui, /getHumanDimensions\(displayedMapWidth,w\.def\.heightVariant\)/);
   assert.doesNotMatch(ui, /personH=Math\.min\(/);
   assert.ok(!ui.includes("mapScale*0.021"), "الحجم العملاق القديم اتشال");
   assert.match(ui, /#people3d\{position:absolute;inset:0;width:100%;height:100%/,

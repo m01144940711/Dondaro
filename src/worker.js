@@ -4813,11 +4813,20 @@ function peoplePathsClear(){
 }
 /* HUMAN-SCALE: مولّد من src/human-scale.js بواسطة tools/sync-ui.py — لا تعدّله هنا مباشرة */
 // مقياس بشري موحد لخريطة DONDARO.
-// المرجع: عرض خريطة 1152px -> شخص 24x12px (2.083% x 1.042%).
+// المرجع: عرض خريطة 1152px -> شخص 12x24px (1.042% x 2.083%).
 // كل أبعاد الأشخاص على الخريطة تمر من هنا، ولا مقياس منفصل في أي نظام رسم.
-const HUMAN_REFERENCE_MAP_WIDTH = 1152;
-const HUMAN_HEIGHT_RATIO = 24 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0208333...
-const HUMAN_WIDTH_RATIO = 12 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0104166...
+const HUMAN_SCALE = Object.freeze({
+  referenceMapWidth: 1152,
+  referenceHeight: 24,
+  referenceWidth: 12,
+  heightRatio: 24 / 1152,
+  widthRatio: 12 / 1152
+});
+
+// أسماء توافقية للكود والاختبارات السابقة، مشتقة من الثابت الموحد فقط.
+const HUMAN_REFERENCE_MAP_WIDTH = HUMAN_SCALE.referenceMapWidth;
+const HUMAN_HEIGHT_RATIO = HUMAN_SCALE.heightRatio;
+const HUMAN_WIDTH_RATIO = HUMAN_SCALE.widthRatio;
 const HUMAN_MIN_VARIANT = 0.85;
 const HUMAN_MAX_VARIANT = 1.15;
 
@@ -4825,24 +4834,27 @@ const humanDimensionsCache = new Map();
 
 function clampHumanVariant(variant) {
   const v = Number.isFinite(variant) ? variant : 1;
-  return Math.min(HUMAN_MAX_VARIANT, Math.max(HUMAN_MIN_VARIANT, v));
+  if (v < HUMAN_MIN_VARIANT) return HUMAN_MIN_VARIANT;
+  if (v > HUMAN_MAX_VARIANT) return HUMAN_MAX_VARIANT;
+  return v;
 }
 
-// mapWidth هنا هو عرض الخريطة المعروض فعليًا بالبكسل (worldWidth * zoom)،
-// أو عرضها المرجعي عند حساب أبعاد العالم. النتيجة تتدرج خطيًا مع الزوم
-// بلا أي سقف ثابت بالبكسل، فلا ينكسر التناسب عند أعلى زوم.
-function getHumanDimensions(mapWidth, variant) {
-  const width = Number.isFinite(mapWidth) && mapWidth > 0 ? mapWidth : 0;
+// displayedMapWidth هو عرض الخريطة المعروض فعليًا بالبكسل
+// (mapWorldW * mapScale). لا حد أعلى أو أدنى بالبكسل على الحجم:
+// الشخص يكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
+// variant اختياري لاختلاف طبيعي ثابت لكل شخصية بين 85% و115%.
+function getHumanDimensions(displayedMapWidth, variant) {
+  const mapWidth = Number.isFinite(displayedMapWidth) && displayedMapWidth > 0
+    ? displayedMapWidth : 0;
   const scale = clampHumanVariant(variant === undefined ? 1 : variant);
-  const key = width + "|" + scale;
+  const key = mapWidth + "|" + scale;
   let dims = humanDimensionsCache.get(key);
   if (!dims) {
-    const height = width * HUMAN_HEIGHT_RATIO * scale;
     dims = Object.freeze({
-      width: height * 0.5,
-      height: height,
+      width: mapWidth * HUMAN_SCALE.widthRatio * scale,
+      height: mapWidth * HUMAN_SCALE.heightRatio * scale,
       variant: scale,
-      mapWidth: width,
+      mapWidth: mapWidth,
     });
     // كاش محدود: عرض الخريطة يتغير مع الزوم باستمرار، فلا نمو بلا حد.
     if (humanDimensionsCache.size > 64) humanDimensionsCache.clear();
@@ -4868,14 +4880,26 @@ function humanWorldToScreen(point, view) {
   ];
 }
 /* /HUMAN-SCALE */
+/* أصول بشرية واقعية مطلوبة: الأساسي رجل مافيا ببدلة وقبعة سوداء
+   وقميص أبيض وربطة حمراء وحذاء أسود ووقفة واثقة وإضاءة دافئة،
+   والبديلان حارس بمعطف فحمي طويل وقفازات، ورجل ببدلة كحلية وربطة
+   ذهبية. التحميل مستقل لكل نموذج، ولو ملف GLB الواقعي غير متوفر
+   يرجع بأمان إلى citizen-male.glb الحالي من غير ادعاء أن تلوين
+   الخامة جعله واقعيًا. */
+var HUMAN_MODEL_ASSETS={
+ mafia:{path:'/models/mafia-boss.glb?v=1',label:'رجل مافيا: بدلة وقبعة سوداء وقميص أبيض وربطة حمراء وحذاء أسود'},
+ guard:{path:'/models/guard-overcoat.glb?v=1',label:'حارس: معطف فحمي طويل وقفازات'},
+ navy:{path:'/models/navy-suit.glb?v=1',label:'رجل ببدلة كحلية وربطة ذهبية'},
+ fallback:{path:'/models/citizen-male.glb?v=1',label:'النموذج الحالي الاحتياطي'}
+};
 var PEOPLE=[
- {name:'فيني',tint:0x2a3a5f,start:'r8c0',speed:30,heightVariant:1},
- {name:'برونو كوستا',tint:0x1a1a22,start:'r4c1',speed:28,heightVariant:1.1},
- {name:'كلارا مينديز',tint:0xe8ecf2,start:'r2c1',speed:27,heightVariant:0.9},
- {name:'فيكتور الذئب',tint:0x3a4030,start:'r1c2',speed:29,heightVariant:1.05},
- {name:'روكو',tint:0x4a1414,start:'r1c1',speed:31,heightVariant:1.1},
- {name:'فيفيان كروس',tint:0x6b1220,start:'r3c1',speed:27,heightVariant:0.95},
- {name:'الشيف',tint:0xf2ead8,start:'r3c2',speed:26,heightVariant:1}
+ {name:'فيني',model:'mafia',tint:0x2a3a5f,start:'r8c0',speed:30,heightVariant:1},
+ {name:'برونو كوستا',model:'guard',tint:0x1a1a22,start:'r4c1',speed:28,heightVariant:1.1},
+ {name:'كلارا مينديز',model:'navy',tint:0xe8ecf2,start:'r2c1',speed:27,heightVariant:0.9},
+ {name:'فيكتور الذئب',model:'guard',tint:0x3a4030,start:'r1c2',speed:29,heightVariant:1.05},
+ {name:'روكو',model:'mafia',tint:0x4a1414,start:'r1c1',speed:31,heightVariant:1.1},
+ {name:'فيفيان كروس',model:'navy',tint:0x6b1220,start:'r3c1',speed:27,heightVariant:0.95},
+ {name:'الشيف',model:'fallback',tint:0xf2ead8,start:'r3c2',speed:26,heightVariant:1}
 ];
 var peopleState={ready:false,error:null,walkers:[]};
 window.__people3d=peopleState;
@@ -4907,24 +4931,40 @@ async function initPeople3D(){
   var loader=new gltfMod.GLTFLoader();
   try{var meshopt=await import('three/addons/libs/meshopt_decoder.module.js');
    loader.setMeshoptDecoder(meshopt.MeshoptDecoder);}catch(e){}
-  var gltf=await loader.loadAsync('/models/citizen-male.glb?v=1');
-  /* ارتفاع النموذج من عظام الرأس والقدم فعليًا، لأن Box3 على الشبكة
-     المجلّدة بيدي أبعاد ربط مش الارتفاع المرئي */
-  gltf.scene.updateMatrixWorld(true);
-  var headBone=null,footBone=null;
-  gltf.scene.traverse(function(n){
-   if(/head/i.test(n.name)&&!headBone)headBone=n;
-   if(/foot/i.test(n.name)&&!footBone)footBone=n;});
-  var modelH=1.8;
-  if(headBone&&footBone){
-   var hp=new THREE.Vector3(),fp=new THREE.Vector3();
-   headBone.getWorldPosition(hp);footBone.getWorldPosition(fp);
-   modelH=Math.max(0.1,Math.abs(hp.y-fp.y)*1.18);
+  function prepareHumanAsset(gltf,requestedKey,loadedKey){
+   gltf.scene.updateMatrixWorld(true);
+   /* Bounding Box حقيقي من النموذج المحمل: الحجم والمركز وأسفل
+      القدمين، وبه يتحدد الارتكاز Bottom Center بلا طفو أو غوص. */
+   var box=new THREE.Box3().setFromObject(gltf.scene);
+   var size=new THREE.Vector3(),center=new THREE.Vector3();
+   box.getSize(size);box.getCenter(center);
+   if(!(size.y>0))throw new Error('human model has empty bounding box');
+   var walkClip=gltf.animations.find(function(a){return /walk/i.test(a.name)})||gltf.animations[0];
+   var idleClip=gltf.animations.find(function(a){return /idle/i.test(a.name)})||walkClip;
+   return {gltf:gltf,requestedKey:requestedKey,loadedKey:loadedKey,
+    realistic:loadedKey!=='fallback',box:box,size:size,center:center,
+    modelH:size.y,walkClip:walkClip,idleClip:idleClip};
   }
-  var box={min:new THREE.Vector3(),max:new THREE.Vector3(0,modelH,0)};
-  var walkClip=gltf.animations.find(function(a){return /walk/i.test(a.name)})||gltf.animations[0];
-  var idleClip=gltf.animations.find(function(a){return /idle/i.test(a.name)})||walkClip;
-  var shadowGeo=new THREE.CircleGeometry(0.32,20);
+  var fallbackGltf=await loader.loadAsync(HUMAN_MODEL_ASSETS.fallback.path);
+  var fallbackAsset=prepareHumanAsset(fallbackGltf,'fallback','fallback');
+  var humanAssets={fallback:fallbackAsset};
+  var humanModelStatus={};
+  for(var modelKey of ['mafia','guard','navy']){
+   try{
+    var modelGltf=await loader.loadAsync(HUMAN_MODEL_ASSETS[modelKey].path);
+    humanAssets[modelKey]=prepareHumanAsset(modelGltf,modelKey,modelKey);
+    humanModelStatus[modelKey]={loaded:true,realistic:true,path:HUMAN_MODEL_ASSETS[modelKey].path};
+   }catch(modelError){
+    humanAssets[modelKey]=fallbackAsset;
+    humanModelStatus[modelKey]={loaded:false,realistic:false,fallback:'citizen-male.glb',
+     path:HUMAN_MODEL_ASSETS[modelKey].path,error:String(modelError&&modelError.message||modelError)};
+   }
+  }
+  peopleState.humanModelStatus=humanModelStatus;
+  peopleState.realisticHumanAssetsReady=['mafia','guard','navy'].every(function(k){return humanModelStatus[k].loaded});
+  var modelH=fallbackAsset.modelH;
+  var box=fallbackAsset.box;
+  var shadowGeo=new THREE.CircleGeometry(1,20);
   var shadowMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.35,depthWrite:false});
   var namesEl=el('peopleNames');
   namesEl.innerHTML=PEOPLE.map(function(p){return '<div class="pname">'+esc(p.name)+'</div>'}).join('')
@@ -4933,33 +4973,54 @@ async function initPeople3D(){
   var meetEl=el('meetBubble');
   peopleState.collisionOk=peoplePathsClear();
   var walkers=PEOPLE.map(function(p,i){
-   var obj=skelMod.clone(gltf.scene);
+   var asset=humanAssets[p.model]||fallbackAsset;
+   var obj=skelMod.clone(asset.gltf.scene);
+   /* ارتكاز أسفل منتصف القدمين: مركز النموذج أفقيًا عند نقطة
+      الشخصية، وأسفل Bounding Box عند إحداثياتها بالضبط. */
+   obj.position.set(-asset.center.x,-asset.box.min.y,-asset.center.z);
    obj.traverse(function(n){
     if(n.isMesh){n.frustumCulled=false;
-     if(n.material&&n.material.color){n.material=n.material.clone();
-      /* تلوين خفيف يميز كل شخصية من غير ما يبوظ الخامة */
+     if(!asset.realistic&&n.material&&n.material.color){n.material=n.material.clone();
+      /* تلوين خفيف للنموذج الاحتياطي فقط؛ لا يحوّله إلى واقعي */
       n.material.color.lerp(new THREE.Color(p.tint),0.32);if(n.material.emissive)n.material.emissive=new THREE.Color(0x1a1208);}}
    });
-   var shadow=new THREE.Mesh(shadowGeo,shadowMat);shadow.scale.y=0.35;shadow.position.z=-2;
-   var group=new THREE.Group();group.add(shadow);group.add(obj);scene.add(group);
+   var shadow=new THREE.Mesh(shadowGeo,shadowMat);
+   shadow.scale.set(asset.size.x*0.42,asset.size.x*0.15,1);shadow.position.z=-0.01;
+   var pivot=new THREE.Group();pivot.add(obj);
+   var group=new THREE.Group();group.add(shadow);group.add(pivot);scene.add(group);
    /* [character-animation] Walk/Idle بـAnimationMixer وdelta */
    var mixer=new THREE.AnimationMixer(obj);
-   var walk=mixer.clipAction(walkClip);walk.play();
-   var idle=mixer.clipAction(idleClip);idle.enabled=true;idle.setEffectiveWeight(0);idle.play();
+   var walk=mixer.clipAction(asset.walkClip);walk.play();
+   var idle=mixer.clipAction(asset.idleClip);idle.enabled=true;idle.setEffectiveWeight(0);idle.play();
    var startNode=p.start,nextOpts=WALK_ADJ[startNode];
    var targetNode=nextOpts[Math.floor(Math.random()*nextOpts.length)];
-   return {def:p,obj:obj,group:group,mixer:mixer,walk:walk,idle:idle,
+   return {def:p,obj:obj,pivot:pivot,group:group,asset:asset,modelH:asset.modelH,mixer:mixer,walk:walk,idle:idle,
     from:startNode,to:targetNode,prev:null,t:Math.random()*0.55,
     speedNow:p.speed*(0.82+Math.random()*0.36),phase:Math.random()*6.28,
     x:WALK_NODES[startNode][0],y:WALK_NODES[startNode][1],pause:0,nameEl:nameEls[i]};
   });
-  peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.getHumanDimensions=getHumanDimensions;peopleState.humanDimensions=function(variant){return getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,variant)};peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
+  peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.getHumanDimensions=getHumanDimensions;peopleState.humanDimensions=function(variant){return getHumanDimensions(mapWorldW*mapScale,variant)};peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
   peopleState.positions=function(){return walkers.map(function(w){return {name:w.def.name,x:+w.x.toFixed(2),y:+w.y.toFixed(2),pause:false}}) };
   var clock=new THREE.Clock();
   var meetCooldown=0,meetUntil=0;
+  function vehicleNearPerson(w){
+   var vehicles=(typeof patrolVehicles!=='undefined'?patrolVehicles:[])
+    .concat(typeof missionVehicles!=='undefined'?missionVehicles:[]);
+   for(var vi=0;vi<vehicles.length;vi++){
+    var v=vehicles[vi];
+    if(!v||!v.sim||!v.sim.pos||v.sim.delay>0)continue;
+    var vdx=(v.sim.pos[0]-w.x)/100*mapWorldW;
+    var vdy=(v.sim.pos[1]-w.y)/100*mapWorldH;
+    var clear=(v.cfg&&v.cfg.length?v.cfg.length/100*mapWorldW:28)/2
+      +getHumanDimensions(mapWorldW,w.def.heightVariant).width;
+    if(vdx*vdx+vdy*vdy<clear*clear)return true;
+   }
+   return false;
+  }
   function frame(){
    requestAnimationFrame(frame);
    var dt=Math.min(0.05,clock.getDelta());
+   if(document.hidden)return;
    var r=mapRect();
    if(canvas.width!==Math.round(r.width*renderer.getPixelRatio())||canvas.height!==Math.round(r.height*renderer.getPixelRatio())){
     renderer.setSize(r.width,r.height,false);
@@ -4970,15 +5031,16 @@ async function initPeople3D(){
       عرض الخريطة المعروض (24px على مرجع 1152px) وعرضه نصفه، بلا سقف
       بكسل ثابت، فيكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
       CITY_W=1 حاليًا، وضربها يحفظ الصيغة لو تغيرت منطقة المدينة. */
-   var humanBase=getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,1);
-   var personH=humanBase.height;
+   var displayedMapWidth=mapWorldW*mapScale;
+   var humanDimensions=getHumanDimensions(displayedMapWidth);
+   var personH=humanDimensions.height;
    /* [crowd-ai + dialogue-system] لقاءات: اتنين قريبين يقفوا لحظة وفقاعة كلام فوقهم */
    meetCooldown-=dt;
    var meeting=null;
    if(!paused&&meetCooldown<=0){
     for(var i=0;i<walkers.length&&!meeting;i++)for(var j=i+1;j<walkers.length;j++){
      var a=walkers[i],b=walkers[j];
-     var dx=(a.x-b.x)/100*mapWorldW*CITY_W,dy=(a.y-b.y)/100*mapWorldH*CITY_H;
+     var dx=(a.x-b.x)/100*mapWorldW,dy=(a.y-b.y)/100*mapWorldH;
      if(dx*dx+dy*dy<38*38){meeting=[a,b];break}
     }
     if(meeting){meetCooldown=9;meetUntil=performance.now()+2400;meeting[0].pauseUntil=meetUntil;meeting[1].pauseUntil=meetUntil;
@@ -4990,10 +5052,11 @@ async function initPeople3D(){
    walkers.forEach(function(w){
     var moving=false;
     var meetingPause=w.pauseUntil&&performance.now()<w.pauseUntil;
-    if(meetingPause&&!paused){w.walk.setEffectiveWeight(0);w.idle.setEffectiveWeight(1);w.mixer.update(dt);}
+    var vehiclePause=!paused&&vehicleNearPerson(w);
+    if((meetingPause||vehiclePause)&&!paused){w.walk.setEffectiveWeight(0);w.idle.setEffectiveWeight(1);w.mixerDt=dt;}
     else if(!paused){
       var from=WALK_NODES[w.from],to=WALK_NODES[w.to];
-      var segPx=Math.hypot((to[0]-from[0])/100*mapWorldW*CITY_W,(to[1]-from[1])/100*mapWorldH*CITY_H);
+      var segPx=Math.hypot((to[0]-from[0])/100*mapWorldW,(to[1]-from[1])/100*mapWorldH);
       var speed=w.speedNow*(1+0.10*Math.sin(performance.now()/900+w.phase));
       w.t+=dt*speed/Math.max(1,segPx);
       while(w.t>=1){
@@ -5003,28 +5066,29 @@ async function initPeople3D(){
        w.to=opts[Math.floor(Math.random()*opts.length)];
        w.speedNow=w.def.speed*(0.82+Math.random()*0.36);
        from=WALK_NODES[w.from];to=WALK_NODES[w.to];
-       segPx=Math.hypot((to[0]-from[0])/100*mapWorldW*CITY_W,(to[1]-from[1])/100*mapWorldH*CITY_H);
+       segPx=Math.hypot((to[0]-from[0])/100*mapWorldW,(to[1]-from[1])/100*mapWorldH);
       }
       w.x=from[0]+(to[0]-from[0])*w.t;
       w.y=from[1]+(to[1]-from[1])*w.t;
-      var dirX=(to[0]-from[0])/100*mapWorldW*CITY_W,dirY=(to[1]-from[1])/100*mapWorldH*CITY_H;
+      var dirX=(to[0]-from[0])/100*mapWorldW,dirY=(to[1]-from[1])/100*mapWorldH;
       w.dirX=dirX;w.dirY=dirY;
-      w.obj.rotation.y=Math.atan2(dirX,-dirY);
+      w.pivot.rotation.y=Math.atan2(dirX,-dirY);
       moving=true;
      w.walk.setEffectiveWeight(1);
      w.idle.setEffectiveWeight(0);
      /* إيقاع الخطوة مربوط بطول خطوة متناسب مع ارتفاع الشخص في العالم،
         فلا انزلاق قدمين عند تغير السرعة أو مقياس الخريطة */
-     var stridePx=Math.max(1,getHumanDimensions(mapWorldW*CITY_W,w.def.heightVariant).height*2.4);
-     w.walk.timeScale=Math.max(0.55,Math.min(1.7,speed/stridePx));
-     w.mixer.update(dt);
+     var stridePx=Math.max(1,getHumanDimensions(mapWorldW,w.def.heightVariant).height*2.4);
+     var stepRate=speed/stridePx;
+     w.walk.timeScale=stepRate<0.55?0.55:(stepRate>1.7?1.7:stepRate);
+     w.mixerDt=dt;
     }
     /* [map-camera] نفس تحويل الخريطة بالضبط: لا زوم مستقل للكانفس.
        إحداثيات عالم لا شاشة، وارتكاز Bottom Center عند القدمين:
        أصل النموذج عند الأرض والجسم يمتد لأعلى، والظل عند نقطة التلامس. */
-    var dims=getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,w.def.heightVariant);
-    var sx=mapTX+(CITY_X+w.x/100*CITY_W)*mapWorldW*mapScale;
-    var sy=mapTY+(CITY_Y+w.y/100*CITY_H)*mapWorldH*mapScale;
+    var dims=getHumanDimensions(displayedMapWidth,w.def.heightVariant);
+    var sx=mapTX+(w.x/100)*mapWorldW*mapScale;
+    var sy=mapTY+(w.y/100)*mapWorldH*mapScale;
     /* إزاحة حارة جانبية صغيرة (أقل من عرض شخص) تمنع التكديس في نقطة
        واحدة وتبقى داخل ممر المشي، وتتدرج مع الزوم ككل عناصر العالم */
     if(w.lane===undefined)w.lane=(walkers.indexOf(w)%3-1)*0.55;
@@ -5034,15 +5098,21 @@ async function initPeople3D(){
     sx+=ldx;sy+=ldy;
     /* Depth Sorting: الأقرب لأسفل الشاشة أمام الأبعد، داخل طبقة
        الأشخاص فقط؛ أزرار الواجهة والتسميات في طبقات أعلى دائمًا */
-    w.group.position.set(sx,-sy,Math.max(-40,Math.min(40,sy/Math.max(1,r.height)*20)));
-    w.group.scale.setScalar(dims.height/modelH);
+    /* Depth Sorting بين الشخصيات فقط: الأقرب لأسفل الخريطة أمام الأبعد.
+       لا ادعاء إخفاء خلف مباني صورة الخريطة بلا نظام حجب بصري حقيقي. */
+    w.group.position.set(sx,-sy,(w.y/100)*40-20);
+    /* تكبير موحد على المحاور الثلاثة من ارتفاع Bounding Box الحقيقي */
+    w.group.scale.setScalar(dims.height/w.modelH);
     w.group.visible=sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
+    /* تقليل التحديث خارج الشاشة: لا AnimationMixer لشخص غير ظاهر */
+    if(w.group.visible&&w.mixerDt){w.mixer.update(w.mixerDt);}
+    w.mixerDt=0;
     if(w.nameEl){w.nameEl.style.left=Math.max(26,Math.min(r.width-26,sx))+'px';w.nameEl.style.top=Math.max(46,sy-dims.height-2)+'px';
      w.nameEl.style.display=(w.group.visible&&sy-dims.height>40)?'':'none';}
    });
    if(meetEl.style.display!=='none'){
-    meetEl.style.left=(mapTX+(CITY_X+(+meetEl.dataset.x)/100*CITY_W)*mapWorldW*mapScale)+'px';
-    meetEl.style.top=(mapTY+(CITY_Y+(+meetEl.dataset.y)/100*CITY_H)*mapWorldH*mapScale-personH-22)+'px';
+    meetEl.style.left=(mapTX+((+meetEl.dataset.x)/100)*mapWorldW*mapScale)+'px';
+    meetEl.style.top=(mapTY+((+meetEl.dataset.y)/100)*mapWorldH*mapScale-personH-22)+'px';
    }
    renderer.render(scene,camera);
   }
@@ -5611,14 +5681,21 @@ export default {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
       return handleAudio(kv, path === "/audio/silent-square.mp3" ? "audio:silent-square" : "audio:horror-gunfire");
     }
-    if (path === "/models/citizen-male.glb") {
+    const HUMAN_MODEL_KEYS = {
+      "/models/citizen-male.glb": "model:citizen-male",
+      "/models/mafia-boss.glb": "model:mafia-boss",
+      "/models/guard-overcoat.glb": "model:guard-overcoat",
+      "/models/navy-suit.glb": "model:navy-suit",
+    };
+    if (HUMAN_MODEL_KEYS[path]) {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
       if (!kv) return storageMissing();
-      let buf = await kv.get("model:citizen-male", { type: "arrayBuffer" });
+      const modelKey = HUMAN_MODEL_KEYS[path];
+      let buf = await kv.get(modelKey, { type: "arrayBuffer" });
       if (!buf) {
         const parts = [];
         for (let i = 0; i < 40; i++) {
-          const part = await kv.get("model:citizen-male:" + i, { type: "arrayBuffer" });
+          const part = await kv.get(modelKey + ":" + i, { type: "arrayBuffer" });
           if (!part) break;
           parts.push(new Uint8Array(part));
         }

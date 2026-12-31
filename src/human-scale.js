@@ -1,9 +1,18 @@
 // مقياس بشري موحد لخريطة DONDARO.
-// المرجع: عرض خريطة 1152px -> شخص 24x12px (2.083% x 1.042%).
+// المرجع: عرض خريطة 1152px -> شخص 12x24px (1.042% x 2.083%).
 // كل أبعاد الأشخاص على الخريطة تمر من هنا، ولا مقياس منفصل في أي نظام رسم.
-export const HUMAN_REFERENCE_MAP_WIDTH = 1152;
-export const HUMAN_HEIGHT_RATIO = 24 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0208333...
-export const HUMAN_WIDTH_RATIO = 12 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0104166...
+export const HUMAN_SCALE = Object.freeze({
+  referenceMapWidth: 1152,
+  referenceHeight: 24,
+  referenceWidth: 12,
+  heightRatio: 24 / 1152,
+  widthRatio: 12 / 1152
+});
+
+// أسماء توافقية للكود والاختبارات السابقة، مشتقة من الثابت الموحد فقط.
+export const HUMAN_REFERENCE_MAP_WIDTH = HUMAN_SCALE.referenceMapWidth;
+export const HUMAN_HEIGHT_RATIO = HUMAN_SCALE.heightRatio;
+export const HUMAN_WIDTH_RATIO = HUMAN_SCALE.widthRatio;
 export const HUMAN_MIN_VARIANT = 0.85;
 export const HUMAN_MAX_VARIANT = 1.15;
 
@@ -11,24 +20,27 @@ const humanDimensionsCache = new Map();
 
 export function clampHumanVariant(variant) {
   const v = Number.isFinite(variant) ? variant : 1;
-  return Math.min(HUMAN_MAX_VARIANT, Math.max(HUMAN_MIN_VARIANT, v));
+  if (v < HUMAN_MIN_VARIANT) return HUMAN_MIN_VARIANT;
+  if (v > HUMAN_MAX_VARIANT) return HUMAN_MAX_VARIANT;
+  return v;
 }
 
-// mapWidth هنا هو عرض الخريطة المعروض فعليًا بالبكسل (worldWidth * zoom)،
-// أو عرضها المرجعي عند حساب أبعاد العالم. النتيجة تتدرج خطيًا مع الزوم
-// بلا أي سقف ثابت بالبكسل، فلا ينكسر التناسب عند أعلى زوم.
-export function getHumanDimensions(mapWidth, variant) {
-  const width = Number.isFinite(mapWidth) && mapWidth > 0 ? mapWidth : 0;
+// displayedMapWidth هو عرض الخريطة المعروض فعليًا بالبكسل
+// (mapWorldW * mapScale). لا حد أعلى أو أدنى بالبكسل على الحجم:
+// الشخص يكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
+// variant اختياري لاختلاف طبيعي ثابت لكل شخصية بين 85% و115%.
+export function getHumanDimensions(displayedMapWidth, variant) {
+  const mapWidth = Number.isFinite(displayedMapWidth) && displayedMapWidth > 0
+    ? displayedMapWidth : 0;
   const scale = clampHumanVariant(variant === undefined ? 1 : variant);
-  const key = width + "|" + scale;
+  const key = mapWidth + "|" + scale;
   let dims = humanDimensionsCache.get(key);
   if (!dims) {
-    const height = width * HUMAN_HEIGHT_RATIO * scale;
     dims = Object.freeze({
-      width: height * 0.5,
-      height: height,
+      width: mapWidth * HUMAN_SCALE.widthRatio * scale,
+      height: mapWidth * HUMAN_SCALE.heightRatio * scale,
       variant: scale,
-      mapWidth: width,
+      mapWidth: mapWidth,
     });
     // كاش محدود: عرض الخريطة يتغير مع الزوم باستمرار، فلا نمو بلا حد.
     if (humanDimensionsCache.size > 64) humanDimensionsCache.clear();

@@ -1498,8 +1498,8 @@ test("v3.25 مستوى XP لحد 60 وتسلسل مهام وحدود ورشوة 
   const page = await call(env, "/");
   // أشخاص 3D: نفس تحويل الخريطة، بلا زوم مستقل للكانفس
   assert.match(page.text, /people3d/);
-  assert.match(page.text, /mapTX\+\(CITY_X\+w\.x\/100\*CITY_W\)\*mapWorldW\*mapScale/);
-  assert.match(page.text, /function getHumanDimensions\(mapWidth, variant\)/);
+  assert.match(page.text, /mapTX\+\(w\.x\/100\)\*mapWorldW\*mapScale/);
+  assert.match(page.text, /function getHumanDimensions\(displayedMapWidth, variant\)/);
   assert.match(page.text, /GLTFLoader/);
   assert.match(page.text, /AnimationMixer/);
   assert.doesNotMatch(page.text, /class="walker/);
@@ -1531,7 +1531,7 @@ test("v3.25 مستوى XP لحد 60 وتسلسل مهام وحدود ورشوة 
 test("v3.26 سلسلة مهام فصل أول كامل وبداية الثاني وانتقال فوري وحجم أشخاص صغير", async () => {
   const env = makeEnv();
   const page = await call(env, "/");
-  assert.match(page.text, /function getHumanDimensions\(mapWidth, variant\)/); // إصلاح لقطة محمد: الشخص كان عملاقًا
+  assert.match(page.text, /function getHumanDimensions\(displayedMapWidth, variant\)/); // إصلاح لقطة محمد: الشخص كان عملاقًا
   assert.match(page.text, /ابدأ الاستيلاء/);
   assert.match(page.text, /startDecisionMission/);
   const { token, player } = await register(env);

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  HUMAN_SCALE,
   getHumanDimensions,
   getHumanScreenDimensions,
   humanWorldToScreen,
@@ -73,8 +74,8 @@ test("تناسب مع المركبات: أصغر من طول السيارة وا
 
 test("الواجهة تستخدم الدالة المركزية وحدها بلا مقياس قديم", () => {
   for (const page of [ui, wk]) {
-    assert.match(page, /function getHumanDimensions\(mapWidth, variant\)/);
-    assert.match(page, /getHumanScreenDimensions\(mapWorldW\*CITY_W,mapScale,w\.def\.heightVariant\)/);
+    assert.match(page, /function getHumanDimensions\(displayedMapWidth, variant\)/);
+    assert.match(page, /getHumanDimensions\(displayedMapWidth,w\.def\.heightVariant\)/);
     assert.doesNotMatch(page, /personH=Math\.min\(/);
     assert.doesNotMatch(page, /mapScale\*0\.0085/);
     assert.match(page, /heightVariant:0\.9/);
@@ -107,4 +108,82 @@ test("مسارات المشي لا تعبر مباني وكل العقد داخ�
       }
     }
   }
+});
+
+
+test("HUMAN_SCALE المجمد والمستويات الأربعة الإلزامية", () => {
+  assert.deepEqual({ ...HUMAN_SCALE }, {
+    referenceMapWidth: 1152,
+    referenceHeight: 24,
+    referenceWidth: 12,
+    heightRatio: 24 / 1152,
+    widthRatio: 12 / 1152,
+  });
+  assert.ok(Object.isFrozen(HUMAN_SCALE));
+  for (const [mapWidth, width, height] of [
+    [576, 6, 12],
+    [1152, 12, 24],
+    [1728, 18, 36],
+    [2304, 24, 48],
+  ]) {
+    const d = getHumanDimensions(mapWidth);
+    assert.equal(d.width, width);
+    assert.equal(d.height, height);
+  }
+  // تضاعف الزوم يضاعف الحجم بنفس النسبة تمامًا، بلا سقف أو حد أدنى.
+  assert.equal(getHumanDimensions(2304).height, getHumanDimensions(1152).height * 2);
+  assert.equal(getHumanDimensions(576).width, getHumanDimensions(1152).width / 2);
+});
+
+test("شاشات 360x640 و390x844 و430x932: الحجم من عرض الخريطة المعروض", () => {
+  // mapWorldW في الواجهة = max(screenW, screenH*1152/2048)،
+  // والزوم الأدنى يجعل عرض الخريطة المعروض مساويًا لعرض الشاشة تقريبًا.
+  for (const [screenW, screenH] of [[360, 640], [390, 844], [430, 932]]) {
+    const worldW = Math.max(screenW, screenH * 1152 / 2048);
+    const minScale = screenW / worldW;
+    const atMin = getHumanScreenDimensions(worldW, minScale);
+    const atDouble = getHumanScreenDimensions(worldW, minScale * 2);
+    assert.ok(Math.abs(atMin.height - screenW * 24 / 1152) < 1e-9);
+    assert.ok(Math.abs(atDouble.height - atMin.height * 2) < 1e-9);
+    assert.ok(Math.abs(atDouble.width - atMin.width * 2) < 1e-9);
+  }
+});
+
+test("سحب أربع اتجاهات وزوايا: الموضع يتحرك والحجم ثابت", () => {
+  const view = { tx: 0, ty: 0, worldW: 1152, worldH: 2048, zoom: 1.5 };
+  const center = humanWorldToScreen([50, 50], view);
+  for (const [dx, dy] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) {
+    const moved = humanWorldToScreen([50, 50], { ...view, tx: dx, ty: dy });
+    assert.equal(moved[0] - center[0], dx);
+    assert.equal(moved[1] - center[1], dy);
+  }
+  for (const corner of [[0, 0], [100, 0], [0, 100], [100, 100]]) {
+    const [x, y] = humanWorldToScreen(corner, view);
+    assert.ok(Number.isFinite(x) && Number.isFinite(y));
+  }
+  assert.equal(getHumanDimensions(1728).height, 36);
+});
+
+test("الواجهة: Bounding Box وارتكاز قدمين ونماذج ثلاثة وfallback", () => {
+  for (const page of [ui, wk]) {
+    assert.match(page, /const HUMAN_SCALE = Object\.freeze\(\{/);
+    assert.match(page, /var displayedMapWidth=mapWorldW\*mapScale;/);
+    assert.match(page, /var humanDimensions=getHumanDimensions\(displayedMapWidth\);/);
+    assert.match(page, /new THREE\.Box3\(\)\.setFromObject\(gltf\.scene\)/);
+    assert.match(page, /obj\.position\.set\(-asset\.center\.x,-asset\.box\.min\.y,-asset\.center\.z\)/);
+    assert.match(page, /w\.group\.scale\.setScalar\(dims\.height\/w\.modelH\)/);
+    assert.match(page, /\/models\/mafia-boss\.glb/);
+    assert.match(page, /\/models\/guard-overcoat\.glb/);
+    assert.match(page, /\/models\/navy-suit\.glb/);
+    assert.match(page, /\/models\/citizen-male\.glb/);
+    assert.match(page, /realisticHumanAssetsReady/);
+    assert.match(page, /function vehicleNearPerson\(w\)/);
+    assert.match(page, /vehiclePause/);
+    assert.match(page, /if\(document\.hidden\)return;/);
+    assert.match(page, /if\(w\.group\.visible&&w\.mixerDt\)/);
+    assert.doesNotMatch(page, /Math\.min\(HUMAN_MAX_VARIANT/);
+  }
+  assert.match(wk, /"\/models\/mafia-boss\.glb": "model:mafia-boss"/);
+  assert.match(wk, /"\/models\/guard-overcoat\.glb": "model:guard-overcoat"/);
+  assert.match(wk, /"\/models\/navy-suit\.glb": "model:navy-suit"/);
 });
