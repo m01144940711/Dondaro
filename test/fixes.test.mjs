@@ -68,3 +68,11 @@ test("قصر الزعيم لحد 50 وتنفيذ مهمة بعد التجنيد 
   const again=await call(env,"/api/dispatch",{method:"POST",token,body:{building:"bikers"}});
   assert.equal(again.status,400);
 });
+
+test("صور الحوار ملائمة كاملة داخل الإطار بلا تغطية للنص", () => {
+  assert.match(ui, /إصلاح صور الحوار/);
+  assert.match(ui, /\.cine-char,\.dlg-hero\.cine-char\{position:relative!important/);
+  assert.match(ui, /background-size:contain!important/);
+  assert.match(ui, /\.cine-choices\{position:static!important/);
+  assert.match(ui, /\.cine-bar\{position:relative!important/);
+});

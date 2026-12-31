@@ -2449,6 +2449,15 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 .quest-mark{width:30px!important;height:30px!important;font-size:19px!important}
 .quest-finger{font-size:24px!important}
 .locked-note{border:2px solid var(--y-gold);border-radius:16px;padding:14px;background:linear-gradient(180deg,#241c0e,#100d07);color:var(--y-cream);font-weight:900;line-height:1.8;text-align:center}
+
+/* إصلاح صور الحوار: الصورة كاملة داخل إطارها، بلا قص ولا تغطية للنص */
+.cine-stage{display:flex!important;flex-direction:column;overflow:hidden}
+.cine-figure{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden;padding:8px 8px 0}
+.cine-char,.dlg-hero.cine-char{position:relative!important;left:auto!important;right:auto!important;inset-inline-start:auto!important;bottom:auto!important;transform:none!important;flex:0 1 auto;width:auto!important;height:min(42dvh,340px)!important;max-width:72%!important;aspect-ratio:48/76;background-size:contain!important;background-repeat:no-repeat!important;background-position:center bottom!important;margin:0 auto}
+.cine-choices{position:static!important;width:94%;margin:8px auto 4px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.cine-bar{position:relative!important;flex:none;z-index:3}
+.dlg-hero{max-height:42dvh}
+@media (max-height:620px){.cine-char,.dlg-hero.cine-char{height:min(36dvh,260px)!important}}
 </style>
 </head>
 <body>
