@@ -894,6 +894,43 @@ function applicantView(s, role, now) {
 const MAX_LEVEL = 60;
 const ALLIANCES_LEVEL = 35;
 const INCOME_CAP_MINUTES = 120;
+
+// الدخل التلقائي: مصدر واحد للمعدل والتراكم والتسوية. التسوية بالثانية
+// مع الاحتفاظ بكسر العملة داخل last_income، فلا يضيع جزء الدقيقة ولا
+// يقل المعدل الفعلي عن دخل المباني المعلن (3105/ساعة عند مستوى 1).
+function incomeRatePerHour(s) {
+  return BUILDINGS.reduce((sum, b) => sum + b.income * ((s.buildings || {})[b.id] || 1), 0);
+}
+function incomeCapAmount(s) {
+  return incomeRatePerHour(s) * (INCOME_CAP_MINUTES / 60);
+}
+function incomePendingAmount(s, nowSec) {
+  const rate = incomeRatePerHour(s);
+  const last = Number(s.last_income);
+  if (!rate || !Number.isFinite(last) || last <= 0) return 0;
+  const elapsed = Math.max(0, nowSec - last);
+  return Math.floor((Math.min(INCOME_CAP_MINUTES * 60, elapsed) * rate) / 3600);
+}
+function settleIncome(s, nowSec) {
+  const rate = incomeRatePerHour(s);
+  const cap = incomeCapAmount(s);
+  const last = Number(s.last_income);
+  if (!Number.isFinite(last) || last <= 0) {
+    s.last_income = nowSec;
+    return { gain: 0, rate, cap, elapsed: 0, creditedSeconds: 0, changed: true };
+  }
+  const elapsed = Math.max(0, nowSec - last);
+  const creditedSeconds = Math.min(INCOME_CAP_MINUTES * 60, elapsed);
+  const gain = rate ? Math.floor((creditedSeconds * rate) / 3600) : 0;
+  if (elapsed >= INCOME_CAP_MINUTES * 60) {
+    // عند بلوغ حد التراكم يُهدر ما فوقه ويبدأ العداد من الآن.
+    s.last_income = nowSec;
+  } else if (rate && gain > 0) {
+    // نقدّم المؤقت بقدر العملة المضافة فقط؛ الباقي الكسري يظل مستحقًا.
+    s.last_income = last + (gain * 3600) / rate;
+  }
+  return { gain, rate, cap, elapsed, creditedSeconds, changed: gain > 0 || elapsed >= INCOME_CAP_MINUTES * 60 };
+}
 const LEADERBOARD_RETURN = 20;
 const LEADERBOARD_STORE = 100;
 
@@ -1030,13 +1067,11 @@ function pub(p) {
         upgrade_cost: owned && lvl < 10 ? Math.round(it.price * 0.25 * lvl) : null,
         upgrade_prestige: 1,
         image: "/img/item-" + it.id + ".webp?v=28" }; }),
-    income_per_hour: BUILDINGS.reduce((sum, b) => sum + b.income * (s.buildings[b.id] || 1), 0),
-    income_pending: (() => {
-      const rate = BUILDINGS.reduce((sum, b) => sum + b.income * (s.buildings[b.id] || 1), 0);
-      const elapsed = Math.max(0, nowSec - (s.last_income || nowSec));
-      return Math.floor((Math.min(INCOME_CAP_MINUTES * 60, elapsed) * rate) / 3600);
-    })(),
-    income_cap: BUILDINGS.reduce((sum, b) => sum + b.income * (s.buildings[b.id] || 1), 0) * (INCOME_CAP_MINUTES / 60),
+    income_per_hour: incomeRatePerHour(s),
+    income_pending: incomePendingAmount(s, nowSec),
+    income_cap: incomeCapAmount(s),
+    income_cap_minutes: INCOME_CAP_MINUTES,
+    income_auto: true,
     alliances_unlocked: effLevel >= ALLIANCES_LEVEL,
     rewards: s.rewards || {},
     char_levels: s.char_levels || {},
@@ -1359,15 +1394,13 @@ async function handleAction(request, db, path) {
   let power = powerForState(s);
   const powerStart = power;
 
-  // دخل متراكم بحد 120 دقيقة — نفس معادلة server.py.
+  // دخل تلقائي بحد تراكم 120 دقيقة: يُسوّى قبل أي إجراء، ومنه فحص
+  // كفاية الفلوس، فلا يحتاج اللاعب زر جمع ولا يجمع الدخل بنفسه.
   const now = Math.floor(Date.now() / 1000);
-  const elapsedMins = Math.max(0, Math.floor((now - (s.last_income || 0)) / 60));
-  const mins = Math.min(INCOME_CAP_MINUTES, elapsedMins);
-  const ratePerHour = BUILDINGS.reduce((sum, b) => sum + b.income * (s.buildings[b.id] || 1), 0);
-  const gain = Math.floor((mins * ratePerHour) / 60);
+  const incomeSettlement = settleIncome(s, now);
+  const ratePerHour = incomeSettlement.rate;
+  const gain = incomeSettlement.gain;
   money += gain;
-  // تقدّم المؤقّت بالدقائق المحسوبة فقط، عشان باقي الدقيقة ما يضيعش مع كل إجراء.
-  s.last_income = elapsedMins >= INCOME_CAP_MINUTES ? now : (s.last_income || now) + mins * 60;
   let dialogue = null;
   let msg = gain ? "دخل متراكم +" + gain.toLocaleString("en-US") + " 💵" : "";
 
@@ -1880,7 +1913,16 @@ async function handleAction(request, db, path) {
   power = clampPower(powerStart + powerDelta);
   s.power = power;
   if (dialogue && dialogue.effects) {
+    // prestige هو الفرق الفعلي المحفوظ، وprestige_earned هو المستحق
+    // بعد تخفيف قرب القمة/الحد الأدنى وقبل السقف. عند 100 قد يكون
+    // الفعلي 0 رغم استحقاق +1؛ الواجهة تعرض المستحق وتوضح السقف
+    // بدل إظهار 0 كأن القرار لم يرفع الهيبة.
     dialogue.effects.prestige = prestige - prestigeStart;
+    dialogue.effects.prestige_earned = pDelta;
+    dialogue.effects.prestige_before = prestigeStart;
+    dialogue.effects.prestige_after = prestige;
+    dialogue.effects.prestige_capped = pDelta > 0 && prestige < prestigeStart + pDelta;
+    dialogue.effects.prestige_floored = pDelta < 0 && prestige > prestigeStart + pDelta;
     dialogue.effects.power = power - powerStart;
   }
   heat = Math.max(0, Math.min(100, heat));
@@ -2263,7 +2305,7 @@ font-weight:800;font-size:12px;line-height:1.45;text-align:center;box-shadow:0 8
 @media (prefers-reduced-motion:reduce){.panel[data-scene],.bubble,.chat-msg,.decision-btn,.typing-dots i,.crown-result{animation:none}}
 
 /* رسالة نقص الفلوس داخل نفس الشاشة: خط واضح، 3 ثوانٍ وتختفي،
-   مع زرين اجمع الدخل / روح للمتجر. */
+   مع زرين تمام / روح للمتجر. */
 #moneyPopup{position:fixed;top:16dvh;left:50%;transform:translateX(-50%) translateY(-12px);z-index:90;
 width:min(460px,90vw);background:linear-gradient(180deg,rgba(74,10,20,.98),rgba(28,6,12,.98));
 border:2px solid #f5c542;border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,.85);
@@ -2837,6 +2879,57 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 @media (prefers-reduced-motion:reduce){#introMenu{transition:none}#introOverlay.ready #introMenu #introStart{animation:none}}
 #introOverlay.error #introMenu{opacity:1;pointer-events:auto}
 #introOverlay.error:not(.ready) #introStart,#introOverlay.error:not(.ready) #introContinue{opacity:.55;pointer-events:none;animation:none}
+
+/* إصلاح هيبة/دخل/صور الشخصيات: الصورة مدمجة داخل كارتها أو إطار
+   الحوار بخلفية الكارت المعتمدة فقط، بلا خريطة خلفها أو حولها داخل
+   الكارت، وبلا قص أو تمديد أو تغطية للنص. صور الشخصيات 480×760
+   أي نسبة 48/76، وكل إطار شخصية يستخدم النسبة نفسها مع contain. */
+#buildingOverlay,#scenarioOverlay,#cineOverlay,#resultOverlay,
+#listOverlay:has(.panel.dialogue-panel),#listOverlay:has(.panel.character-card-panel){
+ background-image:linear-gradient(180deg,rgba(5,4,3,.88),rgba(5,4,3,.96))!important;
+ background-color:#070604!important;
+}
+#buildingOverlay .panel,#scenarioOverlay .panel,#cineOverlay .panel,#resultOverlay .panel,
+#listOverlay .panel.dialogue-panel,#listOverlay .panel.character-card-panel{
+ background-image:linear-gradient(180deg,#1d180c,#0a0906 55%,#14100a)!important;
+ background-color:#100d07!important;
+}
+.cine-stage{
+ background-image:radial-gradient(120% 90% at 50% 0%,#3a2c10 0%,#17130a 55%,#0a0906 100%)!important;
+ background-color:#100d07!important;
+}
+.char-card,.gang-member,.applicant-card{overflow:hidden!important}
+.char-face,.char-card .cf,.dlg-hero,.cine-char,.gang-portrait,.dlg-avatar{
+ box-sizing:border-box!important;
+ background-repeat:no-repeat!important;
+ background-position:center!important;
+ background-color:#0d0d0f!important;
+}
+.char-face,.char-card .cf,.dlg-hero,.cine-char,.gang-portrait{
+ aspect-ratio:48/76!important;
+ background-size:contain!important;
+}
+.char-card .cf{width:100%!important;height:auto!important}
+.gang-portrait{
+ width:min(104px,30vw)!important;height:auto!important;
+ border-radius:18px!important;
+}
+.dlg-avatar{width:48px!important;height:76px!important;aspect-ratio:48/76!important;background-size:contain!important;border-radius:12px!important}
+.cine-char,.dlg-hero.cine-char{
+ height:min(42dvh,340px)!important;width:auto!important;max-width:72%!important;
+ margin:0 auto!important;flex:0 1 auto!important;
+}
+@media (max-height:620px){.cine-char,.dlg-hero.cine-char{height:min(36dvh,260px)!important}}
+/* متقدمو التوظيف وأعضاء العصابة غير الفريدين يستخدمون Sprite وجوه
+   1000×400 بخمس خلايا 200×400؛ نسبة 1/2 تعرض الخلية كاملة بلا قص
+   ولا تمديد، ولا يتحول الـSprite كله لصورة مصغرة داخل الإطار. */
+.applicant-card .char-face,.gang-portrait[style*="faces"]{
+ aspect-ratio:1/2!important;
+ background-size:500% auto!important;
+ background-position:var(--face-x,50%) 0!important;
+}
+.applicant-card .char-face{width:min(112px,30vw)!important;height:auto!important;margin-inline:auto!important}
+.gang-portrait[style*="faces"]{width:min(92px,28vw)!important}
 </style>
 </head>
 <body>
@@ -2908,7 +3001,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
     <b>💵 الفلوس مش كفاية يا زعيم</b>
     <span id="moneyPopupText"></span>
     <div class="money-actions">
-      <button class="gold-btn" type="button" onclick="collectFromPopup()">💰 اجمع الدخل</button>
+      <button class="gold-btn" type="button" onclick="hideMoneyPopup()">تمام</button>
       <button class="ghost-btn" type="button" onclick="shopFromPopup()">🛒 روح للمتجر</button>
     </div>
   </div>
@@ -3140,7 +3233,7 @@ async function api(p,m,b){
  return j;
 }
 function faceStyle(face){
- return 'background-image:url(/img/faces'+face[0]+'.webp);background-size:500% auto;background-repeat:no-repeat;background-position:'+(face[1]*25)+'% 0%';
+ return '--face-x:'+(face[1]*25)+'%;background-image:url(/img/faces'+face[0]+'.webp);background-size:500% auto;background-repeat:no-repeat;background-position:'+(face[1]*25)+'% 0%';
 }
 function buildingById(id){
  for(var i=0;i<player.buildings.length;i++)if(player.buildings[i].id===id)return player.buildings[i];
@@ -3178,11 +3271,15 @@ function compactNum(n){
  if(Math.abs(n)>=10000)return Math.round(n/1000)+'K';
  return n.toLocaleString('en-US');
 }
+function currentIncomePending(){
+ if(!player)return 0;
+ return Math.floor(Math.min(incomeCap,incomeBase+((Date.now()-incomeAt)/1000)*(incomeRate/3600)));
+}
 function renderIncome(){
  if(!player)return;
- var pending=Math.min(incomeCap,incomeBase+((Date.now()-incomeAt)/1000)*(incomeRate/3600));
+ var pending=currentIncomePending();
  el('income').textContent=compactNum(pending);
- el('incomePill').title='الدخل المتراكم: '+Math.floor(pending).toLocaleString('en-US');
+ el('incomePill').title='الدخل المتراكم: '+pending.toLocaleString('en-US')+' — بينضاف لفلوسك تلقائيًا من غير جمع يدوي';
 }
 setInterval(function(){
  if(document.hidden||document.querySelector('.overlay.open'))return;
@@ -3236,6 +3333,15 @@ function scrollLogInside(log){
 }
 /* نتيجة موحدة لكل حوار: تظهر دائمًا حتى لو كل التأثيرات صفر،
    وبالمؤشرات الخمسة كلها وقيم الزعيم الحالية بعد الحفظ. */
+function prestigeEffectView(e){
+ e=e||{};
+ var earned=(e.prestige_earned!=null?Number(e.prestige_earned):Number(e.prestige||0));
+ var note='';
+ if(e.prestige_capped)note='عند الحد الأقصى 100 — الزيادة محسوبة ومسقوفة';
+ else if(e.prestige_floored)note='عند الحد الأدنى 10 — النزول محسوب ومسقوف';
+ else if(e.prestige_before!=null&&e.prestige_after!=null)note='من '+e.prestige_before+' إلى '+e.prestige_after+' / 100';
+ return {value:earned,note:note};
+}
 function appendResult(logId,effects,message){
  var log=el(logId);if(!log)return;
  var e=effects||{};
@@ -3243,11 +3349,12 @@ function appendResult(logId,effects,message){
   v=Number(v||0);
   return label+' '+(v>0?'+':'')+(money?v.toLocaleString('en-US'):v);
  }
+ var pv=prestigeEffectView(e);
  var res=document.createElement('div');
- res.className='crown-result '+(((e.prestige||0)<0||(e.power||0)<0)?'shake':'glow');
+ res.className='crown-result '+((pv.value<0||(e.power||0)<0)?'shake':'glow');
  res.setAttribute('role','status');
- res.innerHTML='👑 النتيجة: '+esc([part('هيبة',e.prestige),part('قوة',e.power),part('دخل',e.money,true),part('حرارة الشرطة',e.heat),part('ولاء العيلة',e.loyalty)].join(' • '))
-  +'<small>'+esc(message||'اتحفظ القرار يا زعيم')+'<br>هيبتك دلوقتي '+(player?player.prestige:0)+' / 100 • قوتك '+(player&&player.power!=null?player.power:10)+' / 100 • فلوسك '+(player?player.money.toLocaleString('en-US'):0)+' 💵 • حرارة الشرطة '+(player?player.heat:0)+' • ولاء العيلة '+(player?player.loyalty:0)+'</small>';
+ res.innerHTML='👑 النتيجة: '+esc([part('هيبة',pv.value),part('قوة',e.power),part('دخل',e.money,true),part('حرارة الشرطة',e.heat),part('ولاء العيلة',e.loyalty)].join(' • '))
+  +'<small>'+esc(message||'اتحفظ القرار يا زعيم')+(pv.note?'<br>'+esc(pv.note):'')+'<br>هيبتك دلوقتي '+(player?player.prestige:0)+' / 100 • قوتك '+(player&&player.power!=null?player.power:10)+' / 100 • فلوسك '+(player?player.money.toLocaleString('en-US'):0)+' 💵 • حرارة الشرطة '+(player?player.heat:0)+' • ولاء العيلة '+(player?player.loyalty:0)+'</small>';
  log.appendChild(res);scrollLogInside(log);
 }
 function appendDialogueError(logId){
@@ -3290,8 +3397,9 @@ function showResultScreen(from,reply,effects,message,returnTo){
  el('resultOk').textContent='موافق';el('resultOk').setAttribute('aria-label',resultReturn.type==='building'?'موافق، ارجع للمبنى':resultReturn.type==='events'?'موافق، ارجع للأحداث':resultReturn.type==='chapter'?'موافق، ارجع للمهام':'موافق، ارجع للخريطة');
  var e=effects||{};
  function signed(v,money){v=Number(v||0);return (v>0?'+':'')+(money?v.toLocaleString('en-US'):v)}
+ var pv=prestigeEffectView(e);
  var metrics=[
-  ['👑 الهيبة',signed(e.prestige),'دلوقتي '+player.prestige+' / 100'],
+  ['👑 الهيبة',signed(pv.value),(pv.note?pv.note+' • ':'')+'دلوقتي '+player.prestige+' / 100'],
   ['💵 الدخل',signed(e.money,true),'فلوسك '+player.money.toLocaleString('en-US')],
   ['🔥 حرارة الشرطة',signed(e.heat),'دلوقتي '+player.heat],
   ['❤️ الولاء',signed(e.loyalty),'دلوقتي '+player.loyalty+' / 100'],
@@ -3311,8 +3419,8 @@ function showResultScreen(from,reply,effects,message,returnTo){
 var moneyPopupTimer=null,lastCharCard=null;
 function showMoneyPopup(need,text){
  var pop=el('moneyPopup');if(!pop)return;
- var have=player?player.money:0;
- el('moneyPopupText').textContent=(text||'الفلوس مش كفاية')+(need?' — محتاج '+Number(need).toLocaleString('en-US')+' 💵 ومعاك '+have.toLocaleString('en-US')+' 💵':'');
+ var have=player?player.money+currentIncomePending():0;
+ el('moneyPopupText').textContent=(text||'الفلوس مش كفاية')+(need?' — محتاج '+Number(need).toLocaleString('en-US')+' 💵 ومعاك '+have.toLocaleString('en-US')+' 💵 شامل الدخل التلقائي':'');
  pop.classList.add('show');sfx('error');
  if(moneyPopupTimer)clearTimeout(moneyPopupTimer);
  moneyPopupTimer=setTimeout(hideMoneyPopup,3000);
@@ -3322,16 +3430,9 @@ function hideMoneyPopup(){
  if(moneyPopupTimer){clearTimeout(moneyPopupTimer);moneyPopupTimer=null}
 }
 function moneyCheck(cost,label){
- if(player&&player.money<cost){showMoneyPopup(cost,'الفلوس مش كفاية لـ'+label);return false}
+ // الدخل المتراكم جزء من المتاح؛ السيرفر يسوّيه تلقائيًا قبل الخصم.
+ if(player&&player.money+currentIncomePending()<cost){showMoneyPopup(cost,'الفلوس مش كفاية لـ'+label);return false}
  return true;
-}
-async function collectFromPopup(){
- hideMoneyPopup();
- var j=await act('/api/collect',{},'collect');
- if(j){
-  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
-  else if(lastCharCard&&el('listOverlay').classList.contains('open'))openCharCard(lastCharCard);
- }
 }
 function shopFromPopup(){hideMoneyPopup();openShop()}
 async function upgradeBuildingGems(id){
@@ -3350,10 +3451,11 @@ async function upgradeBuilding(id){
 /* الدخل بينضاف تلقائيًا: مزامنة صامتة كل دقيقة تضيف دخل المباني
    لفلوس الزعيم، وعداد الدخل فوق الشاشة الرئيسية بس وبيزيد كل ثانية. */
 async function autoIncome(){
- if(busy||!player)return;
+ if(busy||!player||document.hidden)return;
  try{var j=await api('/api/collect','POST',{});show(j.player)}catch(e){}
 }
 setInterval(autoIncome,60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)autoIncome()});
 function syncPaused(){
  var open=document.querySelector('.overlay.open');
  document.body.classList.toggle('paused',!!open||document.hidden);
@@ -4488,6 +4590,7 @@ function openList(title,body,actions,scene){
   var panel=document.querySelector('#listOverlay .panel');
  panel.style.width='';
  panel.classList.toggle('dialogue-panel',/chat-log|dlg-hero/.test(body||''));
+ panel.classList.toggle('character-card-panel',/char-row|chars-grid|gang-grid|gang-head|applicant-card/.test(body||''));
  if(scene)panel.setAttribute('data-scene',scene);else panel.removeAttribute('data-scene');
  el('listTitle').textContent=title;
  el('listBody').innerHTML=body;
@@ -5799,7 +5902,7 @@ var I18N={
 'اجتماعات الليلة جاهزة، وملفات الصفقات على مكتبك.':'Tonight\\'s meetings are ready, and the deal files are on your desk.',
 'المستشفى جاهزة لأي طارئ، ما تقلقش على رجالتك.':'The hospital is ready for any emergency; do not worry about your men.',
 
-'مقتنيات الزعيم':'Boss Possessions','التمن':'Price','هيبة':'prestige','القوة':'Power','الفلوس مش كفاية يا زعيم':'Not enough money, Boss','اجمع الدخل':'Collect income','روح للمتجر':'Go to shop','شجرة مهارات':'Skill tree','اختار مهارة واحدة من الاتنين، والاختيار يثبت أسلوب الشخصية ويغير حواراتها ونتائجها.':'Choose one of two skills; the choice locks the character style and changes dialogue and results.','مملوك':'Owned','اشتري بـ':'Buy for',
+'مقتنيات الزعيم':'Boss Possessions','التمن':'Price','هيبة':'prestige','القوة':'Power','الفلوس مش كفاية يا زعيم':'Not enough money, Boss','روح للمتجر':'Go to shop','شجرة مهارات':'Skill tree','اختار مهارة واحدة من الاتنين، والاختيار يثبت أسلوب الشخصية ويغير حواراتها ونتائجها.':'Choose one of two skills; the choice locks the character style and changes dialogue and results.','مملوك':'Owned','اشتري بـ':'Buy for',
 'ساعة الدهب':'Gold Watch','ساعة دهب خالص على معصم الزعيم، الوقت نفسه بيحترمه':'A solid gold watch on the Boss\\'s wrist; time itself respects him',
 'المسدس الذهبي وخاتم العيلة':'Golden Pistol & Family Ring','مسدس مطلي بالدهب وخاتم العيلة، رمز السلطة والولاء':'A gold-plated pistol and the family ring, symbol of power and loyalty',
 'الحصان العربي الأصيل':'Purebred Arabian Horse','حصان عربي أسود أصيل بسرج مدهّب في ساحة القصر':'A black purebred Arabian horse with a gilded saddle in the palace yard',
@@ -6275,7 +6378,25 @@ export default {
         if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
         const auth = await authPlayer(request, db);
         if (!auth) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
-        return json(pub(auth.player));
+        // إعادة فتح اللعبة تسوّي الدخل فورًا وتضيفه للفلوس، بلا انتظار
+        // دورة المزامنة وبلا زر جمع. الحفظ مشروط برقم النسخة، فطلب
+        // متزامن خاسر لا يضيف الدخل مرة ثانية؛ نعيد قراءة الفائز.
+        const player = auth.player;
+        const state = normalizeState(player.state);
+        const settlement = settleIncome(state, Math.floor(Date.now() / 1000));
+        if (settlement.changed) {
+          player.money += settlement.gain;
+          player.state = state;
+          const saved = await savePlayer(db, auth.token, player, player.version || 0);
+          if (!saved) {
+            const fresh = await authPlayer(request, db);
+            if (!fresh) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
+            return json(pub(fresh.player));
+          }
+        } else {
+          player.state = state;
+        }
+        return json(pub(player));
       }
       if (path === "/api/leaderboard") {
         if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);

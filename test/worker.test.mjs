@@ -269,7 +269,7 @@ test("scenario: تسلسل لحد الحكيم وقتل الحكيم في دور
   assert.equal(r.data.player.loyalty, 45);
   assert.match(r.data.dialogue.boss, /اقتلوه/);
   assert.match(r.data.dialogue.reply, /الدم بيجيب دم/);
-  assert.deepEqual(r.data.dialogue.effects, { prestige: -3, power: -3, heat: 15, money: -1500, loyalty: -5, gems: 0 });
+  assert.deepEqual(r.data.dialogue.effects, { prestige: -3, power: -3, heat: 15, money: -1500, loyalty: -5, prestige_earned: -3, prestige_before: 20, prestige_after: 17, prestige_capped: false, prestige_floored: false, gems: 0 });
   assert.equal(r.data.player.level, 2); // XP من السيناريوهات رفع المستوى
   // اللي بعده بالترتيب: خيانة من الداخل.
   assert.equal(r.data.player.scenario.id, 4);
@@ -401,16 +401,16 @@ test("v2.1 collect: رسالة واضحة حتى لو الدخل صفر، وبا
   assert.equal(r.status, 200);
   assert.match(r.data.message, /الدخل بيزيد تلقائيًا/);
   assert.equal(r.data.player.money, 10000);
-  // 90 ثانية عدت: دقيقة واحدة تتحسب (51) و30 ثانية تفضل محفوظة.
+  // 90 ثانية عدت: التسوية بالثانية بمعدل 3105/ساعة = 77، والكسر يفضل محفوظًا.
   const row = env.DB.rows.get(token);
   const st = JSON.parse(row.state);
   st.last_income = Math.floor(Date.now() / 1000) - 90;
   row.state = JSON.stringify(st);
   r = await call(env, "/api/collect", { method: "POST", token, body: {} });
-  assert.equal(r.data.player.money, 10051);
+  assert.equal(r.data.player.money, 10077);
   assert.match(r.data.message, /الدخل انضاف تلقائيًا/);
   const after = JSON.parse(env.DB.rows.get(token).state);
-  assert.ok(Math.floor(Date.now() / 1000) - after.last_income >= 29, "باقي الدقيقة محفوظ");
+  assert.ok(Math.floor(Date.now() / 1000) - after.last_income < 2, "كسر العملة محفوظ داخل المؤقت");
 });
 
 test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلية، بلا rAF، أصول بإصدار، لوحات أصغر", async () => {
@@ -424,7 +424,7 @@ test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلي�
   }
   assert.match(html, /\/img\/map-v333-lo\.webp\?v=46/); assert.match(html, /map-v333-t/);
   assert.match(html, /\/img\/icon\.webp\?v=28/);
-  assert.match(html, /autoIncome/); assert.ok(html.includes("اجمع الدخل") && html.includes("moneyPopup"), "زر جمع الدخل داخل رسالة نقص الفلوس فقط"); assert.ok(!html.includes("ادفع الرشوة"), "لا رشوة في المتجر");
+  assert.match(html, /autoIncome/); assert.ok(!html.includes("اجمع الدخل") && html.includes("moneyPopup"), "لا زر جمع يدوي؛ الدخل تلقائي"); assert.ok(!html.includes("ادفع الرشوة"), "لا رشوة في المتجر");
   assert.match(html, /\.close-x\{width:40px;height:40px/);
   assert.match(html, /\.panel\{width:min\(520px,92vw\)/);
   assert.match(html, /animation:pace/);
@@ -770,13 +770,16 @@ test("عدّاد الدخل وأرقام إنجليزية في كل الواجه
   assert.equal(player.income_pending, 0);
   assert.equal(player.income_per_hour, 3105);
   assert.equal(player.income_cap, 6210);
-  // ساعة عدت: الدخل المتراكم 3105
+  // ساعة عدت: إعادة فتح الحالة تسوّي 3105 تلقائيًا وتضيفها للفلوس.
   const row = env.DB.rows.get(token);
   const st = JSON.parse(row.state);
   st.last_income = Math.floor(Date.now() / 1000) - 3600;
   row.state = JSON.stringify(st);
   const s2 = await call(env, "/api/state", { token });
-  assert.equal(s2.data.income_pending, 3105);
+  assert.equal(s2.data.money, 13105);
+  assert.equal(s2.data.income_pending, 0);
+  const s3 = await call(env, "/api/state", { token });
+  assert.equal(s3.data.money, 13105, "إعادة التحميل لا تكرر الدخل");
   // رسائل السيرفر بأرقام إنجليزية
   const r = await call(env, "/api/train", { method: "POST", token,
     body: { building: "mercenaries", units: { "المرتزقة": 100 } } });
@@ -995,7 +998,7 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
   // واجهة: رسالة داخل الشاشة 3 ثوانٍ وزرين وشجرة مهارات وقوة.
   const page = await call(env, "/");
   for (const needle of ["moneyPopup", "showMoneyPopup", "setTimeout(hideMoneyPopup,3000)",
-    "اجمع الدخل", "روح للمتجر", "الفلوس مش كفاية يا زعيم", "skillTreeHtml",
+    "hideMoneyPopup", "روح للمتجر", "الفلوس مش كفاية يا زعيم", "skillTreeHtml",
     "upgradeSkill", "/api/upgrade-skill", "شجرة مهارات", "id=\"power\"",
     "upgradeBuilding", "moneyCheck"]) {
     assert.ok(page.text.includes(needle), needle);
@@ -1042,7 +1045,7 @@ test("v3.3 دفعة ChatGPT: 21 حوارًا وتحويل دخل وحدود وم
     body: { character: "don", choice: 0, dialogue_id: "cg-don-1" } });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.data.dialogue.effects,
-    { prestige: 2, power: 2, heat: 0, money: 0, loyalty: 3, gems: 2 });
+    { prestige: 2, power: 2, heat: 0, money: 0, loyalty: 3, prestige_earned: 2, prestige_before: 10, prestige_after: 12, prestige_capped: false, prestige_floored: false, gems: 2 });
   assert.match(r.data.dialogue.boss, /لن أضيع وقتي/);
   assert.match(r.data.dialogue.reply, /هذا ما كنت أنتظره/);
   // تكرار نفس الحسم مرفوض ولا مكافأة مزدوجة.
@@ -1088,7 +1091,7 @@ test("v3.4 JSON مستويات 1-60: استيراد 60 حوارًا و180 اخت
     body: { level: 1, choice: 1 } });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.data.dialogue.effects,
-    { prestige: 3, power: 1, heat: -1, money: 0, loyalty: 4, gems: 3 });
+    { prestige: 3, power: 1, heat: -1, money: 0, loyalty: 4, prestige_earned: 3, prestige_before: 10, prestige_after: 13, prestige_capped: false, prestige_floored: false, gems: 3 });
   assert.equal(r.data.player.level_dialogue.id, "lvlx-1", "الموسع يكمل الحالي تناوبًا");
   const again = await call(env, "/api/level-dialogue", { method: "POST", token: a.token,
     body: { level: 1, id: "lvl-1", choice: 1 } });
