@@ -1714,7 +1714,7 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
     key = "img:" + path.slice(5, -5);
     type = "image/webp";
@@ -1754,13 +1754,13 @@ async function handleImage(kv, path) {
   });
 }
 
-async function handleAudio(kv) {
+async function handleAudio(kv, key = "audio:horror-gunfire") {
   if (!kv) return storageMissing();
-  let buf = await kv.get("audio:horror-gunfire", { type: "arrayBuffer" });
+  let buf = await kv.get(key, { type: "arrayBuffer" });
   if (!buf) {
     const parts = [];
     for (let i = 0; i < 40; i++) {
-      const part = await kv.get("audio:horror-gunfire:" + i, { type: "arrayBuffer" });
+      const part = await kv.get(key + ":" + i, { type: "arrayBuffer" });
       if (!part) break;
       parts.push(new Uint8Array(part));
     }
@@ -1775,6 +1775,56 @@ async function handleAudio(kv) {
   return new Response(buf, {
     headers: { "Content-Type": "audio/mpeg", "Content-Length": String(buf.byteLength),
       "Cache-Control": "public, max-age=31536000, immutable" },
+  });
+}
+
+
+async function handleIntroVideo(kv, request) {
+  if (!kv) return storageMissing();
+  let buf = await kv.get("video:intro-calm", { type: "arrayBuffer" });
+  if (!buf) {
+    const parts = [];
+    for (let i = 0; i < 40; i++) {
+      const part = await kv.get("video:intro-calm:" + i, { type: "arrayBuffer" });
+      if (!part) break;
+      parts.push(new Uint8Array(part));
+    }
+    if (parts.length) {
+      const joined = new Uint8Array(parts.reduce((n, x) => n + x.length, 0));
+      let off = 0;
+      for (const part of parts) { joined.set(part, off); off += part.length; }
+      buf = joined.buffer;
+    }
+  }
+  if (!buf) return errorJson("فيديو الافتتاح لسه ما اترفعش على التخزين", 404);
+  const total = buf.byteLength;
+  const range = request.headers.get("Range");
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (m && (m[1] !== "" || m[2] !== "")) {
+    let start = m[1] === "" ? Math.max(0, total - Number(m[2])) : Number(m[1]);
+    let end = m[1] === "" || m[2] === "" ? total - 1 : Math.min(total - 1, Number(m[2]));
+    if (start > end || start >= total) {
+      return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + total } });
+    }
+    const slice = buf.slice(start, end + 1);
+    return new Response(slice, {
+      status: 206,
+      headers: {
+        "Content-Type": "video/mp4",
+        "Content-Length": String(slice.byteLength),
+        "Content-Range": "bytes " + start + "-" + end + "/" + total,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
+  return new Response(buf, {
+    headers: {
+      "Content-Type": "video/mp4",
+      "Content-Length": String(total),
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
   });
 }
 
@@ -2355,7 +2405,8 @@ box-shadow:inset 0 3px 8px rgba(255,255,255,.85),inset 0 -8px 14px rgba(122,72,0
 #bottomBtns{bottom:calc(env(safe-area-inset-bottom) + 6px)}
 #missionBar{bottom:calc(env(safe-area-inset-bottom) + 66px)}
 #msg{top:calc(env(safe-area-inset-top) + 58px)}
-#people3d{position:absolute;inset:0;z-index:7;pointer-events:none}
+#people3d{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none} /* بلا width/height كان الكانفس يُعرض بحجم buffer × كثافة البكسل فالأشخاص عملاقة وأسماؤهم منفصلة */
+#peopleNames{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
 .pname{position:absolute;z-index:7;pointer-events:none;transform:translate(-50%,-100%);font-size:11px;font-weight:800;white-space:nowrap;color:#ffe9a8;text-shadow:0 1px 3px #000,0 0 6px #000}
 .meet3d{position:absolute;z-index:8;pointer-events:none;transform:translate(-50%,-100%);background:rgba(16,10,8,.92);border:1px solid #f5c542;color:#fff3d6;border-radius:12px;padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap}
 .chars-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
@@ -2514,10 +2565,100 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 .cine-bar{position:relative!important;flex:none;z-index:3}
 .dlg-hero{max-height:42dvh}
 @media (max-height:620px){.cine-char,.dlg-hero.cine-char{height:min(36dvh,260px)!important}}
+
+/* إصلاح لقطات محمد v3.35: شريط علوي لا يُقص، أزرار أصغر لا تغطي
+   التسميات، وزوم أفقي أسفل اليسار بعيدًا عن أزرار الأسفل. */
+#mapWorld{z-index:2}
+#ambience,#vignette{z-index:1}
+#zoomBtns{bottom:calc(env(safe-area-inset-bottom) + 8px);left:8px;display:flex;gap:4px}
+#zoomBtns .round-btn{width:31px;height:31px;font-size:15px}
+#sideBtns{top:64px;gap:4px}
+.side-btn{width:44px;min-height:44px;padding:3px 1px;font-size:10px;border-radius:11px}
+.side-btn i{font-size:15px}
+.side-btn.gang-btn{width:44px;height:44px;min-height:44px}
+.side-btn.gang-btn i{font-size:15px}
+#bottomBtns{gap:4px}
+.b-label{max-width:34vw;white-space:nowrap}
+.pname{font-size:9.5px;padding:0 6px}
+@media (max-width:520px){
+ #topbar{gap:2px;padding:calc(env(safe-area-inset-top) + 4px) 4px 4px;overflow:hidden}
+ #topSpacer{display:none}
+ #logoBox{padding:2px;border-radius:9px}
+ #logoBox img{width:25px;height:25px;border-radius:7px}
+ #logoBox>div{display:none}
+ .res{font-size:9.5px;padding:3px 4px;gap:1px}
+ .res-lbl{display:none}
+ #topbar .round-btn{width:27px;height:27px;font-size:13px}
+ #sideBtns{top:58px}
+}
+
+/* v3.38: واجهة افتتاح معتمدة — انبثاق سريع 7.5 ثانية من السواد من غير أيقونة أولى */
+#introOverlay{position:fixed;inset:0;z-index:300;background:#020204;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .55s ease}
+#introOverlay.done{opacity:0;pointer-events:none}
+#introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#020204}
+#introFallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(90% 70% at 50% 42%,#2a1c10,#020204 75%);color:#ffd968;font-weight:900;letter-spacing:4px;font-size:clamp(30px,9vw,54px);text-shadow:0 4px 24px #000}
+#introOverlay.fallback #introFallback{display:flex}
+#introOverlay.fallback #introVideo{display:none}
+#introBarWrap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 34px);width:min(300px,72vw);height:8px;border-radius:999px;background:rgba(255,255,255,.20);overflow:hidden;opacity:1;transition:opacity .4s}
+#introBar{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#b8860b,#f5c542,#ffe9a8)}
+#introOverlay.ready #introBarWrap{opacity:1}
+#introStart{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 58px);min-height:52px;padding:12px 34px;border-radius:999px;border:2px solid #ffe9a8;cursor:pointer;font-weight:900;font-size:19px;color:#171106;background:linear-gradient(180deg,#ffe9a8,#f5c542 60%,#d9a521);box-shadow:0 8px 30px rgba(245,197,66,.55);opacity:0;pointer-events:none;transition:opacity .4s}
+#introOverlay.ready #introStart{opacity:1;pointer-events:auto;animation:introPulse 1.1s ease-in-out infinite alternate}
+@keyframes introPulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.05)}}
+#introSkip{position:absolute;top:calc(env(safe-area-inset-top) + 12px);inset-inline-end:calc(env(safe-area-inset-right) + 12px);min-height:44px;min-width:76px;padding:8px 16px;border-radius:999px;border:1px solid rgba(245,197,66,.7);background:rgba(10,6,10,.72);color:#ffe9a8;font-weight:800;font-size:13px;cursor:pointer}
+
+/* تنسيق واجهة لعبة عالمية: مسافات آمنة، تسلسل بصري، تباين عالٍ، بلا قص */
+#introOverlay{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#introStart{min-height:56px;min-width:min(240px,72vw);font-size:clamp(17px,4.8vw,21px);letter-spacing:.2px;bottom:calc(env(safe-area-inset-bottom) + clamp(58px,9dvh,84px))}
+#introBarWrap{bottom:calc(env(safe-area-inset-bottom) + clamp(34px,5.5dvh,52px));height:9px;box-shadow:0 2px 14px rgba(0,0,0,.65)}
+#introBar{transition:width .18s linear}
+#introStart:focus-visible,#introSkip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#introLoading{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + clamp(58px,9dvh,84px));color:#ffe9a8;font-weight:800;font-size:clamp(13px,3.8vw,16px);text-shadow:0 2px 8px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#introOverlay.loading #introLoading{opacity:1}
+#introOverlay.ready #introLoading{opacity:0}
+@media (min-aspect-ratio:3/4){#introVideo{object-fit:contain}}
+@media (max-height:560px){#introStart{min-height:50px;bottom:calc(env(safe-area-inset-bottom) + 46px)}#introBarWrap{bottom:calc(env(safe-area-inset-bottom) + 24px)}#introLoading{bottom:calc(env(safe-area-inset-bottom) + 46px)}}
+@media (prefers-reduced-motion:reduce){#introOverlay{transition:none}#introOverlay.ready #introStart{animation:none}#introBar{transition:none}}
+
+#introMenu{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + clamp(54px,8dvh,76px));display:grid;gap:10px;justify-items:center;width:min(320px,86vw);opacity:0;pointer-events:none;transition:opacity .5s ease}
+#introOverlay.ready #introMenu{opacity:1;pointer-events:auto}
+#introMenu #introStart{position:static;transform:none;opacity:1;pointer-events:auto;width:100%}
+#introOverlay.ready #introMenu #introStart{animation:introPulse2 1.1s ease-in-out infinite alternate}
+@keyframes introPulse2{from{transform:scale(1)}to{transform:scale(1.04)}}
+#introStart:active{transform:scale(.97)}
+#introStart:disabled{filter:grayscale(.6);opacity:.65;animation:none}
+.intro-sub{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.intro-btn{flex:1 1 auto;min-height:48px;min-width:96px;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,233,168,.85);background:rgba(12,8,10,.82);color:#ffe9a8;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.55);text-shadow:0 1px 4px #000}
+.intro-btn:active{transform:scale(.96)}
+.intro-btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#introError{display:none;max-width:min(340px,88vw);text-align:center;color:#ffd7d7;background:rgba(60,8,14,.88);border:1px solid rgba(255,160,160,.7);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px;line-height:1.5}
+#introOverlay.error #introError{display:block}
+#introRetry{display:none}
+#introOverlay.error #introRetry{display:block}
+#introPct{color:#ffe9a8;font-weight:900;text-shadow:0 2px 8px #000}
+@media (max-height:560px){#introMenu{bottom:calc(env(safe-area-inset-bottom) + 42px);gap:7px}.intro-btn{min-height:44px}}
+@media (prefers-reduced-motion:reduce){#introMenu{transition:none}#introOverlay.ready #introMenu #introStart{animation:none}}
 </style>
 </head>
 <body>
 <div id="stage">
+  <div id="introOverlay" class="loading" role="dialog" aria-modal="true" aria-label="افتتاح DONDARO">
+    <video id="introVideo" src="/video/intro-calm.mp4?v=338" preload="auto" playsinline webkit-playsinline muted></video>
+    <div id="introFallback">DONDARO</div>
+    <button id="introSkip" type="button" onclick="finishIntro()">تخطي ›</button>
+    <div id="introLoading" aria-live="polite">جارٍ تجهيز عالم DONDARO <span id="introPct">0%</span></div>
+    <div id="introBarWrap" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="introBar"></div></div>
+    <div id="introMenu">
+      <div id="introError" role="alert"></div>
+      <button id="introStart" type="button" onclick="finishIntro()">اضغط للبدء</button>
+      <div class="intro-sub">
+        <button class="intro-btn" id="introContinue" type="button" style="display:none" onclick="finishIntro()">استكمال</button>
+        <button class="intro-btn" type="button" onclick="introOpenSettings()">⚙️ إعدادات</button>
+        <button class="intro-btn" id="introSound" type="button" onclick="introToggleSound()">🔊 الصوت</button>
+        <button class="intro-btn" id="introRetry" type="button" onclick="introRetry()">↻ إعادة المحاولة</button>
+      </div>
+    </div>
+  </div>
   <div id="mapWrap">
     <div id="mapBackdrop"></div>
     <div id="mapWorld">
@@ -2669,7 +2810,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
       <div class="panel-head"><h3>⚙️ الإعدادات</h3><button class="close-x" type="button" onclick="closePanels()">✕</button></div>
       <div class="info-line" id="settingsInfo"></div>
       <div class="panel-actions">
-        <button class="ghost-btn" type="button" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
+        <button class="ghost-btn" type="button" id="settingsMusicBtn" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
         <button class="ghost-btn" type="button" onclick="setLang('ar')">🌐 العربية</button>
         <button class="ghost-btn" type="button" onclick="setLang('en')">🌐 English</button>
         <button class="ghost-btn" type="button" onclick="logout()">🚪 تسجيل خروج / زعيم جديد</button>
@@ -2829,10 +2970,19 @@ function renderHotspots(){
 /* عدّاد الدخل: فوق الشاشة الرئيسية بس، بيزيد كل شوية مع تراكم الدخل،
    ومش موجود في أي شاشة تانية (يختفي أول ما أي لوحة تفتح). */
 var incomeBase=0,incomeRate=0,incomeCap=0,incomeAt=0;
+/* أرقام الشريط العلوي مختصرة حتى لا يُقص الشريط على الموبايل،
+   والقيمة الكاملة في title. */
+function compactNum(n){
+ n=Math.floor(Number(n)||0);
+ if(Math.abs(n)>=1000000)return (n/1000000).toFixed(n%1000000?1:0).replace(/\.0$/,'')+'M';
+ if(Math.abs(n)>=10000)return Math.round(n/1000)+'K';
+ return n.toLocaleString('en-US');
+}
 function renderIncome(){
  if(!player)return;
  var pending=Math.min(incomeCap,incomeBase+((Date.now()-incomeAt)/1000)*(incomeRate/3600));
- el('income').textContent=Math.floor(pending).toLocaleString('en-US');
+ el('income').textContent=compactNum(pending);
+ el('incomePill').title='الدخل المتراكم: '+Math.floor(pending).toLocaleString('en-US');
 }
 setInterval(function(){
  if(document.hidden||document.querySelector('.overlay.open'))return;
@@ -2845,18 +2995,19 @@ function show(p){
  if(p.lang&&p.lang!==LANG)applyLang(p.lang,false);
  el('loginOverlay').classList.remove('open');
  el('playerLine').textContent='الزعيم '+p.name+' — '+p.city;
- el('money').textContent=p.money.toLocaleString('en-US');el('gems').textContent=(p.gems==null?0:p.gems).toLocaleString('en-US');
+ el('money').textContent=compactNum(p.money);el('money').parentElement.title='الفلوس: '+p.money.toLocaleString('en-US');
+ el('gems').textContent=compactNum(p.gems==null?0:p.gems);
  el('prestige').textContent=p.prestige+' / 100';el('power').textContent=(p.power==null?10:p.power)+' / 100';updateChallengeBubble();
  el('heat').textContent=p.heat;
  el('level').textContent=p.level+' / '+p.max_level;
  el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
   +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.';
- renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();
+ renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();startMusic(true);
  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
 }
 async function register(){
  if(!el('name').value.trim()){setMsg('اكتب اسم الزعيم الأول يا بطل',true);el('name').focus();return}
- sfx('click');
+ startMusic(true);sfx('click');
  try{
   var j=await api('/api/register','POST',{name:el('name').value,city:el('city').value,lang:el('regLang').value});
   applyLang(el('regLang').value,false);
@@ -3300,9 +3451,14 @@ function footprintInsideRoad(net, center, heading, vehicle, margin = 0) {
     const px = c[0] + a * ux + b * vx, py = c[1] + a * uy + b * vy;
     let inside = false;
     for (const e of candidates) {
-      let t = e.len2 ? ((px - e.A[0]) * e.dx + (py - e.A[1]) * e.dy) / e.len2 : 0;
-      t = Math.max(0, Math.min(1, t));
-      if (Math.hypot(px - (e.A[0] + e.dx * t), py - (e.A[1] + e.dy * t)) <= e.half) {
+      // اتحاد مستطيلات الطرق لا كبسولات: عند التقاطع يمتد أسفلت
+      // كل شارع نصف عرضه بعد خط منتصف الشارع العابر، فأركان
+      // المركبة المنعطفة داخل الأسفلت الفعلي لا خارجه.
+      const len = Math.sqrt(e.len2);
+      if (!len) continue;
+      const along = ((px - e.A[0]) * e.dx + (py - e.A[1]) * e.dy) / len;
+      const perp = Math.abs((px - e.A[0]) * e.dy - (py - e.A[1]) * e.dx) / len;
+      if (along >= -e.half && along <= len + e.half && perp <= e.half) {
         inside = true; break;
       }
     }
@@ -3337,13 +3493,17 @@ function isRoad(net, x, y) {
 const VEHICLE_CONFIG = {
   guardCars: 3,          // سيارات حراسة قليلة
   bikes: 4,              // دراجات تتجول
-  // الأحجام بوحدة % من عرض الخريطة، صغيرة جدًا على مقاس المباني:
-  // عرض الشارع النموذجي ~3% من العرض، فالسيارة 1.2% والدراجة 0.64%
-  // (نفس نسبة رسم SVG، وبصمتها الكاملة تعدّي أضيق انعطافات الشبكة).
+  // الأحجام بوحدة % من عرض الخريطة، صغيرة على مقاس المباني لكن
+  // مقروءة على موبايل محمد: في لقطات v3.35 كانت السيارة 2.4×1.2
+  // مستطيلًا داكنًا والدراجة 1.6×0.64 نقطة حمراء، فكُبّرت باعتدال
+  // مع صور حقيقية من أعلى بنسبتها الأصلية بلا تمديد. عرض الشارع
+  // النموذجي ~3% من العرض، وبصمة السيارة 1.3+هامش 0.5 تعدّي
+  // أضيق مقطع مستخدم (2.13)، وعرضها يسمح لسيارتين متقابلتين
+  // بالتجاوز بانحراف يمين داخل شارع بعرض 3% بلا جمود.
   // السرعة والتسارع بالبكسل/ثانية وبكسل/ثانية² على الصورة الفعلية:
   // سيارة ~37px/s ودراجة ~51px/s (نفس الإيقاع البصري السابق).
-  car: { length: 2.4, width: 1.2, speed: 37, accel: 28 },
-  bike: { length: 1.6, width: 0.64, speed: 51, accel: 42 },
+  car: { length: 2.5, width: 1.3, speed: 37, accel: 28 },
+  bike: { length: 1.9, width: 0.86, speed: 51, accel: 42 },
   safetyMargin: 0.25,    // هامش أمان من حدود الأسفلت (% عرض)
   turnSlowFactor: 0.45,  // تباطؤ عند الانعطاف
   turnSlowDistPx: 35,    // بدء التباطؤ قبل الانعطاف بهذه المسافة (px)
@@ -3852,7 +4012,7 @@ function createRoadSystem(net) {
   };
 }
 
-var ROAD_DATA={"map_size":[1152,2048],"segments":[{"a":[8.4,4.2],"b":[8.4,15.6],"width":6.9,"mean_score":0.534,"coverage":0.783,"valid":true},{"a":[8.4,26.2],"b":[8.4,38.3],"width":6.9,"mean_score":0.243,"coverage":0.347,"valid":true},{"a":[8.4,38.3],"b":[8.4,50.4],"width":6.9,"mean_score":0.43,"coverage":0.592,"valid":true},{"a":[8.4,50.4],"b":[8.4,62.0],"width":6.9,"mean_score":0.222,"coverage":0.319,"valid":true},{"a":[8.4,73.8],"b":[8.4,87.4],"width":6.9,"mean_score":0.585,"coverage":0.782,"valid":true},{"a":[8.4,87.4],"b":[8.4,96.8],"width":6.9,"mean_score":0.531,"coverage":0.737,"valid":true},{"a":[32.1,4.2],"b":[32.1,15.6],"width":3.0,"mean_score":0.441,"coverage":0.63,"valid":true},{"a":[32.1,26.2],"b":[32.1,38.3],"width":3.0,"mean_score":0.425,"coverage":0.653,"valid":true},{"a":[32.1,38.3],"b":[32.1,50.4],"width":3.0,"mean_score":0.565,"coverage":0.796,"valid":true},{"a":[32.1,50.4],"b":[32.1,62.0],"width":3.0,"mean_score":0.711,"coverage":0.979,"valid":true},{"a":[32.1,62.0],"b":[32.1,73.8],"width":3.0,"mean_score":0.662,"coverage":0.917,"valid":true},{"a":[32.1,73.8],"b":[32.1,87.4],"width":3.0,"mean_score":0.415,"coverage":0.582,"valid":true},{"a":[32.1,87.4],"b":[32.1,96.8],"width":3.0,"mean_score":0.507,"coverage":0.711,"valid":true},{"a":[47.4,4.2],"b":[47.4,15.6],"width":3.0,"mean_score":0.393,"coverage":0.543,"valid":true},{"a":[47.4,15.6],"b":[47.4,26.2],"width":3.0,"mean_score":0.479,"coverage":0.674,"valid":true},{"a":[47.4,38.3],"b":[47.4,50.4],"width":3.0,"mean_score":0.234,"coverage":0.347,"valid":true},{"a":[47.4,50.4],"b":[47.4,62.0],"width":3.0,"mean_score":0.461,"coverage":0.617,"valid":true},{"a":[47.4,62.0],"b":[47.4,73.8],"width":3.0,"mean_score":0.224,"coverage":0.312,"valid":true},{"a":[47.4,73.8],"b":[47.4,87.4],"width":3.0,"mean_score":0.677,"coverage":0.945,"valid":true},{"a":[47.4,87.4],"b":[47.4,96.8],"width":3.0,"mean_score":0.61,"coverage":0.842,"valid":true},{"a":[66.5,4.2],"b":[66.5,15.6],"width":3.6,"mean_score":0.523,"coverage":0.739,"valid":true},{"a":[66.5,15.6],"b":[66.5,26.2],"width":3.6,"mean_score":0.429,"coverage":0.628,"valid":true},{"a":[66.5,38.3],"b":[66.5,50.4],"width":3.6,"mean_score":0.372,"coverage":0.531,"valid":true},{"a":[66.5,50.4],"b":[66.5,62.0],"width":3.6,"mean_score":0.385,"coverage":0.532,"valid":true},{"a":[66.5,62.0],"b":[66.5,73.8],"width":3.6,"mean_score":0.449,"coverage":0.625,"valid":true},{"a":[66.5,87.4],"b":[66.5,96.8],"width":3.6,"mean_score":0.482,"coverage":0.684,"valid":true},{"a":[94.8,4.2],"b":[94.8,15.6],"width":7.1,"mean_score":0.201,"coverage":0.326,"valid":true},{"a":[94.8,26.2],"b":[94.8,38.3],"width":7.1,"mean_score":0.411,"coverage":0.633,"valid":true},{"a":[94.8,38.3],"b":[94.8,50.4],"width":7.1,"mean_score":0.263,"coverage":0.327,"valid":true},{"a":[94.8,50.4],"b":[94.8,62.0],"width":7.1,"mean_score":0.393,"coverage":0.553,"valid":true},{"a":[94.8,62.0],"b":[94.8,73.8],"width":7.1,"mean_score":0.573,"coverage":0.833,"valid":true},{"a":[94.8,73.8],"b":[94.8,87.4],"width":7.1,"mean_score":0.416,"coverage":0.6,"valid":true},{"a":[94.8,87.4],"b":[94.8,96.8],"width":7.1,"mean_score":0.562,"coverage":0.737,"valid":true},{"a":[8.4,4.2],"b":[32.1,4.2],"width":1.07,"mean_score":0.532,"coverage":0.821,"valid":true},{"a":[32.1,4.2],"b":[47.4,4.2],"width":1.07,"mean_score":0.71,"coverage":0.984,"valid":true},{"a":[47.4,4.2],"b":[66.5,4.2],"width":1.07,"mean_score":0.672,"coverage":0.909,"valid":true},{"a":[66.5,4.2],"b":[94.8,4.2],"width":1.07,"mean_score":0.577,"coverage":0.781,"valid":true},{"a":[8.4,15.6],"b":[32.1,15.6],"width":5.51,"mean_score":0.544,"coverage":0.737,"valid":true},{"a":[32.1,15.6],"b":[47.4,15.6],"width":5.51,"mean_score":0.536,"coverage":0.71,"valid":true},{"a":[47.4,15.6],"b":[66.5,15.6],"width":5.51,"mean_score":0.478,"coverage":0.623,"valid":true},{"a":[66.5,15.6],"b":[94.8,15.6],"width":5.51,"mean_score":0.406,"coverage":0.579,"valid":true},{"a":[8.4,26.2],"b":[32.1,26.2],"width":2.67,"mean_score":0.477,"coverage":0.642,"valid":true},{"a":[32.1,26.2],"b":[47.4,26.2],"width":2.67,"mean_score":0.543,"coverage":0.726,"valid":true},{"a":[47.4,26.2],"b":[66.5,26.2],"width":2.67,"mean_score":0.313,"coverage":0.442,"valid":true},{"a":[8.4,38.3],"b":[32.1,38.3],"width":2.13,"mean_score":0.552,"coverage":0.747,"valid":true},{"a":[32.1,38.3],"b":[47.4,38.3],"width":2.13,"mean_score":0.572,"coverage":0.806,"valid":true},{"a":[47.4,38.3],"b":[66.5,38.3],"width":2.13,"mean_score":0.274,"coverage":0.403,"valid":true},{"a":[66.5,38.3],"b":[94.8,38.3],"width":2.13,"mean_score":0.293,"coverage":0.43,"valid":true},{"a":[8.4,50.4],"b":[32.1,50.4],"width":3.38,"mean_score":0.478,"coverage":0.663,"valid":true},{"a":[32.1,50.4],"b":[47.4,50.4],"width":3.38,"mean_score":0.555,"coverage":0.758,"valid":true},{"a":[47.4,50.4],"b":[66.5,50.4],"width":3.38,"mean_score":0.554,"coverage":0.766,"valid":true},{"a":[66.5,50.4],"b":[94.8,50.4],"width":3.38,"mean_score":0.539,"coverage":0.737,"valid":true},{"a":[8.4,62.0],"b":[32.1,62.0],"width":4.62,"mean_score":0.675,"coverage":0.853,"valid":true},{"a":[32.1,62.0],"b":[47.4,62.0],"width":4.62,"mean_score":0.569,"coverage":0.823,"valid":true},{"a":[47.4,62.0],"b":[66.5,62.0],"width":4.62,"mean_score":0.536,"coverage":0.792,"valid":true},{"a":[66.5,62.0],"b":[94.8,62.0],"width":4.62,"mean_score":0.539,"coverage":0.719,"valid":true},{"a":[8.4,73.8],"b":[32.1,73.8],"width":4.62,"mean_score":0.617,"coverage":0.811,"valid":true},{"a":[32.1,73.8],"b":[47.4,73.8],"width":4.62,"mean_score":0.764,"coverage":0.968,"valid":true},{"a":[47.4,73.8],"b":[66.5,73.8],"width":4.62,"mean_score":0.606,"coverage":0.896,"valid":true},{"a":[66.5,73.8],"b":[94.8,73.8],"width":4.62,"mean_score":0.611,"coverage":0.825,"valid":true},{"a":[8.4,87.4],"b":[32.1,87.4],"width":4.44,"mean_score":0.697,"coverage":0.937,"valid":true},{"a":[32.1,87.4],"b":[47.4,87.4],"width":4.44,"mean_score":0.743,"coverage":0.952,"valid":true},{"a":[47.4,87.4],"b":[66.5,87.4],"width":4.44,"mean_score":0.691,"coverage":0.896,"valid":true},{"a":[66.5,87.4],"b":[94.8,87.4],"width":4.44,"mean_score":0.596,"coverage":0.825,"valid":true},{"a":[8.4,96.8],"b":[32.1,96.8],"width":1.07,"mean_score":0.3,"coverage":0.421,"valid":true},{"a":[32.1,96.8],"b":[47.4,96.8],"width":1.07,"mean_score":0.373,"coverage":0.548,"valid":true},{"a":[47.4,96.8],"b":[66.5,96.8],"width":1.07,"mean_score":0.623,"coverage":0.896,"valid":true},{"a":[66.5,96.8],"b":[94.8,96.8],"width":1.07,"mean_score":0.324,"coverage":0.465,"valid":true}]};
+var ROAD_DATA={"map_size":[1152,2048],"segments":[{"a":[8.4,4.2],"b":[8.4,15.6],"width":6.9,"mean_score":0.534,"coverage":0.783,"valid":true,"false_vertical_road":false},{"a":[8.4,26.2],"b":[8.4,38.3],"width":6.9,"mean_score":0.243,"coverage":0.347,"valid":true,"false_vertical_road":false},{"a":[8.4,38.3],"b":[8.4,50.4],"width":6.9,"mean_score":0.43,"coverage":0.592,"valid":true,"false_vertical_road":false},{"a":[8.4,50.4],"b":[8.4,62.0],"width":6.9,"mean_score":0.222,"coverage":0.319,"valid":true,"false_vertical_road":false},{"a":[8.4,73.8],"b":[8.4,87.4],"width":6.9,"mean_score":0.585,"coverage":0.782,"valid":true,"false_vertical_road":false},{"a":[8.4,87.4],"b":[8.4,96.8],"width":6.9,"mean_score":0.531,"coverage":0.737,"valid":true,"false_vertical_road":false},{"a":[32.1,4.2],"b":[32.1,15.6],"width":3.0,"mean_score":0.441,"coverage":0.63,"valid":true,"false_vertical_road":false},{"a":[32.1,26.2],"b":[32.1,38.3],"width":3.0,"mean_score":0.425,"coverage":0.653,"valid":true,"false_vertical_road":false},{"a":[32.1,38.3],"b":[32.1,50.4],"width":3.0,"mean_score":0.565,"coverage":0.796,"valid":true,"false_vertical_road":false},{"a":[32.1,50.4],"b":[32.1,62.0],"width":3.0,"mean_score":0.711,"coverage":0.979,"valid":true,"false_vertical_road":false},{"a":[32.1,62.0],"b":[32.1,73.8],"width":3.0,"mean_score":0.662,"coverage":0.917,"valid":true,"false_vertical_road":false},{"a":[32.1,73.8],"b":[32.1,87.4],"width":3.0,"mean_score":0.415,"coverage":0.582,"valid":true,"false_vertical_road":false},{"a":[32.1,87.4],"b":[32.1,96.8],"width":3.0,"mean_score":0.507,"coverage":0.711,"valid":true,"false_vertical_road":false},{"a":[66.5,4.2],"b":[66.5,15.6],"width":3.6,"mean_score":0.523,"coverage":0.739,"valid":true,"false_vertical_road":false},{"a":[66.5,15.6],"b":[66.5,26.2],"width":3.6,"mean_score":0.429,"coverage":0.628,"valid":true,"false_vertical_road":false},{"a":[66.5,38.3],"b":[66.5,50.4],"width":3.6,"mean_score":0.372,"coverage":0.531,"valid":true,"false_vertical_road":false},{"a":[66.5,50.4],"b":[66.5,62.0],"width":3.6,"mean_score":0.385,"coverage":0.532,"valid":true,"false_vertical_road":false},{"a":[66.5,62.0],"b":[66.5,73.8],"width":3.6,"mean_score":0.449,"coverage":0.625,"valid":true,"false_vertical_road":false},{"a":[66.5,87.4],"b":[66.5,96.8],"width":3.6,"mean_score":0.482,"coverage":0.684,"valid":true,"false_vertical_road":false},{"a":[94.8,4.2],"b":[94.8,15.6],"width":7.1,"mean_score":0.201,"coverage":0.326,"valid":true,"false_vertical_road":false},{"a":[94.8,26.2],"b":[94.8,38.3],"width":7.1,"mean_score":0.411,"coverage":0.633,"valid":true,"false_vertical_road":false},{"a":[94.8,38.3],"b":[94.8,50.4],"width":7.1,"mean_score":0.263,"coverage":0.327,"valid":true,"false_vertical_road":false},{"a":[94.8,50.4],"b":[94.8,62.0],"width":7.1,"mean_score":0.393,"coverage":0.553,"valid":true,"false_vertical_road":false},{"a":[94.8,62.0],"b":[94.8,73.8],"width":7.1,"mean_score":0.573,"coverage":0.833,"valid":true,"false_vertical_road":false},{"a":[94.8,73.8],"b":[94.8,87.4],"width":7.1,"mean_score":0.416,"coverage":0.6,"valid":true,"false_vertical_road":false},{"a":[94.8,87.4],"b":[94.8,96.8],"width":7.1,"mean_score":0.562,"coverage":0.737,"valid":true,"false_vertical_road":false},{"a":[8.4,4.2],"b":[32.1,4.2],"width":1.07,"mean_score":0.532,"coverage":0.821,"valid":true},{"a":[32.1,4.2],"b":[47.4,4.2],"width":1.07,"mean_score":0.71,"coverage":0.984,"valid":true},{"a":[47.4,4.2],"b":[66.5,4.2],"width":1.07,"mean_score":0.672,"coverage":0.909,"valid":true},{"a":[66.5,4.2],"b":[94.8,4.2],"width":1.07,"mean_score":0.577,"coverage":0.781,"valid":true},{"a":[8.4,15.6],"b":[32.1,15.6],"width":5.51,"mean_score":0.544,"coverage":0.737,"valid":true},{"a":[32.1,15.6],"b":[47.4,15.6],"width":5.51,"mean_score":0.536,"coverage":0.71,"valid":true},{"a":[47.4,15.6],"b":[66.5,15.6],"width":5.51,"mean_score":0.478,"coverage":0.623,"valid":true},{"a":[66.5,15.6],"b":[94.8,15.6],"width":5.51,"mean_score":0.406,"coverage":0.579,"valid":true},{"a":[8.4,26.2],"b":[32.1,26.2],"width":2.67,"mean_score":0.477,"coverage":0.642,"valid":true},{"a":[32.1,26.2],"b":[47.4,26.2],"width":2.67,"mean_score":0.543,"coverage":0.726,"valid":true},{"a":[47.4,26.2],"b":[66.5,26.2],"width":2.67,"mean_score":0.313,"coverage":0.442,"valid":true},{"a":[8.4,38.3],"b":[32.1,38.3],"width":2.13,"mean_score":0.552,"coverage":0.747,"valid":true},{"a":[32.1,38.3],"b":[47.4,38.3],"width":2.13,"mean_score":0.572,"coverage":0.806,"valid":true},{"a":[47.4,38.3],"b":[66.5,38.3],"width":2.13,"mean_score":0.274,"coverage":0.403,"valid":true},{"a":[66.5,38.3],"b":[94.8,38.3],"width":2.13,"mean_score":0.293,"coverage":0.43,"valid":true},{"a":[8.4,50.4],"b":[32.1,50.4],"width":3.38,"mean_score":0.478,"coverage":0.663,"valid":true},{"a":[32.1,50.4],"b":[47.4,50.4],"width":3.38,"mean_score":0.555,"coverage":0.758,"valid":true},{"a":[47.4,50.4],"b":[66.5,50.4],"width":3.38,"mean_score":0.554,"coverage":0.766,"valid":true},{"a":[66.5,50.4],"b":[94.8,50.4],"width":3.38,"mean_score":0.539,"coverage":0.737,"valid":true},{"a":[8.4,62.0],"b":[32.1,62.0],"width":4.62,"mean_score":0.675,"coverage":0.853,"valid":true},{"a":[32.1,62.0],"b":[47.4,62.0],"width":4.62,"mean_score":0.569,"coverage":0.823,"valid":true},{"a":[47.4,62.0],"b":[66.5,62.0],"width":4.62,"mean_score":0.536,"coverage":0.792,"valid":true},{"a":[66.5,62.0],"b":[94.8,62.0],"width":4.62,"mean_score":0.539,"coverage":0.719,"valid":true},{"a":[8.4,73.8],"b":[32.1,73.8],"width":4.62,"mean_score":0.617,"coverage":0.811,"valid":true},{"a":[32.1,73.8],"b":[47.4,73.8],"width":4.62,"mean_score":0.764,"coverage":0.968,"valid":true},{"a":[47.4,73.8],"b":[66.5,73.8],"width":4.62,"mean_score":0.606,"coverage":0.896,"valid":true},{"a":[66.5,73.8],"b":[94.8,73.8],"width":4.62,"mean_score":0.611,"coverage":0.825,"valid":true},{"a":[8.4,87.4],"b":[32.1,87.4],"width":4.44,"mean_score":0.697,"coverage":0.937,"valid":true},{"a":[32.1,87.4],"b":[47.4,87.4],"width":4.44,"mean_score":0.743,"coverage":0.952,"valid":true},{"a":[47.4,87.4],"b":[66.5,87.4],"width":4.44,"mean_score":0.691,"coverage":0.896,"valid":true},{"a":[66.5,87.4],"b":[94.8,87.4],"width":4.44,"mean_score":0.596,"coverage":0.825,"valid":true},{"a":[8.4,96.8],"b":[32.1,96.8],"width":1.07,"mean_score":0.3,"coverage":0.421,"valid":true},{"a":[32.1,96.8],"b":[47.4,96.8],"width":1.07,"mean_score":0.373,"coverage":0.548,"valid":true},{"a":[47.4,96.8],"b":[66.5,96.8],"width":1.07,"mean_score":0.623,"coverage":0.896,"valid":true},{"a":[66.5,96.8],"b":[94.8,96.8],"width":1.07,"mean_score":0.324,"coverage":0.465,"valid":true}]};
 // طبقة عرض المركبات: SVG حقيقي من أعلى، صغير جدًا على مقاس الخريطة،
 // دوران مع اتجاه الشارع، rAF + Delta Time،
 // دوريات حراسة قليلة ودراجات تتجول، ومركبات المهمة على نفس النظام.
@@ -3861,20 +4021,13 @@ var roadNet = buildNetwork(ROAD_DATA);
 var roadSystem = createRoadSystem(roadNet);
 var patrolVehicles = [], missionVehicles = [], vehicleRaf = null, vehicleLast = 0;
 
-function vehicleSvg(kind) {
-  if (kind === 'bike') return '<svg viewBox="0 0 40 16" width="100%" height="100%">'
-    + '<ellipse cx="7" cy="8" rx="6" ry="2.6" fill="#111"/>'
-    + '<ellipse cx="33" cy="8" rx="6" ry="2.6" fill="#111"/>'
-    + '<path d="M7 8 L17 5 L26 6 L33 8 L25 10 L14 10 Z" fill="#c0272d"/>'
-    + '<ellipse cx="19" cy="8" rx="5" ry="3.4" fill="#222"/>'
-    + '<circle cx="23" cy="8" r="2.6" fill="#e8c39a"/></svg>';
-  return '<svg viewBox="0 0 52 26" width="100%" height="100%">'
-    + '<rect x="2" y="4" width="48" height="18" rx="7" fill="#1b2432"/>'
-    + '<rect x="14" y="6" width="20" height="14" rx="4" fill="#3d5a80"/>'
-    + '<rect x="36" y="7" width="8" height="12" rx="3" fill="#0e141f"/>'
-    + '<rect x="6" y="7" width="6" height="12" rx="2" fill="#0e141f"/>'
-    + '<rect x="22" y="11" width="8" height="4" rx="2" fill="#e63946"/>'
-    + '<circle cx="48" cy="8" r="2" fill="#ffe9a8"/><circle cx="48" cy="18" r="2" fill="#ffe9a8"/></svg>';
+var VEHICLE_SPRITES = {
+  car: '/img/guard-car.webp?v=338',
+  bike: '/img/bike-rider.webp?v=338'
+};
+function vehicleSprite(kind) {
+  return '<img src="' + VEHICLE_SPRITES[kind === 'bike' ? 'bike' : 'car'] + '" alt="" draggable="false"'
+    + ' style="width:100%;height:100%;display:block;object-fit:fill">';
 }
 function spawnVehicle(kind, from, to, delay) {
   var cfg = kind === 'bike' ? VEHICLE_CONFIG.bike : VEHICLE_CONFIG.car;
@@ -3887,9 +4040,9 @@ function spawnVehicle(kind, from, to, delay) {
   var div = document.createElement('div');
   div.className = 'vehicle-unit';
   div.style.cssText = 'position:absolute;z-index:8;pointer-events:none;'
-    + 'width:' + cfg.length + '%;aspect-ratio:' + (kind === 'bike' ? '40/16' : '52/26')
+    + 'width:' + cfg.length + '%;aspect-ratio:' + (cfg.length / cfg.width)
     + ';transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.8))';
-  div.innerHTML = vehicleSvg(kind);
+  div.innerHTML = vehicleSprite(kind);
   layer.appendChild(div);
   return { kind: kind, sim: new VehicleSim(route, cfg, delay || 0), el: div, cfg: cfg };
 }
@@ -3940,7 +4093,7 @@ function vehicleLoop(now) {
   // لا استمرار بلا داعٍ: الحلقة تقف لما ما يبقاش فيه مركبات
   if (patrolVehicles.length || missionVehicles.length) vehicleRaf = raf(vehicleLoop);
 }
-var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
+var PATROL_POINTS = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4], [66.5, 62.0], [32.1, 15.6], [8.4, 73.8]];
 var patrolIdx = 0;
 function patrolDestination() {
   patrolIdx = (patrolIdx + 1) % PATROL_POINTS.length;
@@ -4709,42 +4862,42 @@ function logout(){
    على الشوارع والأرصفة وحلقة ساحة النافورة فقط. الأهداف العشوائية
    تُختار من جيران العقدة الحالية، فلا عبور لمبنى أو نافورة أو سور. */
 var WALK_NODES={
- r0c0:[5,5.8],
- r0c1:[31.8,5.8],
- r0c2:[66.8,5.8],
- r0c3:[94,5.8],
- r1c0:[5,14.8],
- r1c1:[31.8,14.8],
- r1c2:[66.8,14.8],
- r1c3:[94,14.8],
- r2c0:[5,24.5],
- r2c1:[31.8,24.5],
- r2c2:[66.8,24.5],
- r2c3:[94,24.5],
- r3c0:[5,37],
- r3c1:[31.8,37],
- r3c2:[66.8,37],
- r3c3:[94,37],
- r4c0:[5,48.2],
- r4c1:[31.8,48.2],
- r4c2:[66.8,48.2],
- r4c3:[94,48.2],
- r5c0:[5,59.6],
- r5c1:[31.8,59.6],
- r5c2:[66.8,59.6],
- r5c3:[94,59.6],
- r6c0:[5,71.6],
- r6c1:[31.8,71.6],
- r6c2:[66.8,71.6],
- r6c3:[94,71.6],
- r7c0:[5,84.7],
- r7c1:[31.8,84.7],
- r7c2:[66.8,84.7],
- r7c3:[94,84.7],
- r8c0:[5,96.8],
+ r0c0:[7.6,4.0],
+ r0c1:[31.8,4.0],
+ r0c2:[67.4,4.0],
+ r0c3:[93.6,4.0],
+ r1c0:[7.6,14.9],
+ r1c1:[31.8,14.9],
+ r1c2:[67.4,14.9],
+ r1c3:[93.6,14.9],
+ r2c0:[7.6,25.0],
+ r2c1:[31.8,25.0],
+ r2c2:[67.4,25.0],
+ r2c3:[93.6,25.0],
+ r3c0:[7.6,37.3],
+ r3c1:[31.8,37.3],
+ r3c2:[67.4,37.3],
+ r3c3:[93.6,37.3],
+ r4c0:[7.6,49.3],
+ r4c1:[31.8,49.3],
+ r4c2:[67.4,49.3],
+ r4c3:[93.6,49.3],
+ r5c0:[7.6,61.5],
+ r5c1:[31.8,61.5],
+ r5c2:[67.4,61.5],
+ r5c3:[93.6,61.5],
+ r6c0:[7.6,73.3],
+ r6c1:[31.8,73.3],
+ r6c2:[67.4,73.3],
+ r6c3:[93.6,73.3],
+ r7c0:[7.6,86.3],
+ r7c1:[31.8,86.3],
+ r7c2:[67.4,86.3],
+ r7c3:[93.6,86.3],
+ r8c0:[7.6,96.8],
  r8c1:[31.8,96.8],
- r8c2:[66.8,96.8],
- r8c3:[94,96.8]
+ r8c2:[67.4,96.8],
+ r8c3:[93.6,96.8]
 };
 var WALK_EDGES=[
  ['r0c0','r0c1'],['r0c0','r1c0'],['r0c1','r0c2'],['r0c1','r1c1'],['r0c2','r0c3'],['r0c2','r1c2'],['r0c3','r1c3'],['r1c0','r1c1'],['r1c0','r2c0'],['r1c1','r1c2'],['r1c1','r2c1'],['r1c2','r1c3'],['r1c2','r2c2'],['r1c3','r2c3'],['r2c0','r2c1'],['r2c0','r3c0'],['r2c1','r2c2'],['r2c1','r3c1'],['r2c2','r2c3'],['r2c2','r3c2'],['r2c3','r3c3'],['r3c0','r3c1'],['r3c0','r4c0'],['r3c1','r3c2'],['r3c1','r4c1'],['r3c2','r3c3'],['r3c2','r4c2'],['r3c3','r4c3'],['r4c0','r4c1'],['r4c0','r5c0'],['r4c1','r4c2'],['r4c1','r5c1'],['r4c2','r4c3'],['r4c2','r5c2'],['r4c3','r5c3'],['r5c0','r5c1'],['r5c0','r6c0'],['r5c1','r5c2'],['r5c1','r6c1'],['r5c2','r5c3'],['r5c2','r6c2'],['r5c3','r6c3'],['r6c0','r6c1'],['r6c0','r7c0'],['r6c1','r6c2'],['r6c1','r7c1'],['r6c2','r6c3'],['r6c2','r7c2'],['r6c3','r7c3'],['r7c0','r7c1'],['r7c0','r8c0'],['r7c1','r7c2'],['r7c1','r8c1'],['r7c2','r7c3'],['r7c2','r8c2'],['r7c3','r8c3'],['r8c0','r8c1'],['r8c1','r8c2'],['r8c2','r8c3']
@@ -4869,7 +5022,7 @@ async function initPeople3D(){
     camera.left=0;camera.right=r.width;camera.top=0;camera.bottom=-r.height;camera.updateProjectionMatrix();
    }
    var paused=document.hidden||!!document.querySelector('.overlay.open');
-   var personH=mapWorldH*CITY_H*mapScale*0.021 /* v3.29 حجم مناسب لشوارع المدينة داخل خريطة خارج السور */;
+   var personH=Math.min(mapWorldH*CITY_H*mapScale*0.0085,28) /* حجم واقعي مقروء: ارتفاع الشخص ~1.51% من عرض الخريطة، قريب من عرض السيارة (1.3%) ونحو 60% من طولها، وبحد 28px عند الزوم العالي؛ ثابت النسبة مع الزوم والسحب لأنه من تحويل الخريطة نفسه */;
    var scale=personH/modelH;
    /* [crowd-ai + dialogue-system] لقاءات: اتنين قريبين يقفوا لحظة وفقاعة كلام فوقهم */
    meetCooldown-=dt;
@@ -4920,8 +5073,8 @@ async function initPeople3D(){
     w.group.position.set(sx,-sy,0);
     w.group.scale.setScalar(scale);
     w.group.visible=sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
-    if(w.nameEl){w.nameEl.style.left=sx+'px';w.nameEl.style.top=(sy-personH-2)+'px';
-     w.nameEl.style.display=w.group.visible?'':'none';}
+    if(w.nameEl){w.nameEl.style.left=Math.max(26,Math.min(r.width-26,sx))+'px';w.nameEl.style.top=Math.max(46,sy-personH-2)+'px';
+     w.nameEl.style.display=(w.group.visible&&sy-personH>40)?'':'none';}
    });
    if(meetEl.style.display!=='none'){
     meetEl.style.left=(mapTX+(CITY_X+(+meetEl.dataset.x)/100*CITY_W)*mapWorldW*mapScale)+'px';
@@ -5027,7 +5180,7 @@ setInterval(function(){
 document.addEventListener('visibilitychange',syncPaused);
 /* موسيقى ومؤثرات WebAudio أصلية */
 var audioCtx=null,masterGain=null,musicGain=null,musicOn=false,muted=false;
-var bgMusic=null;
+var bgMusic=null,musicWanted=true,musicArmed=false,musicStarting=false;
 var STEP_SECONDS=0.42;
 var CHORDS=[
  {bass:55.00,notes:[220.00,261.63,329.63,440.00]},
@@ -5079,16 +5232,57 @@ function noiseHit(start,dur,vol,highpass){
  src.connect(f);f.connect(g);g.connect(musicGain);
  src.start(start);
 }
-function toggleMusic(){
- if(!bgMusic){bgMusic=new Audio('/audio/horror-gunfire.mp3?v=28');bgMusic.loop=true;bgMusic.volume=0.35;bgMusic.preload='none'}
- if(musicOn){
-  musicOn=false;muted=true;bgMusic.pause();
-  el('musicLbl').textContent='الموسيقى';
+function ensureBgMusic(){
+ if(!bgMusic){bgMusic=new Audio('/audio/silent-square.mp3?v=337');bgMusic.loop=true;bgMusic.volume=0.35;bgMusic.preload='auto'}
+ return bgMusic;
+}
+function setMusicLabel(){
+ var label=el('musicLbl');if(label)label.textContent=musicOn?'كتم':'الموسيقى';
+}
+function disarmMusicStart(){
+ if(!musicArmed)return;
+ musicArmed=false;
+ document.removeEventListener('pointerdown',musicFirstInteraction,true);
+ document.removeEventListener('touchstart',musicFirstInteraction,true);
+ document.removeEventListener('keydown',musicFirstInteraction,true);
+}
+function musicFirstInteraction(event){
+ var target=event&&event.target;
+ if(target&&target.closest&&target.closest('#musicBtn,#settingsMusicBtn'))return;
+ disarmMusicStart();
+ startMusic(true);
+}
+function armMusicStart(){
+ if(musicArmed||!musicWanted||musicOn)return;
+ musicArmed=true;
+ document.addEventListener('pointerdown',musicFirstInteraction,true);
+ document.addEventListener('touchstart',musicFirstInteraction,true);
+ document.addEventListener('keydown',musicFirstInteraction,true);
+}
+function startMusic(auto){
+ if(!musicWanted)return;
+ var music=ensureBgMusic();muted=false;
+ if((musicOn&&!music.paused)||musicStarting){setMusicLabel();return}
+ musicStarting=true;
+ var pr;
+ try{pr=music.play()}catch(e){pr=Promise.reject(e)}
+ if(pr&&pr.then){
+  pr.then(function(){musicStarting=false;if(!musicWanted){music.pause();musicOn=false;setMusicLabel();return}musicOn=true;disarmMusicStart();setMusicLabel()})
+   .catch(function(){
+    musicStarting=false;musicOn=false;setMusicLabel();if(!musicWanted)return;
+    if(auto)armMusicStart();
+    else setMsg('دوس تشغيل الموسيقى تاني يا زعيم',true);
+   });
  }else{
-  musicOn=true;muted=false;
-  var pr=bgMusic.play();
-  if(pr&&pr.catch)pr.catch(function(){musicOn=false;el('musicLbl').textContent='الموسيقى';setMsg('دوس تشغيل الموسيقى تاني يا زعيم',true)});
-  el('musicLbl').textContent='كتم';
+  musicStarting=false;musicOn=true;disarmMusicStart();setMusicLabel();
+ }
+}
+function toggleMusic(){
+ var music=ensureBgMusic();
+ if((musicOn&&!music.paused)||musicStarting){
+  musicWanted=false;musicOn=false;muted=true;disarmMusicStart();music.pause();setMusicLabel();
+ }else{
+  musicWanted=true;muted=false;startMusic(false);
  }
 }
 function sfx(kind){
@@ -5403,10 +5597,151 @@ if(navigator.permissions&&navigator.geolocation){
 }
 setInterval(applyAmbience,300000);
 el('city').innerHTML=cities.map(function(c){return '<option>'+c+'</option>'}).join('');
+
+
+/* واجهة الافتتاح المعتمدة 01f + تنسيق واجهة لعبة عالمية:
+   سواد كامل بلا أيقونة، انبثاق سريع 7.5 ثانية (عربية، حراسة، سكرتيرة،
+   زعيم، لوجو) بموسيقى هادية، تحميل حقيقي بنسبة من الأصول، قائمة رئيسية
+   بأزرار فعلية، و«الساحة الصامتة» تبدأ مع بداية اللعبة/أول لمسة. */
+var introFinished=false,introSceneDone=false,introCoreReady=false,introTimers=[],introPctShown=0;
+var introAssets={video:0,map:0,icon:0,audio:0};
+var introWeights={video:50,map:30,icon:10,audio:10};
+function introSetPct(){
+ var pct=0;for(var k in introWeights)pct+=introWeights[k]*Math.min(1,introAssets[k]||0);
+ pct=Math.round(pct);if(pct<introPctShown)pct=introPctShown;introPctShown=pct;
+ var bar=el('introBar'),wrap=el('introBarWrap'),lbl=el('introPct');
+ if(bar)bar.style.width=pct+'%';
+ if(wrap)wrap.setAttribute('aria-valuenow',String(pct));
+ if(lbl)lbl.textContent=pct+'%';
+ if(pct>=90)introCoreReady=true;
+ introMaybeReady();
+}
+function introMaybeReady(){
+ var ov=el('introOverlay');if(!ov||introFinished)return;
+ if(introSceneDone&&introCoreReady){ov.classList.remove('loading');ov.classList.add('ready')}
+}
+function introShowReady(){introSceneDone=true;introMaybeReady()}
+function introError(msg){
+ var ov=el('introOverlay'),err=el('introError');
+ if(err)err.textContent=msg;
+ if(ov)ov.classList.add('error');
+ if(window.console)console.warn('[DONDARO intro]',msg);
+}
+function introSoundLabel(){
+ var b=el('introSound');if(b)b.textContent=musicWanted?'🔊 الصوت':'🔇 مكتوم';
+}
+function introToggleSound(){
+ musicWanted=!musicWanted;
+ try{localStorage.setItem('dondaro_music_wanted',musicWanted?'1':'0')}catch(e){}
+ var vid=el('introVideo');
+ if(!musicWanted){
+  if(vid)vid.muted=true;
+  if(bgMusic){bgMusic.pause()}musicOn=false;disarmMusicStart();setMusicLabel();
+ }else{
+  if(vid&&!introFinished){vid.muted=false;vid.volume=0.85}
+ }
+ introSoundLabel();
+}
+function introRetry(){
+ var ov=el('introOverlay'),vid=el('introVideo');
+ if(ov)ov.classList.remove('error','fallback');
+ introAssets.video=0;introSetPct();
+ if(vid){vid.load();introPlayVideo()}
+}
+function introOpenSettings(){finishIntro();openPanel('settingsPanel')}
+function finishIntro(){
+ if(introFinished)return;introFinished=true;
+ introTimers.forEach(clearTimeout);introTimers.forEach(clearInterval);
+ var ov=el('introOverlay'),vid=el('introVideo');
+ ['introStart','introContinue','introSkip'].forEach(function(id){var b=el(id);if(b)b.disabled=true});
+ if(vid){try{vid.pause()}catch(e){}}
+ if(ov){ov.classList.add('done');setTimeout(function(){if(ov.parentNode)ov.parentNode.removeChild(ov)},650)}
+ /* بداية اللعبة: «الساحة الصامتة» تبدأ دلوقتي بـFade In تدريجي */
+ if(musicWanted){
+  var music=ensureBgMusic();music.volume=0;startMusic(true);
+  var step=0,fade=setInterval(function(){
+   step++;music.volume=Math.min(0.35,step*0.035);
+   if(step>=10)clearInterval(fade);
+  },120);
+ }
+}
+function introPlayVideo(){
+ var ov=el('introOverlay'),vid=el('introVideo');if(!vid)return;
+ vid.muted=!musicWanted;vid.volume=0.85;
+ var pr;try{pr=vid.play()}catch(e){pr=Promise.reject(e)}
+ if(pr&&pr.catch)pr.catch(function(){
+  vid.muted=true;
+  var p2;try{p2=vid.play()}catch(e){p2=null}
+  if(p2&&p2.catch)p2.catch(function(){
+   ov.classList.add('fallback');introAssets.video=1;introSetPct();
+   introError('تعذّر تشغيل مشهد الافتتاح، لكن اللعبة جاهزة يا زعيم.');
+   introShowReady();
+  });
+  var unmute=function(){
+   document.removeEventListener('pointerdown',unmute,true);
+   if(!introFinished&&musicWanted&&vid.muted){vid.muted=false;vid.volume=0.85}
+  };
+  document.addEventListener('pointerdown',unmute,true);
+ });
+}
+function startIntro(){
+ var ov=el('introOverlay'),vid=el('introVideo');
+ try{
+  var pref=localStorage.getItem('dondaro_music_wanted');
+  if(pref==='0')musicWanted=false;
+ }catch(e){}
+ introSoundLabel();
+ if(!ov||!vid){if(musicWanted)startMusic(true);return}
+ if(tok){var c=el('introContinue');if(c)c.style.display=''}
+ /* تحميل حقيقي: فيديو الافتتاح + خريطة + أيقونة + موسيقى */
+ vid.addEventListener('progress',function(){
+  try{
+   if(vid.buffered.length&&vid.duration)
+    introAssets.video=Math.max(introAssets.video,vid.buffered.end(vid.buffered.length-1)/vid.duration);
+  }catch(e){}
+  introSetPct();
+ });
+ vid.addEventListener('canplaythrough',function(){introAssets.video=1;introSetPct()});
+ vid.addEventListener('ended',introShowReady);
+ vid.addEventListener('error',function(){
+  ov.classList.add('fallback');introAssets.video=1;introSetPct();
+  introError('مشهد الافتتاح مش متاح دلوقتي، تقدر تعيد المحاولة أو تبدأ اللعبة.');
+  introShowReady();
+ },true);
+ [['map','/img/map-v333-lo.webp?v=46'],['icon','/img/icon.webp?v=28']].forEach(function(pair){
+  var im=new Image();
+  im.onload=im.onerror=function(){introAssets[pair[0]]=1;introSetPct()};
+  im.src=pair[1];
+ });
+ var au=new Audio('/audio/silent-square.mp3?v=337');au.preload='metadata';
+ au.addEventListener('loadedmetadata',function(){introAssets.audio=1;introSetPct()});
+ au.addEventListener('error',function(){introAssets.audio=1;introSetPct()});
+ window.addEventListener('offline',function(){introError('الاتصال مقطوع دلوقتي، اللعبة هتكمل بالمتاح يا زعيم.')});
+ document.addEventListener('visibilitychange',function(){
+  if(introFinished)return;
+  if(document.hidden){try{vid.pause()}catch(e){}}
+  else introPlayVideo();
+ });
+ var weak=false;
+ try{weak=window.matchMedia('(prefers-reduced-motion: reduce)').matches||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)}catch(e){}
+ if(weak){
+  /* أجهزة ضعيفة/تقليل حركة: آخر لقطة ثابتة وقائمة فورًا بلا تقطيع */
+  vid.addEventListener('loadedmetadata',function(){try{vid.currentTime=Math.min(7.4,vid.duration||7.4);vid.pause()}catch(e){}});
+  introAssets.video=1;introSetPct();introShowReady();
+ }else{
+  introPlayVideo();
+  introTimers.push(setTimeout(introShowReady,5800));
+ }
+ /* أمان: لا سواد دائم — القائمة تظهر بعد 9 ثوانٍ مهما حصل */
+ introTimers.push(setTimeout(function(){introCoreReady=true;introShowReady()},9000));
+ introSetPct();
+}
+
 buildActors();
 layoutMap(true);
 applyAmbience();
 applyLang(LANG,false);
+startIntro();
 if(tok){
  api('/api/state').then(show).catch(function(){
   localStorage.removeItem('dondaro_token');tok=null;
@@ -5429,7 +5764,7 @@ export default {
 
     if (path === "/" || path === "/index.html") {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
-      const etag = '"dondaro-v47"';
+      const etag = '"dondaro-v50"';
       if (request.headers.get("If-None-Match") === etag) {
         return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-cache" } });
       }
@@ -5443,14 +5778,18 @@ export default {
       return json({
         ok: true,
         game: "DONDARO",
-        version: "cloudflare-v3.35-asphalt-routes",
+        version: "cloudflare-v3.38-calm-intro",
         storage: db ? "ok" : "missing",
       });
     }
 
-    if (path === "/audio/horror-gunfire.mp3") {
+    if (path === "/video/intro-calm.mp4") {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
-      return handleAudio(kv);
+      return handleIntroVideo(kv, request);
+    }
+    if (path === "/audio/silent-square.mp3" || path === "/audio/horror-gunfire.mp3") {
+      if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
+      return handleAudio(kv, path === "/audio/silent-square.mp3" ? "audio:silent-square" : "audio:horror-gunfire");
     }
     if (path === "/models/citizen-male.glb") {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);

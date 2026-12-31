@@ -150,7 +150,8 @@
    "width": 6.9,
    "mean_score": 0.534,
    "coverage": 0.783,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -164,7 +165,8 @@
    "width": 6.9,
    "mean_score": 0.165,
    "coverage": 0.233,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -178,7 +180,8 @@
    "width": 6.9,
    "mean_score": 0.243,
    "coverage": 0.347,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -192,7 +195,8 @@
    "width": 6.9,
    "mean_score": 0.43,
    "coverage": 0.592,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -206,7 +210,8 @@
    "width": 6.9,
    "mean_score": 0.222,
    "coverage": 0.319,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -220,7 +225,8 @@
    "width": 6.9,
    "mean_score": 0.109,
    "coverage": 0.167,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -234,7 +240,8 @@
    "width": 6.9,
    "mean_score": 0.585,
    "coverage": 0.782,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -248,7 +255,8 @@
    "width": 6.9,
    "mean_score": 0.531,
    "coverage": 0.737,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -262,7 +270,8 @@
    "width": 3.0,
    "mean_score": 0.441,
    "coverage": 0.63,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -276,7 +285,8 @@
    "width": 3.0,
    "mean_score": 0.143,
    "coverage": 0.233,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -290,7 +300,8 @@
    "width": 3.0,
    "mean_score": 0.425,
    "coverage": 0.653,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -304,7 +315,8 @@
    "width": 3.0,
    "mean_score": 0.565,
    "coverage": 0.796,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -318,7 +330,8 @@
    "width": 3.0,
    "mean_score": 0.711,
    "coverage": 0.979,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -332,7 +345,8 @@
    "width": 3.0,
    "mean_score": 0.662,
    "coverage": 0.917,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -346,7 +360,8 @@
    "width": 3.0,
    "mean_score": 0.415,
    "coverage": 0.582,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -360,7 +375,8 @@
    "width": 3.0,
    "mean_score": 0.507,
    "coverage": 0.711,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -374,7 +390,8 @@
    "width": 3.0,
    "mean_score": 0.393,
    "coverage": 0.543,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -388,7 +405,8 @@
    "width": 3.0,
    "mean_score": 0.479,
    "coverage": 0.674,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -402,7 +420,8 @@
    "width": 3.0,
    "mean_score": 0.177,
    "coverage": 0.306,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -416,7 +435,8 @@
    "width": 3.0,
    "mean_score": 0.234,
    "coverage": 0.347,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -430,7 +450,8 @@
    "width": 3.0,
    "mean_score": 0.461,
    "coverage": 0.617,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -444,7 +465,8 @@
    "width": 3.0,
    "mean_score": 0.224,
    "coverage": 0.312,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -458,7 +480,8 @@
    "width": 3.0,
    "mean_score": 0.677,
    "coverage": 0.945,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -472,7 +495,8 @@
    "width": 3.0,
    "mean_score": 0.61,
    "coverage": 0.842,
-   "valid": true
+   "valid": false,
+   "false_vertical_road": true
   },
   {
    "a": [
@@ -486,7 +510,8 @@
    "width": 3.6,
    "mean_score": 0.523,
    "coverage": 0.739,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -500,7 +525,8 @@
    "width": 3.6,
    "mean_score": 0.429,
    "coverage": 0.628,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -514,7 +540,8 @@
    "width": 3.6,
    "mean_score": 0.097,
    "coverage": 0.163,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -528,7 +555,8 @@
    "width": 3.6,
    "mean_score": 0.372,
    "coverage": 0.531,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -542,7 +570,8 @@
    "width": 3.6,
    "mean_score": 0.385,
    "coverage": 0.532,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -556,7 +585,8 @@
    "width": 3.6,
    "mean_score": 0.449,
    "coverage": 0.625,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -570,7 +600,8 @@
    "width": 3.6,
    "mean_score": 0.167,
    "coverage": 0.255,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -584,7 +615,8 @@
    "width": 3.6,
    "mean_score": 0.482,
    "coverage": 0.684,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -598,7 +630,8 @@
    "width": 7.1,
    "mean_score": 0.201,
    "coverage": 0.326,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -612,7 +645,8 @@
    "width": 7.1,
    "mean_score": 0.157,
    "coverage": 0.233,
-   "valid": false
+   "valid": false,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -626,7 +660,8 @@
    "width": 7.1,
    "mean_score": 0.411,
    "coverage": 0.633,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -640,7 +675,8 @@
    "width": 7.1,
    "mean_score": 0.263,
    "coverage": 0.327,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -654,7 +690,8 @@
    "width": 7.1,
    "mean_score": 0.393,
    "coverage": 0.553,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -668,7 +705,8 @@
    "width": 7.1,
    "mean_score": 0.573,
    "coverage": 0.833,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -682,7 +720,8 @@
    "width": 7.1,
    "mean_score": 0.416,
    "coverage": 0.6,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
@@ -696,7 +735,8 @@
    "width": 7.1,
    "mean_score": 0.562,
    "coverage": 0.737,
-   "valid": true
+   "valid": true,
+   "false_vertical_road": false
   },
   {
    "a": [
