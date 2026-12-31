@@ -120,7 +120,7 @@ test("register: بداية مستوى 1 و10000 فلوس و10 هيبة و24 مب
   const env = makeEnv();
   const { player } = await register(env, "دون تجريبي", "شيكاغو");
   assert.equal(player.name, "دون تجريبي");
-  assert.equal(player.city, "شيكاغو");
+  assert.equal(player.city, "فيرونا نوار"); /* مدينة واحدة: اختيار قديم يُتجاهل */
   assert.equal(player.level, 1);
   assert.equal(player.money, 10000);
   assert.equal(player.prestige, 10);
@@ -135,9 +135,9 @@ test("register: بداية مستوى 1 و10000 فلوس و10 هيبة و24 مب
   assert.deepEqual(player.scenario.choices, ["نبدأ من الزقاق", "ندور على الأقوى"]);
   assert.ok(!("result" in player.scenario) && !("outcome" in player.scenario));
 
-  const badCity = await call(env, "/api/register", { method: "POST", body: { name: "س", city: "مدينة وهمية" } });
-  assert.equal(badCity.status, 400);
-  assert.match(badCity.data.error, /مدينة غير صالحة/);
+  const legacyCity = await call(env, "/api/register", { method: "POST", body: { name: "س", city: "مدينة وهمية" } });
+  assert.equal(legacyCity.status, 200); /* عميل قديم: city تُتجاهل ولا ترفض التسجيل */
+  assert.equal(legacyCity.data.player.city, "فيرونا نوار");
 });
 
 test("state بالتوكن، ورفض من غير توكن أو بتوكن غلط", async () => {

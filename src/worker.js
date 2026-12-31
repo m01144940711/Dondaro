@@ -8,7 +8,9 @@
 // ملحوظة مختبرة حيًا: KV وحده فقد تحديثات متتالية بسبب الاتساق النهائي،
 // فانتقلت بيانات اللاعبين إلى D1.
 
-const CITIES = ["نابولي", "باليرمو", "ريدجو كالابريا", "ساو باولو", "ريو دي جانيرو", "مكسيكو سيتي", "نيويورك", "شيكاغو"];
+// مدينة واحدة فقط بقرار محمد: المصدر المركزي الوحيد لاسم المدينة،
+// وWORLD_INFO والتسجيل واللاعبون القدامى كلهم يرجعون له.
+const CITY = "فيرونا نوار";
 
 // إعادة صياغة التجنيد بقرار محمد: قوات تتجند بأعداد وتدريب مجمع فقط
 // الدراجون والمرتزقة. جنود العائلة ملغيون نهائيًا ومفيش تجنيد سائقين.
@@ -293,7 +295,7 @@ const DIALOGUE_LIBRARY = {"wise": {"from": "الحكيم", "scene": "office", "i
 // المنافسون يدخلون على دون سيلفانو وأهل السوق على
 // جوزيبي كحوار إضافي باسمهم الجماعي، ودون أدريان له مدخل جديد.
 const WORLD_INFO = {
-  city: "فيرونا نوار",
+  city: CITY,
   chapters: [
     { levels: "1-10", name: "العودة" },
     { levels: "11-20", name: "السيطرة" },
@@ -983,7 +985,7 @@ function pub(p) {
   return {
     id: p.id,
     name: p.name,
-    city: p.city,
+    city: CITY,
     level: effLevel,
     xp: s.xp,
     xp_next: effLevel >= MAX_LEVEL ? null : xpForLevel(effLevel + 1),
@@ -1111,7 +1113,7 @@ async function authPlayer(request, db) {
     return {
       token,
       player: {
-        id: row.id, name: row.name, city: row.city, level: row.level,
+        id: row.id, name: row.name, city: CITY, level: row.level,
         money: row.money, prestige: row.prestige, heat: row.heat,
         state: JSON.parse(row.state), created: row.created, version: (JSON.parse(row.state)._v || 0),
       },
@@ -1125,10 +1127,10 @@ async function handleRegister(request, db) {
   const d = await readBody(request);
   if (d === null) return errorJson("جسم الطلب مش JSON صالح", 400);
   if (d.name !== undefined && typeof d.name !== "string") return errorJson("الاسم لازم يكون نص", 400);
-  if (d.city !== undefined && !CITIES.includes(d.city)) return errorJson("مدينة غير صالحة، اختر مدينة من القائمة", 400);
+  // مدينة واحدة: أي city جاية من عميل قديم تُتجاهل ولا ترفض التسجيل.
   const name = (d.name || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 30);
   if (!name) return errorJson("اكتب اسم الزعيم الأول يا بطل", 400);
-  const city = d.city !== undefined ? d.city : CITIES[0];
+  const city = CITY;
   const lang = d.lang === "en" ? "en" : "ar";
   const token = randomHex(24);
   const player = {
@@ -2722,7 +2724,6 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
       <h2>DONDARO</h2>
       <p class="info-line">من الصفر لعرش الدون — ابدأ يا زعيم</p>
       <input id="name" placeholder="اسم الزعيم" maxlength="30" autocomplete="off">
-      <select id="city"></select>
       <label class="info-line" for="regLang">🌐 اللغة / Language</label>
       <select id="regLang"><option value="ar">العربية</option><option value="en">English</option></select>
       <button class="gold-btn" type="button" style="width:100%" onclick="register()">👑 ابدأ اللعب</button>
@@ -2823,7 +2824,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
 <script>
-var cities=["نابولي","باليرمو","ريدجو كالابريا","ساو باولو","ريو دي جانيرو","مكسيكو سيتي","نيويورك","شيكاغو"];
+var CITY="فيرونا نوار"; /* مدينة واحدة فقط */
 /* مواضع المباني على الخريطة المتصلة (٪) + مسؤول كل مبنى وحواره */
 var SPOTS={
  palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/char-don-v330.webp?v=330",char:"الزعيم دون أدريان",
@@ -3010,7 +3011,7 @@ async function register(){
  if(!el('name').value.trim()){setMsg('اكتب اسم الزعيم الأول يا بطل',true);el('name').focus();return}
  startMusic(true);sfx('click');
  try{
-  var j=await api('/api/register','POST',{name:el('name').value,city:el('city').value,lang:el('regLang').value});
+  var j=await api('/api/register','POST',{name:el('name').value,lang:el('regLang').value});
   applyLang(el('regLang').value,false);
   tok=j.token;localStorage.setItem('dondaro_token',tok);
   show(j.player);setMsg('أهلًا بيك يا زعيم، المدينة بقت بتاعتك 👑');
@@ -5643,8 +5644,7 @@ var I18N={
 'نتفاوض من قوة':'Negotiate from strength','نفرض شروطنا':'Impose our terms','نرفض القعدة':'Refuse the meeting',
 'نهاجمهم بره':'Attack outside','كمين جوه السور':'Ambush inside the wall','نهرّبه الليلة':'Smuggle him tonight','نسيبه يخف':'Leave him to heal',
 'نبيع حصة':'Sell a share','نرفض ونكبر لوحدنا':'Refuse and grow alone','نوصل له برسالة':'Send him a message','نلعبها قانوني':'Play it legal',
-'نابولي':'Naples','باليرمو':'Palermo','ريدجو كالابريا':'Reggio Calabria','ساو باولو':'Sao Paulo','ريو دي جانيرو':'Rio de Janeiro',
-'مكسيكو سيتي':'Mexico City','نيويورك':'New York','شيكاغو':'Chicago',
+'فيرونا نوار':'Verona Noir',
 'أهلًا بيك يا زعيم، المدينة بقت بتاعتك':'Welcome, Boss, the city is yours','تمام يا زعيم':'Done, Boss',
 'حصلت مشكلة':'Something went wrong','الفلوس مش كفاية':'Not enough money','دخل متراكم':'Accumulated income',
 'بقى مستوى':'reached level','اتحفظت اللغة: العربية':'Language saved: Arabic',
@@ -5711,36 +5711,14 @@ function applyLang(lang,save){
 }
 function setLang(lang){applyLang(lang,true)}
 
-/* أجواء الخريطة: غروب ذهبي أساسي، يتبدل نهار/غروب/ليل حسب وقت اللاعب
-   ومدينته، ولو الموقع مفعّل يُستخدم توقيت جهازه المحلي. */
-var CITY_TZ={'نابولي':'Europe/Rome','باليرمو':'Europe/Rome','ريدجو كالابريا':'Europe/Rome',
-'ساو باولو':'America/Sao_Paulo','ريو دي جانيرو':'America/Sao_Paulo','مكسيكو سيتي':'America/Mexico_City',
-'نيويورك':'America/New_York','شيكاغو':'America/Chicago'};
-function ambienceForHour(h){return 'day'} /* أجواء نهارية فقط بقرار محمد */
+/* أجواء الخريطة: مدينة واحدة (فيرونا نوار) وأجواء نهارية فقط بقرار محمد؛
+   لا توقيت مدينة ولا موقع جغرافي. */
+function ambienceForHour(h){return 'day'}
 function applyAmbience(){
- var hour=new Date().getHours(),src='device';
- try{
-  if(player&&CITY_TZ[player.city]){
-   hour=parseInt(new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:CITY_TZ[player.city]}).format(new Date()),10)%24;
-   src='city:'+player.city;
-  }
- }catch(e){}
- var mode=ambienceForHour(hour);
+ var mode=ambienceForHour(new Date().getHours());
  document.body.setAttribute('data-ambience',mode);
- window.__ambience={mode:mode,hour:hour,source:src};
+ window.__ambience={mode:mode,hour:new Date().getHours(),source:'single-city'};
 }
-if(navigator.permissions&&navigator.geolocation){
- navigator.permissions.query({name:'geolocation'}).then(function(st){
-  if(st.state==='granted')navigator.geolocation.getCurrentPosition(function(){
-   var hour=new Date().getHours(),mode=ambienceForHour(hour);
-   document.body.setAttribute('data-ambience',mode);
-   window.__ambience={mode:mode,hour:hour,source:'location'};
-  },function(){applyAmbience()},{timeout:4000});
-  else applyAmbience();
- }).catch(function(){applyAmbience()});
-}
-setInterval(applyAmbience,300000);
-el('city').innerHTML=cities.map(function(c){return '<option>'+c+'</option>'}).join('');
 /* واجهة الافتتاح المعتمدة 01f + تنسيق واجهة لعبة عالمية:
    سواد كامل بلا أيقونة، انبثاق سريع 7.5 ثانية (عربية، حراسة، سكرتيرة،
    زعيم، لوجو) بموسيقى هادية، تحميل حقيقي بنسبة من الأصول، قائمة رئيسية
@@ -6055,7 +6033,7 @@ export default {
           .prepare("SELECT name, city, level, prestige FROM players ORDER BY prestige DESC, level DESC LIMIT ?")
           .bind(LEADERBOARD_RETURN)
           .all();
-        return json(results || []);
+        return json((results || []).map((r) => ({ ...r, city: CITY })));
       }
       // upgrade / train / scenario / collect
       if (request.method !== "POST") return errorJson("الطريقة غير مسموحة", 405);
