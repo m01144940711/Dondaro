@@ -3360,7 +3360,7 @@ button{min-height:44px}
 button:focus-visible{outline:3px solid #fff!important;outline-offset:2px!important}
 button:disabled{opacity:.62!important}
 @media (max-width:380px){.overlay{padding:6px}.panel{width:96vw!important;padding:10px}.panel-head{margin:-10px -10px 6px}.decision-btn{min-height:52px}}
-.approved-dialogue-hero,#cineOverlay .cine-char{width:100%!important;height:auto!important;max-height:none!important;aspect-ratio:768/594!important;flex:none!important}
+.dlg-hero.cine-char.approved-dialogue-hero,#cineOverlay .dlg-hero.cine-char{width:100%!important;height:auto!important;max-height:none!important;max-width:100%!important;aspect-ratio:768/594!important;flex:none!important}
 </style>
 </head>
 <body>
