@@ -126,17 +126,18 @@ test("مسافات وسرعات بالبكسل الفعلي 1152×2048 لا بو
   assert.equal(dist([0, 0], [0, 100]), 2048);
   assert.ok(Math.abs(dist([0, 0], [100, 100]) - Math.hypot(1152, 2048)) < 1e-9);
   assert.deepEqual(toPx([50, 50]), [576, 1024]);
-  // أقرب شارع لمركز الدراجين بالبكسل: الغربي 103.7px لا الجنوبي 124.9px
+  // أقرب شارع حقيقي لمركز الدراجين بالبكسل: الشرقي 116.4px،
+  // بعد استبعاد خط x=47.4 الوهمي الذي كان يمر فوق المباني
   const near = nearestRoadPoint(net, [56.4, 9.5], 161, bike);
-  assert.deepEqual(near.point, [47.4, 9.5]);
-  assert.ok(Math.abs(near.dist - 103.68) < 0.01, `dist=${near.dist}px`);
+  assert.deepEqual(near.point, [66.5, 9.5]);
+  assert.ok(Math.abs(near.dist - 116.35) < 0.01, `dist=${near.dist}px`);
   // A* بتكلفة بكسل: طول المسار = مجموع أطوال مقاطعه بالبكسل
   const route = findRoute(net, [56.4, 9.5], [8.4, 87.4], bike);
   const sim = new VehicleSim(route, bike);
   let sum = 0;
   for (let i = 1; i < route.length; i++) sum += dist(route[i - 1].point, route[i].point);
   assert.ok(Math.abs(sim.routeLengthPx - sum) < 1e-9);
-  assert.ok(sim.routeLengthPx > 1900 && sim.routeLengthPx < 2200,
+  assert.ok(sim.routeLengthPx > 2200 && sim.routeLengthPx < 2350,
     `طول مسار الدراجين ${sim.routeLengthPx.toFixed(0)}px`);
   // سرعة الدراجة بالبكسل/ثانية: بعد 10 ثوانٍ تقدم ~450-510px
   const straight = findRoute(net, [8.4, 62.0], [94.8, 62.0], bike);
@@ -150,9 +151,9 @@ test("مسافات وسرعات بالبكسل الفعلي 1152×2048 لا بو
 test("بصمة كاملة أثناء الانعطاف: مستطيل موجّه داخل الأسفلت كل خطوة", () => {
   const cases = [
     { from: [8.4, 15.6], to: [66.5, 62.0], vehicle: car },
-    { from: [94.8, 26.2], to: [47.4, 15.6], vehicle: car },
+    { from: [94.8, 26.2], to: [32.1, 15.6], vehicle: car },
     { from: [66.5, 62.0], to: [8.4, 15.6], vehicle: car },
-    { from: [47.4, 15.6], to: [94.8, 26.2], vehicle: car },
+    { from: [32.1, 15.6], to: [94.8, 26.2], vehicle: car },
     { from: [56.4, 9.5], to: [8.4, 87.4], vehicle: bike },
   ];
   for (const { from, to, vehicle } of cases) {
@@ -172,7 +173,7 @@ test("بصمة كاملة أثناء الانعطاف: مستطيل موجّه �
   // سلبي: بصمة فوق قصر، وقطر سيارة عند تقاطع T ضيق، مرفوضة
   assert.equal(footprintInsideRoad(net, [49.5, 31.0], 0, car), false);
   assert.equal(footprintInsideRoad(net, [32.1, 26.2], Math.PI / 4,
-    { ...car, length: 2.6, width: 1.5 }), false);
+    { ...car, length: 3.4, width: 1.8 }), false);
   assert.ok(footprintInsideRoad(net, [32.1, 50.4], 0, car));
 });
 
@@ -190,9 +191,11 @@ test("أحجام واقعية صغيرة وعدد محدود قابل للتحك
   assert.ok(car.width <= 1.6, "سيارة صغيرة على مقاس الشارع ~3%");
 });
 
-test("الواجهة تستخدم نفس النواة ومركبات SVG حقيقية لا إيموجي", () => {
+test("الواجهة تستخدم نفس النواة وصور مركبات حقيقية لا إيموجي", () => {
   assert.match(ui, /VEHICLES-CORE/);
-  assert.match(ui, /vehicleSvg/);
+  assert.match(ui, /vehicleSprite/);
+  assert.match(ui, /guard-car\.webp/);
+  assert.match(ui, /bike-rider\.webp/);
   assert.ok(!ui.includes("['🏍️','🏍️'"), "لا مركبات إيموجي");
   assert.match(ui, /requestAnimationFrame/);
 });
@@ -284,7 +287,7 @@ test("انعطاف: الدوران يطابق اتجاه المقطع والبص
 
 test("نقاط الدوريات: كل زوج متصل بمسار صالح للسيارة والدراجة", () => {
   const pts = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4],
-               [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
+               [66.5, 62.0], [32.1, 15.6], [8.4, 73.8]];
   for (const vehicle of [car, bike])
     for (let i = 0; i < pts.length; i++)
       for (let j = 0; j < pts.length; j++) {
@@ -383,31 +386,31 @@ test("تصادم متقابل: سيارتان وسيارة/دراجة تتجاو
   ]);
   // شارع رأسي ضيق نسبيًا (عرض 3%) سيارة قصاد سيارة
   runCrossing([
-    new VehicleSim(findRoute(net, [47.4, 15.6], [47.4, 87.4], car), car),
-    new VehicleSim(findRoute(net, [47.4, 87.4], [47.4, 15.6], car), car),
+    new VehicleSim(findRoute(net, [32.1, 38.3], [32.1, 62.0], car), car),
+    new VehicleSim(findRoute(net, [32.1, 62.0], [32.1, 38.3], car), car),
   ]);
 });
 
 test("تصادم تقاطع: وصول متزامن لمركز التقاطع وأحدهما ينتظر", () => {
   const yielded = runCrossing([
     new VehicleSim(findRoute(net, [32.1, 50.4], [94.8, 50.4], car), car),
-    new VehicleSim(findRoute(net, [47.4, 41.8], [47.4, 87.4], car), car),
+    new VehicleSim(findRoute(net, [66.5, 62.0], [66.5, 38.3], car), car, 4),
   ]);
   assert.ok(yielded, "مركبة انتظرت قبل منطقة التعارض فعلًا");
   // أربع مركبات من الجهات الأربع في وقت واحد
   runCrossing([
-    new VehicleSim(findRoute(net, [32.1, 50.4], [94.8, 50.4], car), car),
-    new VehicleSim(findRoute(net, [66.5, 50.4], [8.4, 50.4], bike), bike),
-    new VehicleSim(findRoute(net, [47.4, 41.8], [47.4, 87.4], bike), bike),
-    new VehicleSim(findRoute(net, [47.4, 59.0], [47.4, 15.6], car), car),
+    new VehicleSim(findRoute(net, [8.4, 50.4], [94.8, 50.4], car), car),
+    new VehicleSim(findRoute(net, [94.8, 50.4], [8.4, 50.4], bike), bike),
+    new VehicleSim(findRoute(net, [66.5, 62.0], [66.5, 38.3], bike), bike),
+    new VehicleSim(findRoute(net, [66.5, 38.3], [66.5, 62.0], car), car),
   ]);
 });
 
 test("تصادم انعطاف: سيارة تنعطف أمام دراجة قادمة مستقيمًا", () => {
   const turnRoute = [
-    { point: [32.1, 50.4], edge: { width: 3.38 } },
-    { point: [47.4, 50.4], edge: { width: 3 } },
-    { point: [47.4, 87.4], edge: { width: 3 } },
+    { point: [8.4, 50.4], edge: { width: 3.38 } },
+    { point: [32.1, 50.4], edge: { width: 3 } },
+    { point: [32.1, 87.4], edge: { width: 3 } },
   ];
   for (const delay of [0, 0.5, 1, 1.5, 2])
     runCrossing([
@@ -422,12 +425,12 @@ test("مقطع ضيق لا يتسع للتجاوز: لا دخول على مقا�
   const a = [
     { point: [32.1, 26.2], edge: { width: 3 } },
     { point: [32.1, 38.3], edge: { width: 3 } },
-    { point: [47.4, 38.3], edge: { width: 2.13 } },
-    { point: [47.4, 50.4], edge: { width: 3 } },
+    { point: [66.5, 38.3], edge: { width: 2.13 } },
+    { point: [66.5, 50.4], edge: { width: 3 } },
   ];
   const b = [
-    { point: [47.4, 50.4], edge: { width: 3 } },
-    { point: [47.4, 38.3], edge: { width: 3 } },
+    { point: [66.5, 50.4], edge: { width: 3 } },
+    { point: [66.5, 38.3], edge: { width: 3 } },
     { point: [32.1, 38.3], edge: { width: 2.13 } },
     { point: [32.1, 26.2], edge: { width: 3 } },
   ];
@@ -436,10 +439,52 @@ test("مقطع ضيق لا يتسع للتجاوز: لا دخول على مقا�
 });
 
 test("انطلاق من نفس النقطة: لا ظهور فوق مركبة انطلقت قبلي", () => {
-  const route = findRoute(net, [94.8, 26.2], [47.4, 15.6], car);
+  const route = findRoute(net, [94.8, 26.2], [32.1, 15.6], car);
   assert.ok(route);
   runCrossing([
     new VehicleSim(route, car, 1.6),
     new VehicleSim(route, bike, 0.8),
   ]);
+});
+
+test("إصلاح لقطات محمد: لا مركبات فوق المباني وأشخاص صغار وشريط لا يُقص", () => {
+  // خط x=47.4 الوهمي مستبعد كله من الشبكة الصالحة
+  const valid = data.segments.filter(s => s.valid);
+  assert.equal(valid.filter(s => s.a[0] === 47.4 && s.b[0] === 47.4).length, 0,
+    "لا مقطع رأسي صالح على x=47.4 فوق القصر والبنك والورشة");
+  assert.ok(data.segments.some(s => s.false_vertical_road),
+    "الاستبعاد موثق في بيانات الاستخراج");
+  // لا مسار دورية يعبر رأسيًا عند x=47.4
+  const pts = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4],
+               [66.5, 62.0], [32.1, 15.6], [8.4, 73.8]];
+  for (const a of pts) for (const b of pts) {
+    if (a === b) continue;
+    const route = findRoute(net, a, b, car);
+    assert.ok(route, `مسار ${a} -> ${b}`);
+    for (let i = 1; i < route.length; i++) {
+      const p = route[i - 1].point, q = route[i].point;
+      assert.ok(!(p[0] === 47.4 && q[0] === 47.4 && p[1] !== q[1]),
+        "مسار رأسي فوق المباني عند x=47.4");
+    }
+  }
+  // الأشخاص: مقياس مركزي 2.083% من عرض الخريطة (24px على مرجع 1152) بلا سقف بكسل
+  assert.match(ui, /function getHumanDimensions\(mapWidth, variant\)/);
+  assert.match(ui, /getHumanScreenDimensions\(mapWorldW\*CITY_W,mapScale,w\.def\.heightVariant\)/);
+  assert.doesNotMatch(ui, /personH=Math\.min\(/);
+  assert.ok(!ui.includes("mapScale*0.021"), "الحجم العملاق القديم اتشال");
+  assert.match(ui, /#people3d\{position:absolute;inset:0;width:100%;height:100%/,
+    "كانفس الأشخاص بمقاس الشاشة لا بحجم buffer مضروبًا في كثافة البكسل");
+  // مسارات المشي على الأرصفة بين الصفوف لا داخل القطع
+  assert.match(ui, /r5c1:\[31\.8,61\.5\]/);
+  assert.ok(!ui.includes("r5c1:[31.8,59.6]"), "صف المشي القديم فوق الورشة اتشال");
+  // مركبات مقروءة: أكبر من v3.35 وبصور حقيقية
+  assert.ok(car.length >= 2.5 && car.width >= 1.3, "سيارة مقروءة على الموبايل");
+  assert.ok(bike.length >= 1.9 && bike.width >= 0.86, "دراجة مقروءة على الموبايل");
+  assert.match(ui, /guard-car\.webp/);
+  assert.match(ui, /bike-rider\.webp/);
+  // شريط علوي مدمج وأزرار أصغر وزوم أفقي
+  assert.match(ui, /#logoBox>div\{display:none\}/);
+  assert.match(ui, /function compactNum/);
+  assert.match(ui, /\.side-btn\{width:44px/);
+  assert.match(ui, /#zoomBtns\{bottom:calc\(env\(safe-area-inset-bottom\) \+ 8px\);left:8px;display:flex/);
 });
