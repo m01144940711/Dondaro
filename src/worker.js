@@ -16,7 +16,7 @@ const CITIES = ["نابولي", "باليرمو", "ريدجو كالابريا",
 // وظيفة بقبول/رفض (APPLICANT_ROLES تحت). وباقي الشخصيات فريدة بكروت
 // فقط بلا خانات تدريب.
 const BUILDINGS = [
-  { id: "palace", name: "قصر زعيم المافيا", income: 300, units: [],
+  { id: "palace", name: "قصر زعيم المافيا", income: 300, units: [], max_level: 50,
     staff: ["الزعيم دون أدريان", "فيفيان كروس — السكرتيرة"] },
   { id: "training", name: "منزل العائلة", income: 200, units: [],
     staff: ["الشخصيات الفريدة كلها — كروت بس بلا تجنيد"] },
@@ -985,11 +985,14 @@ function pub(p) {
       locked: !!(b.locked_until && effLevel < b.locked_until),
       future: !!b.locked_until,
       level: s.buildings[b.id] || 1,
+      max_level: b.max_level || 10,
       upgrade_cost: 500 * (s.buildings[b.id] || 1),
       characters: CHARACTERS.filter((ch) => CHARACTER_BUILDINGS[ch.id] === b.id).map((ch) => ch.id),
       skill_max_rank: skillMaxRankForBuilding(s.buildings[b.id] || 1),
     })),
     troops: s.troops,
+    dispatch: s.dispatch || null,
+    hospital_injured: s.hospital_injured || 0,
     camp_capacity: campCapacity(s),
     camp_used: campUsed(s),
     chapter: chapterView(s),
@@ -1044,14 +1047,20 @@ function pub(p) {
   };
 }
 
-async function savePlayer(db, token, player) {
-  await db
-    .prepare(
+async function savePlayer(db, token, player, expectedVersion) {
+  const nextVersion = (expectedVersion || 0) + 1;
+  player.state = { ...(player.state || {}), _v: nextVersion };
+  if (expectedVersion === undefined) {
+    await db.prepare(
       "INSERT INTO players (token,id,name,city,level,money,prestige,heat,state,created) VALUES (?,?,?,?,?,?,?,?,?,?) " +
         "ON CONFLICT(token) DO UPDATE SET name=excluded.name,city=excluded.city,level=excluded.level,money=excluded.money,prestige=excluded.prestige,heat=excluded.heat,state=excluded.state"
-    )
-    .bind(token, player.id, player.name, player.city, player.level, player.money, player.prestige, player.heat, JSON.stringify(player.state), player.created)
-    .run();
+    ).bind(token, player.id, player.name, player.city, player.level, player.money, player.prestige, player.heat, JSON.stringify(player.state), player.created).run();
+    return true;
+  }
+  const res = await db.prepare(
+    "UPDATE players SET name=?,city=?,level=?,money=?,prestige=?,heat=?,state=? WHERE token=? AND COALESCE(json_extract(state,'$._v'),0)=?"
+  ).bind(player.name, player.city, player.level, player.money, player.prestige, player.heat, JSON.stringify(player.state), token, expectedVersion).run();
+  return !res || !res.meta || res.meta.changes === undefined || res.meta.changes > 0;
 }
 
 async function readBody(request) {
@@ -1081,7 +1090,7 @@ async function authPlayer(request, db) {
       player: {
         id: row.id, name: row.name, city: row.city, level: row.level,
         money: row.money, prestige: row.prestige, heat: row.heat,
-        state: JSON.parse(row.state), created: row.created,
+        state: JSON.parse(row.state), created: row.created, version: (JSON.parse(row.state)._v || 0),
       },
     };
   } catch {
@@ -1149,7 +1158,8 @@ async function handleAction(request, db, path) {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b) return errorJson("مبنى غير معروف", 400);
     if (b.locked_until) return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + b.locked_until + " ووظائفه في تحديث قادم، وما اتخصمش أي حاجة", 400);
-    if ((s.buildings[b.id] || 1) >= 10) return errorJson(b.name + " وصل أعلى مستوى 10 يا زعيم", 400);
+    const bMax = b.max_level || 10;
+    if ((s.buildings[b.id] || 1) >= bMax) return errorJson(b.name + " وصل أعلى مستوى " + bMax + " يا زعيم لحد التحديث القادم", 400);
     const cost = 500 * (s.buildings[b.id] || 1);
     if (d.pay === "gems") {
       const gemCost = (s.buildings[b.id] || 1) * 3;
@@ -1213,6 +1223,25 @@ async function handleAction(request, db, path) {
     msg = "بدأ التدريب في " + b.name + ": " +
       lines.map(({ unit, count }) => count + " " + unit.name).join(" + ") +
       " بتكلفة " + totalCost.toLocaleString("en-US") + " 💵";
+  } else if (path === "/api/dispatch") {
+    const b = BUILDINGS.find((x) => x.id === d.building);
+    if (!b || !b.units.length) return errorJson("المهمة للدراجين والمرتزقة بس بعد التجنيد يا زعيم", 400);
+    if (s.dispatch && s.dispatch.ends_at > Math.floor(Date.now() / 1000)) return errorJson("في مهمة شغالة بالفعل يا زعيم، استنى تخلص", 400);
+    const owned = b.units.reduce((n, u) => n + (s.troops[u.name] || 0), 0);
+    if (!owned) return errorJson("جنّد قوات الأول وبعدين دوس تنفيذ في مهمة يا زعيم", 400);
+    const nowSec2 = Math.floor(Date.now() / 1000);
+    s.dispatch = { building: b.id, troops: owned, started_at: nowSec2, ends_at: nowSec2 + 300, outside: b.id === "mercenaries" };
+    s.xp += 10;
+    msg = "القوات اتحركت من " + b.name + " في مهمة ⚔️ " + owned + " فرد، والنتيجة بعد 5 دقائق";
+  } else if (path === "/api/dispatch-claim") {
+    if (!s.dispatch) return errorJson("مفيش مهمة منفذة يا زعيم", 400);
+    if (s.dispatch.ends_at > Math.floor(Date.now() / 1000)) return errorJson("المهمة لسه شغالة يا زعيم", 400);
+    const injured = Math.min(s.dispatch.troops, Math.max(0, Math.floor(s.dispatch.troops * 0.1)));
+    s.hospital_injured = (s.hospital_injured || 0) + injured;
+    const reward = 200 + s.dispatch.troops * 20;
+    money += reward; prestige += 1;
+    msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، والمصابين " + injured + " دخلوا المستشفى";
+    s.dispatch = null;
   } else if (path === "/api/chapter-mission") {
     s.chapter = s.chapter || {}; s.chapter.claimed = s.chapter.claimed || [];
     if (d.action === "takeover") {
@@ -1616,7 +1645,8 @@ async function handleAction(request, db, path) {
     msg += " 💎 وكسبت " + gemsEarned + " جوهرة نادرة (رصيدك " + s.gems + ")";
   } else if (dialogue && dialogue.effects) dialogue.effects.gems = 0;
   Object.assign(player, { money, prestige, heat, level, state: s });
-  await savePlayer(db, token, player);
+  const saved = await savePlayer(db, token, player, player.version || 0);
+  if (!saved) return errorJson("حصل تعارض حفظ من طلب متزامن يا زعيم، حدّث وحاول تاني — ما ضاعش أي تحديث", 409, { code: "version_conflict" });
   return json({ message: msg, dialogue, player: pub(player) });
 }
 
@@ -2710,6 +2740,7 @@ function buildingById(id){
  for(var i=0;i<player.buildings.length;i++)if(player.buildings[i].id===id)return player.buildings[i];
  return null;
 }
+var BUILDING_POLYGONS={"training_center":{"polygon":[[9.4,4.2],[45.2,4.2],[46.2,4.9],[46.2,14.3],[45.2,15.0],[9.4,15.0],[8.4,14.3],[8.4,4.9]],"center":[27.5,10.0],"label":[27.5,8.5]},"bikers":{"polygon":[[47.5,4.2],[65.7,4.2],[66.4,4.9],[66.4,14.3],[65.7,15.0],[47.5,15.0],[46.8,14.3],[46.8,4.9]],"center":[56.4,9.5],"label":[56.4,8.4]},"mercenaries":{"polygon":[[68.8,4.2],[91.0,4.2],[91.8,5.0],[91.8,14.2],[91.0,15.0],[68.8,15.0],[68.0,14.2],[68.0,5.0]],"center":[80.0,9.6],"label":[80.0,8.2]},"residence":{"polygon":[[9.3,15.7],[45.3,15.7],[46.2,16.5],[46.2,24.3],[45.3,25.1],[9.3,25.1],[8.4,24.3],[8.4,16.5]],"center":[27.0,20.4],"label":[27.0,19.1]},"hospital":{"polygon":[[47.5,15.7],[65.7,15.7],[66.4,16.4],[66.4,24.4],[65.7,25.1],[47.5,25.1],[46.8,24.4],[46.8,16.4]],"center":[56.5,20.2],"label":[56.5,18.9]},"heliport":{"polygon":[[68.8,15.7],[91.0,15.7],[91.8,16.5],[91.8,24.3],[91.0,25.1],[68.8,25.1],[68.0,24.3],[68.0,16.5]],"center":[80.0,20.4],"label":[80.0,19.1]},"market":{"polygon":[[9.2,25.8],[31.0,25.8],[31.8,26.5],[31.8,36.5],[31.0,37.2],[9.2,37.2],[8.4,36.5],[8.4,26.5]],"center":[20.0,31.4],"label":[20.0,30.2]},"palace":{"polygon":[[33.3,25.8],[65.5,25.8],[66.4,26.6],[66.4,36.4],[65.5,37.2],[33.3,37.2],[32.4,36.4],[32.4,26.6]],"center":[49.5,31.0],"label":[49.5,29.3]},"casino":{"polygon":[[68.8,25.8],[91.0,25.8],[91.8,26.6],[91.8,36.4],[91.0,37.2],[68.8,37.2],[68.0,36.4],[68.0,26.6]],"center":[80.0,31.2],"label":[80.0,29.7]},"training":{"polygon":[[9.2,38.5],[31.0,38.5],[31.8,39.2],[31.8,48.5],[31.0,49.2],[9.2,49.2],[8.4,48.5],[8.4,39.2]],"center":[20.0,44.0],"label":[20.0,42.6]},"bank":{"polygon":[[33.3,38.5],[65.5,38.5],[66.4,39.2],[66.4,48.5],[65.5,49.2],[33.3,49.2],[32.4,48.5],[32.4,39.2]],"center":[49.5,44.0],"label":[49.5,42.4]},"court":{"polygon":[[68.8,38.5],[91.0,38.5],[91.8,39.2],[91.8,48.5],[91.0,49.2],[68.8,49.2],[68.0,48.5],[68.0,39.2]],"center":[80.0,44.0],"label":[80.0,42.5]},"garage":{"polygon":[[9.2,50.2],[31.0,50.2],[31.8,51.0],[31.8,60.6],[31.0,61.4],[9.2,61.4],[8.4,60.6],[8.4,51.0]],"center":[20.0,55.8],"label":[20.0,54.1]},"workshop":{"polygon":[[33.3,50.2],[65.5,50.2],[66.4,51.0],[66.4,60.6],[65.5,61.4],[33.3,61.4],[32.4,60.6],[32.4,51.0]],"center":[49.5,55.7],"label":[49.5,54.0]},"fuel":{"polygon":[[68.8,50.2],[91.0,50.2],[91.8,51.0],[91.8,60.6],[91.0,61.4],[68.8,61.4],[68.0,60.6],[68.0,51.0]],"center":[80.0,55.8],"label":[80.0,54.1]},"safehouse":{"polygon":[[9.2,62.2],[31.0,62.2],[31.8,63.0],[31.8,72.4],[31.0,73.2],[9.2,73.2],[8.4,72.4],[8.4,63.0]],"center":[20.0,67.7],"label":[20.0,66.2]},"weapons":{"polygon":[[33.3,62.2],[65.5,62.2],[66.4,63.0],[66.4,72.4],[65.5,73.2],[33.3,73.2],[32.4,72.4],[32.4,63.0]],"center":[49.5,67.7],"label":[49.5,66.1]},"tower":{"polygon":[[68.8,62.2],[91.0,62.2],[91.8,63.0],[91.8,72.4],[91.0,73.2],[68.8,73.2],[68.0,72.4],[68.0,63.0]],"center":[80.0,67.7],"label":[80.0,66.1]},"police":{"polygon":[[9.2,74.2],[31.0,74.2],[31.8,75.0],[31.8,85.4],[31.0,86.2],[9.2,86.2],[8.4,85.4],[8.4,75.0]],"center":[20.0,80.2],"label":[20.0,78.8]},"prison":{"polygon":[[33.3,74.2],[65.5,74.2],[66.4,75.0],[66.4,85.4],[65.5,86.2],[33.3,86.2],[32.4,85.4],[32.4,75.0]],"center":[49.5,80.2],"label":[49.5,78.8]},"power":{"polygon":[[68.8,74.2],[91.0,74.2],[91.8,75.0],[91.8,85.4],[91.0,86.2],[68.8,86.2],[68.0,85.4],[68.0,75.0]],"center":[80.0,80.2],"label":[80.0,78.8]},"port":{"polygon":[[9.2,87.2],[31.0,87.2],[31.8,88.0],[31.8,97.2],[31.0,98.0],[9.2,98.0],[8.4,97.2],[8.4,88.0]],"center":[20.0,92.5],"label":[20.0,91.0]},"station":{"polygon":[[33.3,87.2],[65.5,87.2],[66.4,88.0],[66.4,97.2],[65.5,98.0],[33.3,98.0],[32.4,97.2],[32.4,88.0]],"center":[49.5,92.4],"label":[49.5,90.9]},"range":{"polygon":[[68.8,87.2],[91.0,87.2],[91.8,88.0],[91.8,97.2],[91.0,98.0],[68.8,98.0],[68.0,97.2],[68.0,88.0]],"center":[80.0,92.5],"label":[80.0,91.0]}};
 var hotspotSig='';
 function renderHotspots(){
  var cur=player.chapter&&player.chapter.missions?player.chapter.missions.find(function(m){return m.id===player.chapter.current}):null;
@@ -2719,10 +2750,12 @@ function renderHotspots(){
  var html='';
  player.buildings.forEach(function(b){
   var s=SPOTS[b.id];if(!s)return;
+  var pg=BUILDING_POLYGONS[b.id],xs=pg?pg.polygon.map(function(q){return q[0]}):[s.x,s.x+s.w],ys=pg?pg.polygon.map(function(q){return q[1]}):[s.y,s.y+s.h];
+  var bx=Math.min.apply(null,xs),by=Math.min.apply(null,ys),bw=Math.max.apply(null,xs)-bx,bh=Math.max.apply(null,ys)-by;
+  var clip=pg?'clip-path:polygon('+pg.polygon.map(function(q){return ((q[0]-bx)/bw*100)+'% '+((q[1]-by)/bh*100)+'%'}).join(',')+');':'';
   html+='<button type="button" class="hotspot" data-building="'+b.id+'" aria-label="'+esc(b.name)+'"'
-   +' style="left:'+s.x+'%;top:'+s.y+'%;width:'+s.w+'%;height:'+s.h+'%"'
-   +' onclick="openBuilding(\\''+b.id+'\\')"></button>'
-   +'<div class="b-label'+(b.locked?' locked':'')+'" style="left:'+s.lx+'%;top:'+s.ly+'%">'+esc(s.label||b.name)+'<small>'+(b.locked?'🔒'+b.locked_until:'★'+b.level)+'</small></div>'
+   +' style="left:'+bx+'%;top:'+by+'%;width:'+bw+'%;height:'+bh+'%;'+clip+'"></button>'
+   +'<div class="b-label'+(b.locked?' locked':'')+'" style="left:'+(pg?pg.label[0]:s.lx)+'%;top:'+(pg?pg.label[1]:s.ly)+'%">'+esc(s.label||b.name)+'<small>'+(b.locked?'🔒'+b.locked_until:'★'+b.level)+'</small></div>'
    +(cur&&cur.building===b.id&&cur.dest!=='shop'&&!cur.claimed?'<div class="quest-mark" style="left:'+s.lx+'%;top:'+(s.ly+2.4)+'%">!</div>'
      +(!localStorage.getItem('dondaro_finger_seen')?'<div class="quest-finger" style="left:'+s.lx+'%;top:'+(s.ly+4.4)+'%">👆</div>':''):'');
  });
@@ -2941,7 +2974,7 @@ function fillBuilding(id){
  }
  el('bUpgrade').classList.remove('hidden');el('bUpgradeGems').classList.remove('hidden');
  el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+player.prestige+' / 100</b> • 💪 قوة <b>'+(player.power==null?10:player.power)+' / 100</b><br>🌳 مهارات لحد رتبة <b>'+(b.skill_max_rank||1)+' / 5</b> — دوس شخصية لتطويرها.';
- el('bUpgrade').textContent='⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+b.upgrade_cost.toLocaleString('en-US')+' 💵';
+ var bMax=b.max_level||10;el('bUpgrade').disabled=b.level>=bMax;el('bUpgradeGems').disabled=b.level>=bMax;el('bUpgrade').textContent=b.level>=bMax?'👑 أعلى مستوى '+bMax+' لحد التحديث القادم':'⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+b.upgrade_cost.toLocaleString('en-US')+' 💵';
  el('bUpgrade').onclick=function(){upgradeBuilding(id)};
  el('bUpgradeGems').textContent='💎 سرّع التطوير بـ '+((b.level||1)*3)+' جوهرة (معاك '+(player.gems||0)+')';
  el('bUpgradeGems').onclick=function(){upgradeBuildingGems(id)};
@@ -2980,7 +3013,41 @@ function fillBuilding(id){
  }).join('');
  el('bTrain').textContent='▶️ بدء التدريب';
  el('bTrain').onclick=startTraining;
+ if(trainable){var owned=(b.units||[]).reduce(function(n,u){return n+(u.owned||0)},0);var dsp=player.dispatch;
+  el('bApplicants').innerHTML+='<button class="gold-btn" type="button" style="width:100%;min-height:48px" '+(owned&&!dsp?'':'disabled ')+'onclick="dispatchMission(\\''+id+'\\')>⚔️ تنفيذ في مهمة'+(dsp?' — مهمة شغالة لحد '+new Date(dsp.ends_at*1000).toLocaleTimeString('en-US'):' ('+owned+' فرد جاهز)')+'</button>';}
  updateTrainTotal();
+}
+
+/* حركة المركبات: مسارات شوارع بنقاط وسيطة، خروج من المبنى لهدف داخل السور أو خارجه */
+var vehicleAnim=null;
+function streetRoute(from,to,outside){
+ var pts=[from];var midX=from[0]<50?31:67;
+ pts.push([midX,from[1]]);pts.push([midX,to[1]]);pts.push(to);
+ if(outside)pts.push([to[0],Math.min(99,to[1]+6)]);
+ return pts;
+}
+function startVehicleMission(buildingId){
+ var layer=el('envoyLayer');if(!layer)return;
+ var from=(BUILDING_POLYGONS[buildingId]||{}).center||[50,50];
+ var outside=buildingId==='mercenaries';
+ var to=outside?[82,92]:[18,88];
+ var route=streetRoute(from,to,outside);
+ var icons=buildingId==='bikers'?['🏍️','🏍️','🏍️','🏍️']:['🚗','🚙','🚗','🚙'];
+ layer.innerHTML=icons.map(function(ic,i){return '<div class="vehicle-unit" data-i="'+i+'" style="position:absolute;font-size:22px;z-index:8;pointer-events:none;transform:translate(-50%,-50%)">'+ic+'</div>'}).join('');
+ var units=Array.from(layer.querySelectorAll('.vehicle-unit'));
+ var segs=[],total=0;
+ for(var i=1;i<route.length;i++){var d=Math.hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1]);segs.push(d);total+=d;}
+ var start=performance.now(),dur=9000;
+ function posAt(dist){var d=Math.max(0,Math.min(total,dist));for(var i=0;i<segs.length;i++){if(d<=segs[i]){var t=segs[i]?d/segs[i]:0;return [route[i][0]+(route[i+1][0]-route[i][0])*t,route[i][1]+(route[i+1][1]-route[i][1])*t];}d-=segs[i];}return route[route.length-1];}
+ function tick(now){var p=Math.min(1,(now-start)/dur);
+  units.forEach(function(u,i){var q=posAt(p*total-i*3.2);u.style.left=q[0]+'%';u.style.top=q[1]+'%';});
+  if(p<1&&!document.hidden)vehicleAnim=setTimeout(function(){tick(performance.now())},16);else setTimeout(function(){layer.innerHTML=''},1200);}
+ if(vehicleAnim)clearTimeout(vehicleAnim);
+ vehicleAnim=setTimeout(function(){tick(performance.now())},16);
+}
+async function dispatchMission(id){
+ var j=await act('/api/dispatch',{building:id},'train');
+ if(j){closePanels();startVehicleMission(id);}
 }
 async function payBribe(){
  if(!moneyCheck(1500,'الرشوة'))return;
@@ -3818,7 +3885,7 @@ async function initPeople3D(){
      var dx=(a.x-b.x)/100*mapWorldW*CITY_W,dy=(a.y-b.y)/100*mapWorldH*CITY_H;
      if(dx*dx+dy*dy<38*38){meeting=[a,b];break}
     }
-    if(meeting){meetCooldown=9;meetUntil=performance.now()+2400;
+    if(meeting){meetCooldown=9;meetUntil=performance.now()+2400;meeting[0].pauseUntil=meetUntil;meeting[1].pauseUntil=meetUntil;
      meetEl.textContent='💬 '+meeting[0].def.name+' و'+meeting[1].def.name;
      meetEl.dataset.x=(meeting[0].x+meeting[1].x)/2;meetEl.dataset.y=Math.min(meeting[0].y,meeting[1].y);
      meetEl.style.display='';}
@@ -3826,7 +3893,9 @@ async function initPeople3D(){
    if(meetEl.style.display!=='none'&&performance.now()>meetUntil)meetEl.style.display='none';
    walkers.forEach(function(w){
     var moving=false;
-    if(!paused){
+    var meetingPause=w.pauseUntil&&performance.now()<w.pauseUntil;
+    if(meetingPause&&!paused){w.walk.setEffectiveWeight(0);w.idle.setEffectiveWeight(1);w.mixer.update(dt);}
+    else if(!paused){
       var from=WALK_NODES[w.from],to=WALK_NODES[w.to];
       var segPx=Math.hypot((to[0]-from[0])/100*mapWorldW*CITY_W,(to[1]-from[1])/100*mapWorldH*CITY_H);
       var speed=w.speedNow*(1+0.10*Math.sin(performance.now()/900+w.phase));
@@ -4421,7 +4490,7 @@ export default {
       path === "/api/register" ||
       path === "/api/state" ||
       path === "/api/upgrade" ||
-      path === "/api/train" ||
+      path === "/api/train" || path === "/api/dispatch" || path === "/api/dispatch-claim" ||
       path === "/api/applicant" ||
       path === "/api/scenario" ||
       path === "/api/chapter-mission" ||

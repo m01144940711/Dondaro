@@ -41,6 +41,15 @@ class FakeD1 {
         if (/INSERT INTO players/i.test(sql)) {
           const [token,id,name,city,level,money,prestige,heat,state,created] = args;
           db.rows.set(token, {token,id,name,city,level,money,prestige,heat,state,created});
+          return { success: true, meta: { changes: 1 } };
+        }
+        if (/UPDATE players/i.test(sql)) {
+          const [name,city,level,money,prestige,heat,state,token,ver] = args;
+          const row = db.rows.get(token);
+          const cur = row ? (JSON.parse(row.state)._v || 0) : -1;
+          if (!row || cur !== ver) return { success: true, meta: { changes: 0 } };
+          Object.assign(row, {name,city,level,money,prestige,heat,state});
+          return { success: true, meta: { changes: 1 } };
         }
         return { success: true };
       },
