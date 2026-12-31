@@ -897,10 +897,10 @@ const INCOME_CAP_MINUTES = 120;
 const LEADERBOARD_RETURN = 20;
 const LEADERBOARD_STORE = 100;
 
-function json(obj, status = 200) {
+function json(obj, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extraHeaders },
   });
 }
 
@@ -1069,6 +1069,8 @@ function pub(p) {
     relations: s.relations || {},
     max_level: MAX_LEVEL,
     lang: s.lang || "ar",
+    google_linked: !!p.google_sub,
+    google_email: p.google_sub ? (p.google_email || null) : null,
   };
 }
 
@@ -1101,13 +1103,206 @@ async function readBody(request) {
   return data;
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ربط Google/Gmail: OAuth/OpenID Connect فقط، بلا كلمة سر Gmail عندنا.
+// الأسرار في Cloudflare Secrets: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
+// تهيئة مخطط المصادقة: وعد واحد لكل كائن DB (WeakMap) فلا علامة عامة
+// تتسرب بين قواعد منفصلة، وكل خطوة idempotent وآمنة عند التزامن حتى
+// لو وصلت طلبات متوازية بكائنات DB مختلفة لنفس القاعدة.
+const authSchemaPromises = new WeakMap();
+async function tableColumns(db, table) {
+  const cols = await db.prepare("PRAGMA table_info(" + table + ")").bind().all();
+  return new Set(((cols && cols.results) || []).map((c) => c.name));
+}
+async function addColumnIfMissing(db, table, column, type) {
+  if ((await tableColumns(db, table)).has(column)) return;
+  try {
+    await db.prepare("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type).bind().run();
+  } catch (e) {
+    // سباق تهيئة متزامن: عمود أُضيف بين الفحص والإضافة ليس خطأ.
+    if (!/duplicate column/i.test(String(e && e.message || e))) throw e;
+  }
+}
+async function initAuthSchema(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player_token TEXT, created INTEGER, expires INTEGER)").bind().run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, mode TEXT, player_token TEXT, browser_hash TEXT, nonce_hash TEXT, created INTEGER, expires INTEGER)").bind().run();
+  await addColumnIfMissing(db, "players", "google_sub", "TEXT");
+  await addColumnIfMissing(db, "players", "google_email", "TEXT");
+  await addColumnIfMissing(db, "oauth_states", "browser_hash", "TEXT");
+  await addColumnIfMissing(db, "oauth_states", "nonce_hash", "TEXT");
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_players_google_sub ON players(google_sub) WHERE google_sub IS NOT NULL").bind().run();
+  // تحقق فعلي من اكتمال المخطط قبل إعلان الجاهزية.
+  const need = {
+    players: ["google_sub", "google_email"],
+    oauth_states: ["state_hash", "mode", "player_token", "browser_hash", "nonce_hash", "expires"],
+    sessions: ["token_hash", "player_token", "expires"],
+  };
+  for (const [table, cols] of Object.entries(need)) {
+    const have = await tableColumns(db, table);
+    for (const c of cols) if (!have.has(c)) throw new Error("auth schema incomplete: " + table + "." + c);
+  }
+  const idx = await db.prepare("PRAGMA index_list(players)").bind().all();
+  const found = ((idx && idx.results) || []).find((r) => r.name === "idx_players_google_sub");
+  if (!found || !Number(found.unique)) throw new Error("auth schema incomplete: idx_players_google_sub");
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("DELETE FROM oauth_states WHERE expires < ?").bind(now).run();
+  await db.prepare("DELETE FROM sessions WHERE expires < ?").bind(now).run();
+}
+function ensureAuthSchema(db) {
+  let p = authSchemaPromises.get(db);
+  if (!p) {
+    p = initAuthSchema(db).catch((e) => { authSchemaPromises.delete(db); throw e; });
+    authSchemaPromises.set(db, p);
+  }
+  return p;
+}
+function googleConfig(env, request) {
+  const clientId = env && env.GOOGLE_CLIENT_ID;
+  const clientSecret = env && env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return null;
+  const origin = new URL(request.url).origin;
+  return { clientId, clientSecret, redirectUri: origin + "/auth/google/callback" };
+}
+const GOOGLE_SETUP_MSG = "ربط Google لسه محتاج إعداد OAuth Client من محمد (GOOGLE_CLIENT_ID/SECRET في Cloudflare Secrets)";
+const OAUTH_COOKIE = "dondaro_oauth";
+function getCookie(request, name) {
+  const m = new RegExp("(?:^|;\\s*)" + name + "=([^;]+)").exec(request.headers.get("Cookie") || "");
+  return m ? m[1] : null;
+}
+function timingSafeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function googleStart(request, db, env, mode, playerToken) {
+  const cfg = googleConfig(env, request);
+  if (!cfg) return errorJson(GOOGLE_SETUP_MSG, 501, { code: "google_setup_needed" });
+  await ensureAuthSchema(db);
+  const state = randomHex(24);
+  // ربط التدفق بالمتصفح الذي بدأه (ضد Login CSRF): قيمة عشوائية في
+  // كوكي مؤقت HttpOnly، ولا نحفظ في القاعدة إلا بصمتها. SameSite=Lax
+  // ضروري حتى يصل الكوكي مع عودة Google كتنقل علوي GET، وStrict يحجبه.
+  const browserNonce = randomHex(24);
+  const nonce = randomHex(24);
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("INSERT INTO oauth_states (state_hash,mode,player_token,browser_hash,nonce_hash,created,expires) VALUES (?,?,?,?,?,?,?)")
+    .bind(await sha256Hex(state), mode, playerToken || null,
+      await sha256Hex(browserNonce), await sha256Hex(nonce), now, now + 600).run();
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.searchParams.set("client_id", cfg.clientId);
+  u.searchParams.set("redirect_uri", cfg.redirectUri);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("scope", "openid email profile");
+  u.searchParams.set("state", state);
+  u.searchParams.set("nonce", nonce);
+  u.searchParams.set("prompt", "select_account");
+  return json({ url: u.toString() }, 200, {
+    "Set-Cookie": OAUTH_COOKIE + "=" + browserNonce +
+      "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600",
+  });
+}
+async function googleCallback(request, db, env) {
+  const url = new URL(request.url);
+  const clearOauth = OAUTH_COOKIE + "=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0";
+  const back = (q, cookie) => {
+    const headers = new Headers({ Location: "/?" + q });
+    headers.append("Set-Cookie", clearOauth);
+    if (cookie) headers.append("Set-Cookie", cookie);
+    return new Response(null, { status: 302, headers });
+  };
+  const cfg = googleConfig(env, request);
+  if (!cfg) return back("google=setup-needed");
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !state) return back("google=error");
+  await ensureAuthSchema(db);
+  const stateHash = await sha256Hex(state);
+  const st = await db.prepare("SELECT * FROM oauth_states WHERE state_hash = ?").bind(stateHash).first();
+  // استعمال واحد: يُستهلك state حتى عند فشل التحقق، فلا إعادة تشغيل.
+  await db.prepare("DELETE FROM oauth_states WHERE state_hash = ?").bind(stateHash).run();
+  const now = Math.floor(Date.now() / 1000);
+  if (!st || st.expires < now || (st.mode !== "link" && st.mode !== "login"))
+    return back("google=error&reason=state");
+  // العودة يجب أن تأتي من نفس المتصفح الذي بدأ التدفق.
+  const browserNonce = getCookie(request, OAUTH_COOKIE);
+  if (!browserNonce || !st.browser_hash ||
+      !timingSafeEqual(await sha256Hex(browserNonce), st.browser_hash))
+    return back("google=error&reason=browser");
+  // تبادل الكود والتحقق من id_token عند Google مباشرة
+  const tokRes = await fetch("https://oauth2.googleapis.com/token", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: cfg.clientId, client_secret: cfg.clientSecret,
+      redirect_uri: cfg.redirectUri, grant_type: "authorization_code" }) });
+  if (!tokRes.ok) return back("google=error&reason=exchange");
+  const tok = await tokRes.json().catch(() => null);
+  if (!tok || typeof tok.id_token !== "string" || !tok.id_token ||
+      (tok.token_type && String(tok.token_type).toLowerCase() !== "bearer"))
+    return back("google=error&reason=exchange");
+  const infoRes = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(tok.id_token));
+  if (!infoRes.ok) return back("google=error&reason=verify");
+  const info = await infoRes.json().catch(() => null);
+  // شروط OpenID Connect: الجمهور والمُصدِر والهوية والانتهاء ووقت الإصدار
+  // والبريد الموثق وnonce المربوط بهذا التدفق، وazp إن وُجد.
+  const exp = Number(info && info.exp || 0);
+  const iat = Number(info && info.iat || 0);
+  if (!info || info.aud !== cfg.clientId || typeof info.sub !== "string" || !info.sub ||
+      !(info.iss === "accounts.google.com" || info.iss === "https://accounts.google.com") ||
+      !(exp > now) || !(iat > 0) || iat > now + 300 || iat < now - 7200 ||
+      String(info.email_verified) !== "true" ||
+      typeof info.email !== "string" || !info.email.includes("@") ||
+      (info.azp && info.azp !== cfg.clientId) ||
+      !st.nonce_hash || typeof info.nonce !== "string" ||
+      !timingSafeEqual(await sha256Hex(info.nonce), st.nonce_hash))
+    return back("google=error&reason=verify");
+  const existing = await db.prepare("SELECT * FROM players WHERE google_sub = ?").bind(info.sub).first();
+  let playerToken = null;
+  if (st.mode === "link") {
+    if (!st.player_token) return back("google=error&reason=state");
+    if (existing && existing.token !== st.player_token) return back("google=error&reason=already-linked");
+    const me = await db.prepare("SELECT * FROM players WHERE token = ?").bind(st.player_token).first();
+    if (!me) return back("google=error&reason=state");
+    if (me.google_sub && me.google_sub !== info.sub) return back("google=error&reason=confirm-relink");
+    await db.prepare("UPDATE players SET google_sub=?,google_email=? WHERE token=?")
+      .bind(info.sub, info.email || null, st.player_token).run();
+    playerToken = st.player_token;
+  } else {
+    if (!existing) return back("google=error&reason=not-linked");
+    playerToken = existing.token;
+  }
+  const session = randomHex(32);
+  await db.prepare("INSERT INTO sessions (token_hash,player_token,created,expires) VALUES (?,?,?,?)")
+    .bind(await sha256Hex(session), playerToken, now, now + 30 * 24 * 3600).run();
+  const cookie = "dondaro_session=" + session + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + (30 * 24 * 3600);
+  return back("google=" + (st.mode === "link" ? "linked" : "login"), cookie);
+}
+
 async function authPlayer(request, db) {
   const header = request.headers.get("Authorization") || "";
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  if (!match) return null;
-  const token = match[1].trim();
-  if (!token) return null;
-  const row = await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first();
+  let token = match ? match[1].trim() : "";
+  let row = token ? await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first() : null;
+  if (!row) {
+    const cookie = getCookie(request, "dondaro_session");
+    if (cookie) {
+      try {
+        await ensureAuthSchema(db);
+        const sessHash = await sha256Hex(cookie);
+        const sess = await db.prepare("SELECT * FROM sessions WHERE token_hash = ?")
+          .bind(sessHash).first();
+        if (sess && sess.expires < Math.floor(Date.now() / 1000))
+          await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(sessHash).run();
+        else if (sess) {
+          token = sess.player_token;
+          row = await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first();
+        }
+      } catch { /* جلسة غير صالحة */ }
+    }
+  }
   if (!row) return null;
   try {
     return {
@@ -1115,6 +1310,7 @@ async function authPlayer(request, db) {
       player: {
         id: row.id, name: row.name, city: CITY, level: row.level,
         money: row.money, prestige: row.prestige, heat: row.heat,
+        google_sub: row.google_sub || null, google_email: row.google_email || null,
         state: JSON.parse(row.state), created: row.created, version: (JSON.parse(row.state)._v || 0),
       },
     };
@@ -2727,6 +2923,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
       <label class="info-line" for="regLang">🌐 اللغة / Language</label>
       <select id="regLang"><option value="ar">العربية</option><option value="en">English</option></select>
       <button class="gold-btn" type="button" style="width:100%" onclick="register()">👑 ابدأ اللعب</button>
+      <button class="ghost-btn" type="button" style="width:100%;margin-top:8px" onclick="googleLogin()">🔐 تسجيل الدخول بـGoogle</button>
     </div>
   </div>
 
@@ -2815,6 +3012,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
         <button class="ghost-btn" type="button" id="settingsMusicBtn" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
         <button class="ghost-btn" type="button" onclick="setLang('ar')">🌐 العربية</button>
         <button class="ghost-btn" type="button" onclick="setLang('en')">🌐 English</button>
+        <button class="ghost-btn" type="button" id="googleLinkBtn" onclick="googleLink()">🔐 ربط حساب Google</button>
         <button class="ghost-btn" type="button" onclick="logout()">🚪 تسجيل خروج / زعيم جديد</button>
       </div>
     </div>
@@ -3003,7 +3201,8 @@ function show(p){
  el('heat').textContent=p.heat;
  el('level').textContent=p.level+' / '+p.max_level;
  el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
-  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.';
+  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.'+(p.google_linked?'<br>🔐 Google مربوط: '+esc(p.google_email||''):'<br>🔐 Google غير مربوط بعد');
+ var glb=el('googleLinkBtn');if(glb)glb.textContent=p.google_linked?'🔓 إلغاء ربط Google':'🔐 ربط حساب Google';
  renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();startMusic(true);
  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
 }
@@ -4845,7 +5044,22 @@ async function finishDecisionMission(id,i){
   cineIdx=0;cineDone=function(){openChapter()};renderCineStep();
  }
 }
-function logout(){
+async function googleLogin(){
+ try{var j=await api('/api/auth/google/login-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
+async function googleLink(){
+ if(player&&player.google_linked){
+  if(!confirm('إلغاء ربط حساب Google؟ تقدمك يفضل محفوظ.'))return;
+  try{await api('/api/auth/google/unlink','POST',{});player.google_linked=false;player.google_email=null;show(player);setMsg('اتلغى ربط Google يا زعيم')}catch(e){alert(e.error||'حصلت مشكلة')}
+  return;
+ }
+ try{var j=await api('/api/auth/google/link-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
+async function logout(){
+ if(player&&!player.google_linked&&!confirm('حسابك مش مربوط بـGoogle، وتسجيل الخروج هيقفل الدخول للحساب ده. متأكد؟'))return;
+ try{await api('/api/auth/logout','POST',{})}catch(e){}
  localStorage.removeItem('dondaro_token');tok=null;player=null;
  closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
 }
@@ -5907,14 +6121,18 @@ layoutMap(true);
 applyAmbience();
 applyLang(LANG,false);
 startIntro();
-if(tok){
- api('/api/state').then(show).catch(function(){
-  localStorage.removeItem('dondaro_token');tok=null;
-  el('loginOverlay').classList.add('open');
- });
-}else{
+var googleResult=new URLSearchParams(location.search).get('google');
+if(googleResult)history.replaceState(null,'',location.pathname);
+api('/api/state').then(function(p){
+ show(p);
+ if(googleResult==='linked')setMsg('اتربط حساب Google بتقدمك يا زعيم 👑');
+ else if(googleResult==='login')setMsg('أهلًا بعودتك يا زعيم 👑');
+}).catch(function(){
+ localStorage.removeItem('dondaro_token');tok=null;
  el('loginOverlay').classList.add('open');
-}
+ if(googleResult==='setup-needed')alert('ربط Google لسه محتاج إعداد OAuth من محمد');
+ else if(googleResult==='error')alert('ما كملش ربط/دخول Google، جرّب تاني يا زعيم');
+});
 </script>
 </body>
 </html>
@@ -5990,6 +6208,38 @@ export default {
     if (path.startsWith("/img/")) {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
       return handleImage(kv, path);
+    }
+
+    if (path === "/auth/google/callback") {
+      if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
+      if (!db) return storageMissing();
+      try { return await googleCallback(request, db, env); }
+      catch { return new Response(null, { status: 302, headers: { Location: "/?google=error" } }); }
+    }
+    if (path === "/api/auth/google/login-start" || path === "/api/auth/google/link-start" ||
+        path === "/api/auth/google/unlink" || path === "/api/auth/logout") {
+      if (request.method !== "POST") return errorJson("الطريقة غير مسموحة", 405);
+      if (!db) return storageMissing();
+      try {
+        if (path === "/api/auth/google/login-start") return await googleStart(request, db, env, "login", null);
+        const auth = await authPlayer(request, db);
+        if (!auth) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
+        if (path === "/api/auth/google/link-start") return await googleStart(request, db, env, "link", auth.token);
+        await ensureAuthSchema(db);
+        if (path === "/api/auth/google/unlink") {
+          await db.prepare("UPDATE players SET google_sub=NULL,google_email=NULL WHERE token=?").bind(auth.token).run();
+          return json({ ok: true, google_linked: false });
+        }
+        // تسجيل الخروج يُبطل كل جلسات اللاعب ويدوّر رمز اللاعب نفسه،
+        // فلا يبقى الرمز القديم (Bearer أو محلي) وسيلة دخول بعد الخروج.
+        // العودة تكون بتسجيل الدخول بـGoogle إن كان الحساب مربوطًا.
+        await db.prepare("DELETE FROM sessions WHERE player_token = ?").bind(auth.token).run();
+        await db.prepare("DELETE FROM oauth_states WHERE player_token = ?").bind(auth.token).run();
+        await db.prepare("UPDATE players SET token=? WHERE token=?").bind(randomHex(24), auth.token).run();
+        return new Response(JSON.stringify({ ok: true }), { headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": "dondaro_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0" } });
+      } catch { return errorJson("حصلت مشكلة في السيرفر، جرّب تاني", 500); }
     }
 
     const isStorageApi =

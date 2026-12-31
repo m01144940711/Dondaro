@@ -1,0 +1,37 @@
+DONDARO PR #6 — سجل اختبارات إصلاحات مراجعة ChatGPT (REQUEST CHANGES)
+التاريخ: 2026-12-31 (Africa/Cairo)
+الفرع: feat/google-account-link
+Commit الأساس قبل الإصلاح: acec19e5a546b10b2f6ca6e18cf6b593fdd4295b
+Commit الإصلاح: يُذكر في تعليق PR #6 بعد الرفع (لا يمكن تضمينه داخل نفسه).
+
+الأوامر والنتائج الفعلية:
+- npm run check  -> ناجح (node --check src/worker.js؛ يفحص worker.js فقط)
+- node --test test/google-auth.test.mjs -> 7 ناجح، 0 فاشل
+- npm test -> 148 ناجح، 0 فاشل، 0 ملغي، 0 متخطى
+  (143 سابقة + 5 اختبارات أمنية جديدة)
+- python3 tools/sync-ui.py -> ناجح، 61 مقطعًا صالحًا، بلا تغيير إضافي
+  بعد المزامنة (src/ui.html مطابقة للواجهة المضمّنة في src/worker.js)
+
+الاختبارات الأمنية الجديدة:
+1. Login CSRF: عودة بلا كوكي ربط المتصفح أو بكوكي غلط مرفوضة
+   (reason=browser)، ولا جلسة تُنشأ، وstate يُستهلك فلا إعادة تشغيل.
+2. تهيئة مخطط المصادقة: 10 طلبات متزامنة على قاعدة واحدة، قاعدة منفصلة
+   لا تتأثر، ترقية مخطط oauth_states قديم بإضافة browser_hash/nonce_hash،
+   والتحقق من أعمدة players والفهرس الفريد idx_players_google_sub.
+3. OpenID Connect: انتهاء exp، aud غلط، iss غلط، email_verified=false،
+   nonce غلط، iat مستقبلي، azp غلط، فشل تبادل الكود 400، غياب id_token،
+   وفشل tokeninfo — كلها مرفوضة بلا ربط وبلا جلسة.
+4. تغيير هوية Google: إعادة ربط sub مختلف مرفوضة (confirm-relink)
+   والدخول بالهوية الجديدة غير مربوط (not-linked).
+5. تسجيل الخروج: إبطال جلستين قائمتين والرمز القديم Bearer (401 للكل)،
+   صفر جلسات في القاعدة، ثم عودة بـGoogle لنفس التقدم.
+
+حدود صريحة:
+- لا CI على GitHub لهذا المستودع (لا .github/workflows)، فلا Status Checks؛
+  هذا السجل نتيجة تشغيل محلي فعلي، لا تحقق مستقل من GitHub.
+- اختبار Google الحقيقي غير مثبت بعد: لا أسرار OAuth متاحة
+  (GOOGLE_CLIENT_ID/SECRET بانتظار إعداد محمد في Cloudflare Secrets).
+  الاختبارات تستخدم Google مُحاكاة (stub) مع SQLite فعلية.
+- أصول assets/ غير موجودة في المستودع؛ نُسخت محليًا من مساحة العمل فقط
+  لتشغيل اختبار أحجام الأصول، ولم تُرفع مع هذا الإصلاح.
+- لا دمج، لا نشر حي، AFTER-ZERO وبيانات اللاعبين الحية لم تُلمس.

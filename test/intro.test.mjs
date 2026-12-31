@@ -232,7 +232,7 @@ test("intro runtime: video play failure is an error, not 50 percent success", as
 test("intro: music starts at game start, mute persisted, double-press guard", () => {
   assert.match(ui, /function finishIntro\(\)\{\s*if\(introFinished\)return/);
   assert.match(ui, /localStorage\.setItem\('dondaro_music_wanted'/);
-  assert.match(ui, /startIntro\(\);\nif\(tok\)/);
+  assert.match(ui, /startIntro\(\);\nvar googleResult=/); /* إقلاع بجلسة Google أو توكن محلي */
   assert.match(ui, /silent-square\.mp3\?v=337/);
   assert.match(ui, /visibilitychange/);
 });
