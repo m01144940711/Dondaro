@@ -3131,13 +3131,37 @@ function streetGate(point,exceptId){
   for(var id in BUILDING_POLYGONS)if(pointInPolygonStrict(g,BUILDING_POLYGONS[id].polygon)){inside=true;break;}
   if(!inside&&segmentClearOfBuildings(point,g,exceptId))return g;
  }
- return cands[0];
+ return null; // مفيش بوابة صالحة: المسار يقف ويظهر خطأ، مش نقطة عشوائية
+}
+function validateStreetRoute(route,from,to,exceptId){
+ if(!Array.isArray(route)||route.length<2)return false;
+ function same(p,q){return Array.isArray(p)&&Math.abs(p[0]-q[0])<1e-9&&Math.abs(p[1]-q[1])<1e-9;}
+ if(!same(route[0],from)||!same(route[route.length-1],to))return false;
+ for(var i=0;i<route.length;i++){
+  var p=route[i];
+  if(!Array.isArray(p)||!isFinite(p[0])||!isFinite(p[1]))return false;
+  if(p[0]<0||p[0]>100||p[1]<0||p[1]>100)return false;
+  if(i>0&&i<route.length-1&&
+     !STREET_X.some(function(x){return Math.abs(x-p[0])<1e-9;})&&
+     !STREET_Y.some(function(y){return Math.abs(y-p[1])<1e-9;}))return false;
+  if(i>0){
+   var a=route[i-1],b=p;
+   if(Math.abs(a[0]-b[0])<1e-9&&Math.abs(a[1]-b[1])<1e-9)return false;
+   if(Math.abs(a[0]-b[0])>1e-9&&Math.abs(a[1]-b[1])>1e-9)return false;
+   if(!segmentClearOfBuildings(a,b,i===1?exceptId:null))return false;
+  }
+ }
+ return true;
 }
 function streetRoute(fromId,to,outside){
  var origin=BUILDING_POLYGONS[fromId];
  var from=origin?origin.center:fromId;
+ if(!Array.isArray(from)||!isFinite(from[0])||!isFinite(from[1]))return null;
+ if(!Array.isArray(to)||!isFinite(to[0])||!isFinite(to[1]))return null;
+ if(to[0]<0||to[0]>100||to[1]<0||to[1]>100)return null;
  var startGate=streetGate(from,origin?fromId:null);
  var endGate=streetGate(to,null);
+ if(!startGate||!endGate)return null;
  var nodes=[];
  STREET_X.forEach(function(x){STREET_Y.forEach(function(y){nodes.push([x,y]);});});
  var startIdx=nodes.length;nodes.push(startGate);
@@ -3166,18 +3190,27 @@ function streetRoute(fromId,to,outside){
   if(u<0)break;done[u]=true;if(u===endIdx)break;
   adj[u].forEach(function(e){var nd=dist[u]+e[1];if(nd<dist[e[0]]){dist[e[0]]=nd;prev[e[0]]=u;}});
  }
+ if(!isFinite(dist[endIdx]))return null; // الوجهة غير قابلة للوصول بشبكة الشوارع
  var path=[],cur=endIdx;
  while(cur>=0){path.unshift(nodes[cur]);if(cur===startIdx)break;cur=prev[cur];}
+ if(cur!==startIdx)return null;
  var route=[from].concat(path).concat([to]),out=[];
  route.forEach(function(p){var last=out[out.length-1];
   if(!last||Math.abs(last[0]-p[0])>1e-9||Math.abs(last[1]-p[1])>1e-9)out.push(p);});
- return out;
+ // تحقق نهائي من صلاحية المسار كله قبل تشغيل أي حركة
+ return validateStreetRoute(out,from,to,origin?fromId:null)?out:null;
 }
 function startVehicleMission(buildingId){
  var layer=el('envoyLayer');if(!layer)return;
  var outside=buildingId==='mercenaries';
  var to=outside?[97,98.7]:[18,86.7];
  var route=streetRoute(buildingId,to,outside);
+ if(!route){
+  layer.innerHTML='';
+  if(window.console)console.error('DONDARO: تعذر إيجاد مسار شارع صالح من '+buildingId);
+  alert('تعذر تحريك المركبات: مفيش مسار شارع صالح للوجهة دي. المهمة نفسها شغالة، وبلغنا لو اتكررت.');
+  return false;
+ }
  var icons=buildingId==='bikers'?['🏍️','🏍️','🏍️','🏍️']:['🚗','🚙','🚗','🚙'];
  layer.innerHTML=icons.map(function(ic,i){return '<div class="vehicle-unit" data-i="'+i+'" style="position:absolute;font-size:22px;z-index:8;pointer-events:none;transform:translate(-50%,-50%)">'+ic+'</div>'}).join('');
  var units=Array.from(layer.querySelectorAll('.vehicle-unit'));
@@ -3190,6 +3223,7 @@ function startVehicleMission(buildingId){
   if(p<1&&!document.hidden)vehicleAnim=setTimeout(function(){tick(performance.now())},16);else setTimeout(function(){layer.innerHTML=''},1200);}
  if(vehicleAnim)clearTimeout(vehicleAnim);
  vehicleAnim=setTimeout(function(){tick(performance.now())},16);
+ return true;
 }
 async function dispatchMission(id){
  var j=await act('/api/dispatch',{building:id},'train');

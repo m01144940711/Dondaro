@@ -232,3 +232,141 @@ test("تزامن الإرسال والاستلام لا يكرر الخصم ول
   assert.equal(st.data.hospital_injured, 1, "مصاب واحد مرة واحدة");
   assert.equal(st.data.dispatch, null);
 });
+
+// --- مراجعة ChatGPT التالتة: بوابة صالحة أو خطأ + D1 حقيقي ---
+import { DatabaseSync } from "node:sqlite";
+
+// محاكاة دقيقة لـD1: قاعدة SQLite حقيقية بتنفذ SQL العامل نفسه حرفيًا
+// (بما فيه json_extract وON CONFLICT)، وكل Statement بيتنفذ ذريًا مرة
+// واحدة زي D1، فالتزامن بيحصل عند نقاط الـawait بس. ده مش FakeD1 بيقلد
+// المنطق يدويًا؛ نجاحه يثبت سلوك SQL الفعلي على محرك SQLite اللي D1 مبني عليه.
+class SqliteD1 {
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    this.db.exec(
+      "CREATE TABLE players (token TEXT PRIMARY KEY, id TEXT, name TEXT, city TEXT," +
+      " level INTEGER, money INTEGER, prestige INTEGER, heat INTEGER, state TEXT, created INTEGER)"
+    );
+  }
+  prepare(sql) {
+    const db = this.db; let args = [];
+    const stmt = {
+      bind(...a) { args = a; return stmt; },
+      async run() {
+        const r = db.prepare(sql).run(...args);
+        return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
+      },
+      async first() { return db.prepare(sql).get(...args) || null; },
+      async all() { return { results: db.prepare(sql).all(...args) }; },
+    };
+    return stmt;
+  }
+  row(token) { return this.db.prepare("SELECT * FROM players WHERE token = ?").get(token); }
+}
+
+test("مسار غير صالح أو وجهة لا تُوصَل: null وخطأ، مش نقطة عشوائية", () => {
+  const { streetRoute, BUILDING_POLYGONS } = loadStreetSystem();
+  const palaceCenter = BUILDING_POLYGONS.palace.center;
+  // وجهة جوه مبنى: مفيش بوابة صالحة ليها
+  assert.equal(streetRoute("bikers", palaceCenter, false), null);
+  // مبنى بداية غير معروف / إحداثيات فاسدة / بره الخريطة
+  assert.equal(streetRoute("no-such-building", [18, 86.7], false), null);
+  assert.equal(streetRoute("bikers", [NaN, 50], false), null);
+  assert.equal(streetRoute("bikers", [150, 50], false), null);
+  assert.equal(streetRoute("bikers", null, false), null);
+  // شبكة شوارع فاضية = تعذر وصول كامل
+  const empty = loadStreetSystem();
+  empty.STREET_X.length = 0; empty.STREET_Y.length = 0;
+  assert.equal(empty.streetRoute("bikers", [18, 86.7], false), null);
+});
+
+test("validateStreetRoute يرفض القطر وعبور المباني ويقبل المسار الصالح", () => {
+  const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
+  const start = ui.indexOf("/* حركة المركبات:");
+  const end = ui.indexOf("async function dispatchMission");
+  const code = "var BUILDING_POLYGONS=" + polys + ";\n" + ui.slice(start, end) +
+    "\nreturn {streetRoute, streetGate, validateStreetRoute, BUILDING_POLYGONS};";
+  const { streetRoute, streetGate, validateStreetRoute, BUILDING_POLYGONS } = new Function(code)();
+  const from = BUILDING_POLYGONS.bikers.center, to = [18, 86.7];
+  const good = streetRoute("bikers", to, false);
+  assert.ok(good && validateStreetRoute(good, from, to, "bikers"));
+  // خط مباشر مائل من المبنى للوجهة: مرفوض
+  assert.equal(validateStreetRoute([from, to], from, to, "bikers"), false);
+  // مسار محوري لكنه يعدي جوه قصر الزعيم: مرفوض
+  const c = BUILDING_POLYGONS.palace.center;
+  assert.equal(validateStreetRoute([[c[0], 2], [c[0], 98.7]], [c[0], 2], [c[0], 98.7], null), false);
+  // بوابة لنقطة جوه مبنى من غير استثناء: null مش أول مرشح
+  assert.equal(streetGate(c, null), null);
+  // نقطة نهاية غلط أو بره الحدود: مرفوض
+  assert.equal(validateStreetRoute(good, from, [18, 90], "bikers"), false);
+});
+
+test("startVehicleMission يوقف الحركة ويظهر خطأ عند تعذر المسار", () => {
+  const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
+  const start = ui.indexOf("/* حركة المركبات:");
+  const end = ui.indexOf("async function dispatchMission");
+  const alerts = [];
+  const layer = { innerHTML: "مركبات قديمة", querySelectorAll: () => [] };
+  const code = "var BUILDING_POLYGONS=" + polys + ";\n" +
+    "var window={console:console};\n" + ui.slice(start, end) +
+    "\nreturn {startVehicleMission};";
+  const { startVehicleMission } = new Function("el", "alert", code)(
+    () => layer, (m) => alerts.push(m));
+  assert.equal(startVehicleMission("no-such-building"), false);
+  assert.equal(layer.innerHTML, "", "المركبات ما اترسمتش");
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /تعذر تحريك المركبات/);
+});
+
+test("حفظ D1 على SQLite حقيقي: تزامن بلا فقد ونسخة version دقيقة", async () => {
+  const env = { DONDARO_KV: new FakeKV(), DB: new SqliteD1() };
+  const reg = await call(env, "/api/register", { method: "POST", body: { name: "دون", city: "نابولي" } });
+  assert.equal(reg.status, 200, reg.text);
+  const token = reg.data.token;
+  const v0 = JSON.parse(env.DB.row(token).state)._v;
+  const [a, b] = await Promise.all([
+    call(env, "/api/upgrade", { method: "POST", token, body: { building: "palace" } }),
+    call(env, "/api/train", { method: "POST", token, body: { building: "bikers", count: 3 } }),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  // الصف الفعلي في SQLite: حفظ واحد بس نجح، و_v زادت مرة واحدة
+  let row = env.DB.row(token);
+  assert.equal(JSON.parse(row.state)._v, v0 + 1);
+  assert.equal(row.money, a.status === 200 ? 9500 : 9700);
+  const retry = a.status === 409
+    ? await call(env, "/api/upgrade", { method: "POST", token, body: { building: "palace" } })
+    : await call(env, "/api/train", { method: "POST", token, body: { building: "bikers", count: 3 } });
+  assert.equal(retry.status, 200, retry.text);
+  row = env.DB.row(token);
+  assert.equal(row.money, 9200);
+  assert.equal(JSON.parse(row.state)._v, v0 + 2);
+});
+
+test("إرسال واستلام المهمة على SQLite حقيقي بلا تكرار عند التزامن", async () => {
+  const env = { DONDARO_KV: new FakeKV(), DB: new SqliteD1() };
+  const reg = await call(env, "/api/register", { method: "POST", body: { name: "دون", city: "نابولي" } });
+  const token = reg.data.token;
+  await call(env, "/api/train", { method: "POST", token, body: { building: "bikers", count: 10 } });
+  const sends = await Promise.all([
+    call(env, "/api/dispatch", { method: "POST", token, body: { building: "bikers" } }),
+    call(env, "/api/dispatch", { method: "POST", token, body: { building: "bikers" } }),
+  ]);
+  assert.deepEqual(sends.map(r => r.status).sort(), [200, 409]);
+  // إنهاء المهمة في الصف الفعلي من غير تغيير _v
+  const row = env.DB.row(token);
+  const state = JSON.parse(row.state);
+  state.dispatch.ends_at = Math.floor(Date.now() / 1000) - 1;
+  env.DB.db.prepare("UPDATE players SET state = ? WHERE token = ?").run(JSON.stringify(state), token);
+  const moneyBefore = env.DB.row(token).money;
+  const claims = await Promise.all([
+    call(env, "/api/dispatch-claim", { method: "POST", token, body: {} }),
+    call(env, "/api/dispatch-claim", { method: "POST", token, body: {} }),
+  ]);
+  assert.deepEqual(claims.map(r => r.status).sort(), [200, 409]);
+  const finalRow = env.DB.row(token);
+  const finalState = JSON.parse(finalRow.state);
+  assert.equal(finalRow.money, moneyBefore + 400, "المكافأة مرة واحدة في القاعدة الفعلية");
+  assert.equal(finalState.troops["الدراجين"], 9);
+  assert.equal(finalState.hospital_injured, 1);
+  assert.equal(finalState.dispatch, null);
+});
