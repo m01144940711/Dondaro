@@ -1241,6 +1241,7 @@ async function handleAction(request, db, path) {
     const reward = 200 + s.dispatch.troops * 20;
     money += reward; prestige += 1;
     msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، والمصابين " + injured + " دخلوا المستشفى";
+    dialogue = { from: "نتيجة المهمة", reply: msg, effects: { money: reward, prestige: 1, injured } };
     s.dispatch = null;
   } else if (path === "/api/chapter-mission") {
     s.chapter = s.chapter || {}; s.chapter.claimed = s.chapter.claimed || [];
@@ -3023,7 +3024,11 @@ function fillBuilding(id){
  el('bTrain').textContent='▶️ بدء التدريب';
  el('bTrain').onclick=startTraining;
  if(trainable){var owned=(b.units||[]).reduce(function(n,u){return n+(u.owned||0)},0);var dsp=player.dispatch;
-  el('bApplicants').innerHTML+='<button class="gold-btn" type="button" style="width:100%;min-height:48px" '+(owned&&!dsp?'':'disabled ')+'onclick="dispatchMission(\\''+id+'\\')>⚔️ تنفيذ في مهمة'+(dsp?' — مهمة شغالة لحد '+new Date(dsp.ends_at*1000).toLocaleTimeString('en-US'):' ('+owned+' فرد جاهز)')+'</button>';}
+  var dspDone=dsp&&dsp.ends_at<=Math.floor(Date.now()/1000);
+  var dspBtn=dspDone
+   ? '<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="claimDispatch()">🏆 استلام نتيجة المهمة والمكافآت</button>'
+   : '<button class="gold-btn" type="button" style="width:100%;min-height:48px" '+(owned&&!dsp?'':'disabled ')+'onclick="dispatchMission(\\''+id+'\\')">⚔️ تنفيذ في مهمة'+(dsp?' — مهمة شغالة لحد '+new Date(dsp.ends_at*1000).toLocaleTimeString('en-US'):' ('+owned+' فرد جاهز)')+'</button>';
+  el('bApplicants').innerHTML+=dspBtn;}
  updateTrainTotal();
 }
 
@@ -3057,6 +3062,10 @@ function startVehicleMission(buildingId){
 async function dispatchMission(id){
  var j=await act('/api/dispatch',{building:id},'train');
  if(j){closePanels();startVehicleMission(id);}
+}
+async function claimDispatch(){
+ var j=await act('/api/dispatch-claim',{},'collect');
+ if(j){var d=j.dialogue||{};showResultScreen(d.from||'نتيجة المهمة',d.reply||j.message,d.effects||{},j.message,{type:'map'});}
 }
 async function payBribe(){
  if(!moneyCheck(1500,'الرشوة'))return;

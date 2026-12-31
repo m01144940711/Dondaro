@@ -46,13 +46,30 @@ test("تزامن الطلبات لا يفقد تحديثًا: واحد ينجح 
   const env={DONDARO_KV:new FakeKV(),DB:new FakeD1()};
   const reg=await call(env,"/api/register",{method:"POST",body:{name:"دون",city:"نابولي"}});
   const token=reg.data.token;
+  // قيم مختلفة عمدًا: ترقية القصر 500، تدريب 3 دراجين 300 — عشان نعرف مين كسب بالظبط
   const [a,b]=await Promise.all([
     call(env,"/api/upgrade",{method:"POST",token,body:{building:"palace"}}),
-    call(env,"/api/train",{method:"POST",token,body:{building:"bikers",count:5}}),
+    call(env,"/api/train",{method:"POST",token,body:{building:"bikers",count:3}}),
   ]);
   assert.deepEqual([a.status,b.status].sort(),[200,409]);
   const st=await call(env,"/api/state",{token});
-  assert.ok(st.data.money===9500||st.data.money===9500);
+  const palace=st.data.buildings.find(x=>x.id==="palace");
+  const bikers=st.data.buildings.find(x=>x.id==="bikers");
+  const trained=(bikers.units||[]).reduce((n,u)=>n+(u.owned||0),0);
+  if(a.status===200){ // الترقية كسبت: 10000-500=9500 وقصر 2 وبلا تدريب
+    assert.equal(st.data.money,9500); assert.equal(palace.level,2); assert.equal(trained,0);
+  }else{ // التدريب كسب: 10000-300=9700 و3 دراجين وقصر 1
+    assert.equal(st.data.money,9700); assert.equal(palace.level,1); assert.equal(trained,3);
+  }
+  // الخاسر يعيد المحاولة بعد التحديث فينجح، والمحصلة النهائية 10000-500-300=9200 بلا فقد
+  const retry=a.status===409
+    ? await call(env,"/api/upgrade",{method:"POST",token,body:{building:"palace"}})
+    : await call(env,"/api/train",{method:"POST",token,body:{building:"bikers",count:3}});
+  assert.equal(retry.status,200,retry.text);
+  const st2=await call(env,"/api/state",{token});
+  assert.equal(st2.data.money,9200);
+  assert.equal(st2.data.buildings.find(x=>x.id==="palace").level,2);
+  assert.equal((st2.data.buildings.find(x=>x.id==="bikers").units||[]).reduce((n,u)=>n+(u.owned||0),0),3);
 });
 test("قصر الزعيم لحد 50 وتنفيذ مهمة بعد التجنيد بلا تلقائي", async () => {
   const env={DONDARO_KV:new FakeKV(),DB:new FakeD1()};
@@ -75,4 +92,12 @@ test("صور الحوار ملائمة كاملة داخل الإطار بلا �
   assert.match(ui, /background-size:contain!important/);
   assert.match(ui, /\.cine-choices\{position:static!important/);
   assert.match(ui, /\.cine-bar\{position:relative!important/);
+});
+
+test("تركيب زر تنفيذ المهمة سليم وواجهة استلام النتيجة موجودة", () => {
+  assert.ok(ui.includes('onclick="dispatchMission(')); assert.ok(ui.includes("')\">⚔️ تنفيذ في مهمة"));
+  assert.ok(!ui.includes("dispatchMission(\\''+id+'\\')>"), "علامة تنصيص الزر مش مكسورة");
+  assert.match(ui, /استلام نتيجة المهمة والمكافآت/);
+  assert.match(ui, /async function claimDispatch\(\)[\s\S]*\/api\/dispatch-claim[\s\S]*showResultScreen/);
+  assert.match(wk, /effects: \{ money: reward, prestige: 1, injured \}/);
 });
