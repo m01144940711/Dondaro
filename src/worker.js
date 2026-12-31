@@ -789,7 +789,29 @@ function campCapacity(s) {
   return 300 + (((s.buildings || {}).bikers || 1) + ((s.buildings || {}).mercenaries || 1)) * 100;
 }
 function campUsed(s) {
-  return Object.values(s.troops || {}).reduce((n, v) => n + Math.max(0, v || 0), 0);
+  // القوات المرسلة في مهمة والمصابون في المستشفى لسه محسوبين على سعة
+  // المعسكر، عشان عودتهم ما تعديش السعة ولا يتدرب بديلهم مكانهم.
+  const available = Object.values(s.troops || {}).reduce((n, v) => n + Math.max(0, v || 0), 0);
+  const dispatched = s.dispatch ? Math.max(0, s.dispatch.troops || 0) : 0;
+  return available + dispatched + Math.max(0, s.hospital_injured || 0);
+}
+function splitInjured(units, injured) {
+  // توزيع المصابين على أنواع القوات تناسبيًا بأكبر باقي، حتمي وقابل للاختبار.
+  const total = Object.values(units).reduce((n, v) => n + v, 0);
+  const out = {};
+  if (!total || !injured) { for (const k of Object.keys(units)) out[k] = 0; return out; }
+  let assigned = 0;
+  const parts = Object.entries(units).map(([name, count]) => {
+    const exact = (injured * count) / total;
+    const base = Math.min(count, Math.floor(exact));
+    out[name] = base; assigned += base;
+    return { name, count, frac: exact - Math.floor(exact) };
+  }).sort((a, b) => b.frac - a.frac);
+  for (const p of parts) {
+    if (assigned >= injured) break;
+    if (out[p.name] < p.count) { out[p.name]++; assigned++; }
+  }
+  return out;
 }
 function missionProgress(s, m) {
   const ch = s.chapter || {};
@@ -993,6 +1015,7 @@ function pub(p) {
     troops: s.troops,
     dispatch: s.dispatch || null,
     hospital_injured: s.hospital_injured || 0,
+    hospital_units: s.hospital_units || {},
     camp_capacity: campCapacity(s),
     camp_used: campUsed(s),
     chapter: chapterView(s),
@@ -1227,20 +1250,52 @@ async function handleAction(request, db, path) {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b || !b.units.length) return errorJson("المهمة للدراجين والمرتزقة بس بعد التجنيد يا زعيم", 400);
     if (s.dispatch && s.dispatch.ends_at > Math.floor(Date.now() / 1000)) return errorJson("في مهمة شغالة بالفعل يا زعيم، استنى تخلص", 400);
-    const owned = b.units.reduce((n, u) => n + (s.troops[u.name] || 0), 0);
+    if (s.dispatch) return errorJson("في نتيجة مهمة خلصت ولسه ما استلمتهاش يا زعيم، استلمها الأول قبل مهمة جديدة", 400);
+    // توزيع أنواع القوات المشاركة محفوظ في سجل المهمة، والقوات تتخصم
+    // من المتاح فورًا فما ينفعش تستخدمها في مهمة تانية قبل عودتها.
+    const units = {};
+    for (const u of b.units) if ((s.troops[u.name] || 0) > 0) units[u.name] = s.troops[u.name];
+    const owned = Object.values(units).reduce((n, v) => n + v, 0);
     if (!owned) return errorJson("جنّد قوات الأول وبعدين دوس تنفيذ في مهمة يا زعيم", 400);
+    for (const [name, count] of Object.entries(units)) {
+      s.troops[name] -= count;
+      if (s.troops[name] <= 0) delete s.troops[name];
+    }
     const nowSec2 = Math.floor(Date.now() / 1000);
-    s.dispatch = { building: b.id, troops: owned, started_at: nowSec2, ends_at: nowSec2 + 300, outside: b.id === "mercenaries" };
+    s.dispatch = { building: b.id, troops: owned, units, started_at: nowSec2, ends_at: nowSec2 + 300, outside: b.id === "mercenaries" };
     s.xp += 10;
     msg = "القوات اتحركت من " + b.name + " في مهمة ⚔️ " + owned + " فرد، والنتيجة بعد 5 دقائق";
   } else if (path === "/api/dispatch-claim") {
     if (!s.dispatch) return errorJson("مفيش مهمة منفذة يا زعيم", 400);
     if (s.dispatch.ends_at > Math.floor(Date.now() / 1000)) return errorJson("المهمة لسه شغالة يا زعيم", 400);
-    const injured = Math.min(s.dispatch.troops, Math.max(0, Math.floor(s.dispatch.troops * 0.1)));
+    const dsp = s.dispatch;
+    // مهام قديمة قبل حفظ التوزيع: القوات ما اتخصمتش وقت الإرسال،
+    // فتتخصم هنا من المتاح بنفس التوزيع التناسبي قبل الإرجاع.
+    let units = dsp.units && typeof dsp.units === "object" ? { ...dsp.units } : null;
+    if (!units) {
+      const b = BUILDINGS.find((x) => x.id === dsp.building);
+      units = {};
+      let left = dsp.troops || 0;
+      for (const u of (b ? b.units : [])) {
+        const take = Math.min(left, s.troops[u.name] || 0);
+        if (take > 0) { units[u.name] = take; s.troops[u.name] -= take; if (s.troops[u.name] <= 0) delete s.troops[u.name]; left -= take; }
+      }
+    }
+    const total = Object.values(units).reduce((n, v) => n + v, 0);
+    const injured = Math.min(total, Math.max(0, Math.floor(total * 0.1)));
+    const injuredByType = splitInjured(units, injured);
+    s.hospital_units = s.hospital_units || {};
+    let returned = 0;
+    for (const [name, count] of Object.entries(units)) {
+      const hurt = injuredByType[name] || 0;
+      const back = count - hurt;
+      if (back > 0) { s.troops[name] = (s.troops[name] || 0) + back; returned += back; }
+      if (hurt > 0) s.hospital_units[name] = (s.hospital_units[name] || 0) + hurt;
+    }
     s.hospital_injured = (s.hospital_injured || 0) + injured;
-    const reward = 200 + s.dispatch.troops * 20;
+    const reward = 200 + total * 20;
     money += reward; prestige += 1;
-    msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، والمصابين " + injured + " دخلوا المستشفى";
+    msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، رجع " + returned + " فرد، والمصابين " + injured + " دخلوا المستشفى";
     dialogue = { from: "نتيجة المهمة", reply: msg, effects: { money: reward, prestige: 1, injured } };
     s.dispatch = null;
   } else if (path === "/api/chapter-mission") {
@@ -3032,20 +3087,97 @@ function fillBuilding(id){
  updateTrainTotal();
 }
 
-/* حركة المركبات: مسارات شوارع بنقاط وسيطة، خروج من المبنى لهدف داخل السور أو خارجه */
+/* حركة المركبات: شبكة شوارع فعلية بنقاط تقاطع — خروج من المبنى لأقرب
+   شارع، ثم سلوك الشوارع فقط (Dijkstra) لوجهة داخل السور أو خارجه،
+   من غير عبور أي مبنى. إحداثيات الشوارع من فجوات مضلعات المباني الـ24. */
 var vehicleAnim=null;
-function streetRoute(from,to,outside){
- var pts=[from];var midX=from[0]<50?31:67;
- pts.push([midX,from[1]]);pts.push([midX,to[1]]);pts.push(to);
- if(outside)pts.push([to[0],Math.min(99,to[1]+6)]);
- return pts;
+var STREET_X=[4.5,32.1,46.5,67.2,95];
+var STREET_Y=[2,15.35,25.45,37.85,49.7,61.8,73.7,86.7,98.7];
+function pointOnSegment(p,a,b){
+ var cross=(p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]);
+ if(Math.abs(cross)>1e-9)return false;
+ var dot=(p[0]-a[0])*(p[0]-b[0])+(p[1]-a[1])*(p[1]-b[1]);
+ return dot<=1e-9;
+}
+function pointInPolygonStrict(p,poly){
+ for(var i=0,j=poly.length-1;i<poly.length;j=i++)if(pointOnSegment(p,poly[j],poly[i]))return false;
+ var inside=false;
+ for(var a=0,b=poly.length-1;a<poly.length;b=a++){
+  var xi=poly[a][0],yi=poly[a][1],xj=poly[b][0],yj=poly[b][1];
+  if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))inside=!inside;
+ }
+ return inside;
+}
+function segmentCrossesPolygon(a,b,poly){
+ var steps=240;
+ for(var i=1;i<steps;i++){var t=i/steps;
+  if(pointInPolygonStrict([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],poly))return true;}
+ return false;
+}
+function segmentClearOfBuildings(a,b,exceptId){
+ for(var id in BUILDING_POLYGONS){
+  if(id===exceptId)continue;
+  if(segmentCrossesPolygon(a,b,BUILDING_POLYGONS[id].polygon))return false;
+ }
+ return true;
+}
+function streetGate(point,exceptId){
+ var cands=[];
+ STREET_X.forEach(function(x){cands.push([x,point[1]]);});
+ STREET_Y.forEach(function(y){cands.push([point[0],y]);});
+ cands.sort(function(p,q){return Math.hypot(p[0]-point[0],p[1]-point[1])-Math.hypot(q[0]-point[0],q[1]-point[1]);});
+ for(var i=0;i<cands.length;i++){
+  var g=cands[i],inside=false;
+  for(var id in BUILDING_POLYGONS)if(pointInPolygonStrict(g,BUILDING_POLYGONS[id].polygon)){inside=true;break;}
+  if(!inside&&segmentClearOfBuildings(point,g,exceptId))return g;
+ }
+ return cands[0];
+}
+function streetRoute(fromId,to,outside){
+ var origin=BUILDING_POLYGONS[fromId];
+ var from=origin?origin.center:fromId;
+ var startGate=streetGate(from,origin?fromId:null);
+ var endGate=streetGate(to,null);
+ var nodes=[];
+ STREET_X.forEach(function(x){STREET_Y.forEach(function(y){nodes.push([x,y]);});});
+ var startIdx=nodes.length;nodes.push(startGate);
+ var endIdx=nodes.length;nodes.push(endGate);
+ var adj=nodes.map(function(){return[];});
+ function link(i,j){
+  if(i===j)return;
+  var a=nodes[i],b=nodes[j];
+  if(a[0]!==b[0]&&a[1]!==b[1])return;
+  if(!segmentClearOfBuildings(a,b,null))return;
+  var d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  adj[i].push([j,d]);adj[j].push([i,d]);
+ }
+ for(var i=0;i<nodes.length;i++)for(var j=i+1;j<nodes.length;j++){
+  var a=nodes[i],b=nodes[j];
+  var adjacent=(a[0]===b[0]&&Math.abs(STREET_Y.indexOf(a[1])-STREET_Y.indexOf(b[1]))===1)||
+               (a[1]===b[1]&&Math.abs(STREET_X.indexOf(a[0])-STREET_X.indexOf(b[0]))===1);
+  var gateLink=(i>=startIdx||j>=startIdx)&&(a[0]===b[0]||a[1]===b[1]);
+  if(adjacent||gateLink)link(i,j);
+ }
+ var dist=nodes.map(function(){return Infinity;}),prev=nodes.map(function(){return -1;}),done={};
+ dist[startIdx]=0;
+ for(var iter=0;iter<nodes.length;iter++){
+  var u=-1,best=Infinity;
+  for(var k=0;k<nodes.length;k++)if(!done[k]&&dist[k]<best){best=dist[k];u=k;}
+  if(u<0)break;done[u]=true;if(u===endIdx)break;
+  adj[u].forEach(function(e){var nd=dist[u]+e[1];if(nd<dist[e[0]]){dist[e[0]]=nd;prev[e[0]]=u;}});
+ }
+ var path=[],cur=endIdx;
+ while(cur>=0){path.unshift(nodes[cur]);if(cur===startIdx)break;cur=prev[cur];}
+ var route=[from].concat(path).concat([to]),out=[];
+ route.forEach(function(p){var last=out[out.length-1];
+  if(!last||Math.abs(last[0]-p[0])>1e-9||Math.abs(last[1]-p[1])>1e-9)out.push(p);});
+ return out;
 }
 function startVehicleMission(buildingId){
  var layer=el('envoyLayer');if(!layer)return;
- var from=(BUILDING_POLYGONS[buildingId]||{}).center||[50,50];
  var outside=buildingId==='mercenaries';
- var to=outside?[82,92]:[18,88];
- var route=streetRoute(from,to,outside);
+ var to=outside?[97,98.7]:[18,86.7];
+ var route=streetRoute(buildingId,to,outside);
  var icons=buildingId==='bikers'?['🏍️','🏍️','🏍️','🏍️']:['🚗','🚙','🚗','🚙'];
  layer.innerHTML=icons.map(function(ic,i){return '<div class="vehicle-unit" data-i="'+i+'" style="position:absolute;font-size:22px;z-index:8;pointer-events:none;transform:translate(-50%,-50%)">'+ic+'</div>'}).join('');
  var units=Array.from(layer.querySelectorAll('.vehicle-unit'));

@@ -101,3 +101,134 @@ test("تركيب زر تنفيذ المهمة سليم وواجهة استلام
   assert.match(ui, /async function claimDispatch\(\)[\s\S]*\/api\/dispatch-claim[\s\S]*showResultScreen/);
   assert.match(wk, /effects: \{ money: reward, prestige: 1, injured \}/);
 });
+
+// --- مراجعة ChatGPT التانية: مسارات شوارع فعلية + قوات وإصابات ---
+function loadStreetSystem() {
+  const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
+  const start = ui.indexOf("/* حركة المركبات:");
+  const end = ui.indexOf("async function dispatchMission");
+  const code = "var BUILDING_POLYGONS=" + polys + ";\n" + ui.slice(start, end) +
+    "\nreturn {streetRoute, STREET_X, STREET_Y, BUILDING_POLYGONS};";
+  return new Function(code)();
+}
+function testPointInPolygon(p, poly) {
+  // تنفيذ مستقل في الاختبار: نقطة على الحد مش جوه.
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j], b = poly[i];
+    const cross = (p[0]-a[0])*(b[1]-a[1]) - (p[1]-a[1])*(b[0]-a[0]);
+    const dot = (p[0]-a[0])*(p[0]-b[0]) + (p[1]-a[1])*(p[1]-b[1]);
+    if (Math.abs(cross) < 1e-9 && dot <= 1e-9) return false;
+  }
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > p[1]) !== (yj > p[1])) && p[0] < (xj-xi)*(p[1]-yi)/(yj-yi)+xi) inside = !inside;
+  }
+  return inside;
+}
+function segmentHitsPolygon(a, b, poly) {
+  for (let i = 1; i < 400; i++) {
+    const t = i / 400;
+    if (testPointInPolygon([a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t], poly)) return true;
+  }
+  return false;
+}
+test("مسارات المركبات على شبكة الشوارع ولا تعبر أي مبنى", () => {
+  const { streetRoute, STREET_X, STREET_Y, BUILDING_POLYGONS } = loadStreetSystem();
+  const origins = ["bikers", "mercenaries", "garage", "palace", "port", "range"];
+  const dests = [[18, 86.7], [97, 98.7]]; // داخل السور وخارجه
+  for (const origin of origins) for (const dest of dests) {
+    const route = streetRoute(origin, dest, dest[0] > 95);
+    assert.ok(route.length >= 3, origin + " route too short");
+    assert.deepEqual(route[route.length - 1], dest);
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i-1], b = route[i];
+      // كل مقطع أفقي أو رأسي على شارع، مش خط مائل يخترق البلوكات
+      assert.ok(Math.abs(a[0]-b[0]) < 1e-9 || Math.abs(a[1]-b[1]) < 1e-9,
+        origin + " segment " + i + " not axis-aligned: " + a + "->" + b);
+      for (const [id, rec] of Object.entries(BUILDING_POLYGONS)) {
+        if (i === 1 && id === origin) continue; // الخروج من المبنى نفسه لأقرب شارع
+        assert.ok(!segmentHitsPolygon(a, b, rec.polygon),
+          origin + "->" + dest + " segment " + i + " crosses " + id);
+      }
+      // نقاط الشوارع الوسيطة على خطوط الشبكة الفعلية
+      if (i < route.length - 1) {
+        const p = route[i];
+        assert.ok(STREET_X.some(x => Math.abs(x-p[0]) < 1e-9) || STREET_Y.some(y => Math.abs(y-p[1]) < 1e-9),
+          origin + " waypoint off street grid: " + p);
+      }
+    }
+  }
+});
+function finishDispatch(env, token) {
+  const row = env.DB.rows.get(token);
+  const state = JSON.parse(row.state);
+  state.dispatch.ends_at = Math.floor(Date.now()/1000) - 1;
+  row.state = JSON.stringify(state);
+}
+test("القوات تتخصم عند الإرسال وترجع السليمة والمصاب للمستشفى", async () => {
+  const env = { DONDARO_KV: new FakeKV(), DB: new FakeD1() };
+  const reg = await call(env, "/api/register", { method: "POST", body: { name: "دون", city: "نابولي" } });
+  const token = reg.data.token;
+  await call(env, "/api/train", { method: "POST", token, body: { building: "bikers", units: { "الدراجين": 6, "دراجون هجوميون": 4 } } });
+  await call(env, "/api/train", { method: "POST", token, body: { building: "mercenaries", count: 5 } });
+  const dsp = await call(env, "/api/dispatch", { method: "POST", token, body: { building: "bikers" } });
+  assert.equal(dsp.status, 200, dsp.text);
+  assert.deepEqual(dsp.data.player.dispatch.units, { "الدراجين": 6, "دراجون هجوميون": 4 });
+  assert.equal(dsp.data.player.troops["الدراجين"] || 0, 0, "المرسلة مش متاحة");
+  assert.equal(dsp.data.player.troops["المرتزقة"], 5);
+  // ممنوع مهمة تانية والقوات المرسلة ما ترجعش قبل عودتها
+  const second = await call(env, "/api/dispatch", { method: "POST", token, body: { building: "mercenaries" } });
+  assert.equal(second.status, 400);
+  const earlyClaim = await call(env, "/api/dispatch-claim", { method: "POST", token, body: {} });
+  assert.equal(earlyClaim.status, 400);
+  finishDispatch(env, token);
+  // نتيجة منتهية لم تُستلم: ممنوع مهمة جديدة، والنتيجة ما تضيعش مع إجراء تاني
+  const blocked = await call(env, "/api/dispatch", { method: "POST", token, body: { building: "mercenaries" } });
+  assert.equal(blocked.status, 400);
+  await call(env, "/api/language", { method: "POST", token, body: { lang: "ar" } });
+  const st = await call(env, "/api/state", { token });
+  assert.ok(st.data.dispatch, "نتيجة المهمة المنتهية لسه محفوظة");
+  const moneyBefore = st.data.money;
+  const claim = await call(env, "/api/dispatch-claim", { method: "POST", token, body: {} });
+  assert.equal(claim.status, 200, claim.text);
+  assert.equal(claim.data.player.money, moneyBefore + 400); // 200 + 10*20
+  assert.equal(claim.data.player.troops["الدراجين"], 5); // مصاب واحد من النوع الأكبر
+  assert.equal(claim.data.player.troops["دراجون هجوميون"], 4);
+  assert.equal(claim.data.player.hospital_injured, 1);
+  assert.deepEqual(claim.data.player.hospital_units, { "الدراجين": 1 });
+  assert.equal(claim.data.player.dispatch, null);
+  // تكرار الاستلام مرفوض والمكافأة والخصم ما يتكرروش
+  const again = await call(env, "/api/dispatch-claim", { method: "POST", token, body: {} });
+  assert.equal(again.status, 400);
+  const st2 = await call(env, "/api/state", { token });
+  assert.equal(st2.data.money, moneyBefore + 400);
+  assert.equal(st2.data.hospital_injured, 1);
+  assert.equal(st2.data.troops["الدراجين"], 5);
+});
+test("تزامن الإرسال والاستلام لا يكرر الخصم ولا المكافأة", async () => {
+  const env = { DONDARO_KV: new FakeKV(), DB: new FakeD1() };
+  const reg = await call(env, "/api/register", { method: "POST", body: { name: "دون", city: "نابولي" } });
+  const token = reg.data.token;
+  await call(env, "/api/train", { method: "POST", token, body: { building: "bikers", count: 10 } });
+  const sends = await Promise.all([
+    call(env, "/api/dispatch", { method: "POST", token, body: { building: "bikers" } }),
+    call(env, "/api/dispatch", { method: "POST", token, body: { building: "bikers" } }),
+  ]);
+  assert.deepEqual(sends.map(r => r.status).sort(), [200, 409]);
+  let st = await call(env, "/api/state", { token });
+  assert.equal(st.data.dispatch.troops, 10);
+  assert.equal(st.data.troops["الدراجين"] || 0, 0, "اتخصمت مرة واحدة بس");
+  finishDispatch(env, token);
+  const moneyBefore = (await call(env, "/api/state", { token })).data.money;
+  const claims = await Promise.all([
+    call(env, "/api/dispatch-claim", { method: "POST", token, body: {} }),
+    call(env, "/api/dispatch-claim", { method: "POST", token, body: {} }),
+  ]);
+  assert.deepEqual(claims.map(r => r.status).sort(), [200, 409]);
+  st = await call(env, "/api/state", { token });
+  assert.equal(st.data.money, moneyBefore + 400, "المكافأة مرة واحدة");
+  assert.equal(st.data.troops["الدراجين"], 9, "رجع 9 مرة واحدة");
+  assert.equal(st.data.hospital_injured, 1, "مصاب واحد مرة واحدة");
+  assert.equal(st.data.dispatch, null);
+});
