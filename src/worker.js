@@ -4618,7 +4618,7 @@ export default {
 
     if (path === "/" || path === "/index.html") {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
-      const etag = '"dondaro-v46"';
+      const etag = '"dondaro-v47"';
       if (request.headers.get("If-None-Match") === etag) {
         return new Response(null, { status: 304, headers: { ETag: etag, "Cache-Control": "no-cache" } });
       }
@@ -4632,7 +4632,7 @@ export default {
       return json({
         ok: true,
         game: "DONDARO",
-        version: "cloudflare-v3.33-portrait-map-24-buildings",
+        version: "cloudflare-v3.34-chatgpt-review-fixes",
         storage: db ? "ok" : "missing",
       });
     }

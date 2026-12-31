@@ -435,7 +435,7 @@ test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلي�
     new Request("http://localhost/", { headers: { "If-None-Match": etag } }), env);
   assert.equal(again.status, 304);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v2.1 أحجام الأصول المضغوطة أصغر من v2", async () => {
@@ -1126,7 +1126,7 @@ test("v3.5 كل مسارات الحوار ترجع نتيجة كاملة وال�
   assert.match(page.text, /النتيجة: /);
   assert.match(page.text, /z-index:95/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 
@@ -1156,7 +1156,7 @@ test("v3.6 شاشة نتيجة عربية منفصلة وضبط شاشات وص�
   assert.match(page.text, /#mapImg,#mapTiles img\{filter:brightness\(1\.13\)/);
   assert.match(page.text, /#vignette\{background:none!important;box-shadow:none!important\}/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.7 approved daylight map, no-label-bg, daylight screens", async () => {
@@ -1211,7 +1211,7 @@ test("v3.10 الرسالة الخضراء 5 ثوانٍ فوق الشاشة ون�
   assert.match(page.text, /dialogueBusy\|\|pendingResult\|\|\(el\('resultOverlay'\)/); // toast لا يظهر فوق الحوار/النتيجة ولا يغطي ✕
   assert.match(page.text, /#msg\{[^}]*pointer-events:none/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.10 لوحة حوار ثابتة بلا قفزة ورسالة زعيم واحدة", async () => {
@@ -1224,7 +1224,7 @@ test("v3.10 لوحة حوار ثابتة بلا قفزة ورسالة زعيم �
   assert.equal((page.text.match(/retypeSend\(bossMsg/g) || []).length, 4);
   assert.doesNotMatch(page.text, /await typeSend\('(?:scenarioLog|charLog|challengeLog)',(?:d|dlg)\.boss\)/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.11 الحوار يفضل مفتوح بعد الرد و✕ للنتيجة ثم للشاشة اللي وراها", async () => {
@@ -1245,7 +1245,7 @@ test("v3.11 الحوار يفضل مفتوح بعد الرد و✕ للنتيج�
   assert.match(page.text, /if\(dialogueBusy\|\|pendingResult\|\|/); // لا تغطي ✕ أثناء الحوار/النتيجة
   assert.doesNotMatch(page.text, /setTimeout\(closeResult/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.11 كتابة الحوار غامقة واضحة بخط أكبر وتباين عالٍ", async () => {
@@ -1280,7 +1280,7 @@ test("v3.12 سحب الخريطة كامل لحواف السور بلا فراغ
   assert.match(page.text, /mapTY=sh<=r\.height\?\(r\.height-sh\)\/2:Math\.min\(my,Math\.max\(r\.height-sh-my,mapTY\)\)/);
   assert.match(page.text, /map-v333-lo/); assert.doesNotMatch(page.text, /mapSurround|map-wide/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.13 وشوش الشخصيات كاملة بلا قص ولا تمديد", async () => {
@@ -1290,7 +1290,7 @@ test("v3.13 وشوش الشخصيات كاملة بلا قص ولا تمديد",
   assert.doesNotMatch(page.text, /background-size:cover;background-position:center top/);
   assert.match(page.text, /\.dlg-hero\{background-size:500% auto/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.14 موسع 60+7 فروع شرطية بشروط فعلية ومرة واحدة", async () => {
@@ -1319,7 +1319,7 @@ test("v3.14 موسع 60+7 فروع شرطية بشروط فعلية ومرة و�
   assert.equal(st.data.level_dialogue.id, "branch-3");
   assert.equal(st.data.level_dialogue.condition, "heat>=70");
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.17 اختيار واحد بس والباقي يختفي فورًا في كل مسارات الحوار", async () => {
@@ -1331,7 +1331,7 @@ test("v3.17 اختيار واحد بس والباقي يختفي فورًا في
   assert.doesNotMatch(page.text, /decision-btn'\)\.forEach\(function\(b\)\{b\.disabled=false\}\)/); // لا إعادة تفعيل بعد خطأ/تهدئة
   assert.match(page.text, /querySelectorAll\('\.dlg-choose'\)/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.18 صور الحوار ملائمة: بورتريه معقول ووش كامل بلا تكبير مقصوص", async () => {
@@ -1339,7 +1339,7 @@ test("v3.18 صور الحوار ملائمة: بورتريه معقول ووش �
   assert.match(page.text, /\.dlg-hero\{width:min\(112px,30vw\);height:auto;aspect-ratio:1\/2;margin-inline:auto;background-size:500% auto/);
   assert.match(page.text, /@media \(max-height:620px\)\{\.dlg-hero\{width:min\(84px,26vw\);height:auto\}\}/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.19 نص كريمي واضح على كل المربعات الحمرا والغامقة", async () => {
@@ -1349,7 +1349,7 @@ test("v3.19 نص كريمي واضح على كل المربعات الحمرا �
   assert.match(page.text, /\.applicant-card \.char-name[^{]*\{color:#ffd968\}/);
   assert.match(page.text, /\.applicant-actions \.gold-btn\{[^}]*color:#fff3d6/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.20 تصميم المباني والحوار المعتمد أسود دهبي أحمر بكتابة كريمي", async () => {
@@ -1358,7 +1358,7 @@ test("v3.20 تصميم المباني والحوار المعتمد أسود د�
   assert.match(page.text, /\.panel \.info-line\{color:#ffe9a8\}/);
   assert.match(page.text, /\.char-face,\.dlg-hero\{border:2px solid #f5c542;border-radius:90px 90px 16px 16px/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.21 ضبط شامل: بورتريه وش كامل ومساحات وأزرار داخل الشاشة", async () => {
@@ -1367,7 +1367,7 @@ test("v3.21 ضبط شامل: بورتريه وش كامل ومساحات وأز�
   assert.match(page.text, /\.char-face\{aspect-ratio:1\/2\}/);
   assert.match(page.text, /\.panel-scroll,#listBody\{overflow-y:auto;overflow-x:hidden;min-height:0\}/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.22 خريطة كاملة بلا فراغ بني: امتداد محيطي وتوسيع", async () => {
@@ -1378,7 +1378,7 @@ test("v3.22 خريطة كاملة بلا فراغ بني: امتداد محيط�
   assert.doesNotMatch(page.text, /blur\(10px\)/);
   assert.match(page.text, /mapWorldW=Math\.max\(r\.width,r\.height\*1152\/2048\);mapWorldH=mapWorldW\*2048\/1152/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.23 درجات قوات T1-T4 بمسمياتنا مقفولة بقفل وسعة معسكر", async () => {
@@ -1444,7 +1444,7 @@ test("v3.23 حوار سينمائي وكاميرا أقرب وتطير وأشخ�
   assert.match(page.text, /people3d/);
   assert.match(page.text, /citizen-male\.glb/);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 test("v3.24 زوم افتراضي وحوار كامل واستلام مكافأة من الشريط", async () => {
@@ -1575,7 +1575,7 @@ test("v3.27 خريطة isometric نظيفة وطبقة مشي وأهداف عش�
   const img = await worker.fetch(new Request("http://localhost/img/map-v333-lo.webp"), env);
   assert.equal(img.status, 200);
   const health = await call(env, "/api/health");
-  assert.equal(health.data.version, "cloudflare-v3.33-portrait-map-24-buildings");
+  assert.equal(health.data.version, "cloudflare-v3.34-chatgpt-review-fixes");
 });
 
 
