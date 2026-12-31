@@ -177,15 +177,31 @@ def validate(a, b):
         sum(1 for v in vals if v > 0.15) / len(vals), 3)
 
 CONF_MIN = 0.18
+
+
+def false_vertical_road(vr):
+    """طريق رأسي مركزه خارج ممر الفجوة بين القطع ليس شارعًا.
+
+    خط x=47.4: ممره [46.2, 46.8] فجوة ضيقة في بعض الصفوف فقط،
+    وذروة الأسفلت وقعت خارجه عند 47.4 داخل قطع المباني العريضة
+    (القصر/البنك/الورشة/السجن...)، فكانت المركبات تظهر فوق
+    المباني والنافورة. الطرق الرأسية الحقيقية (8.4/32.1/66.5/94.8)
+    مراكزها داخل ممراتها أو على حدها."""
+    lo, hi = vr["corridor"]
+    return vr["center"] < lo - 0.5 or vr["center"] > hi + 0.5
+
+
 for vr in v_roads:
     ys_sorted = sorted(h["center"] for h in h_roads)
     for y1, y2 in zip(ys_sorted, ys_sorted[1:]):
         mean, cover = validate([vr["center"], y1], [vr["center"], y2])
+        false_road = false_vertical_road(vr)
         segments.append({
             "a": [vr["center"], y1], "b": [vr["center"], y2],
             # العرض موحّد بوحدة % من عرض الخريطة
             "width": vr["width"], "mean_score": mean, "coverage": cover,
-            "valid": mean >= CONF_MIN,
+            "valid": mean >= CONF_MIN and not false_road,
+            "false_vertical_road": false_road,
         })
 for hr in h_roads:
     xs_sorted = sorted(v["center"] for v in v_roads)
