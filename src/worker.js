@@ -2211,9 +2211,9 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/(card|hero)-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v34[01]\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
-    key = "img:" + path.slice(5, -5);
+    key = "img:" + path.slice(5, -5).replace(/-v342$/, "-v341");
     type = "image/webp";
   } else {
     const m = /^\/img\/([a-z]+)\.webp$/.exec(path);
@@ -3334,6 +3334,32 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 #buildingOverlay .applicant-card .info-line,#buildingOverlay .applicant-card .speech{color:#2a1c05!important}
 #buildingOverlay>.panel>.panel-scroll>.info-line,#bApplicants>.info-line{color:#fff6dd!important}
 button:not(:disabled){pointer-events:auto!important}
+
+/* مراجعة شاملة 2026-12-31: سبب جذري واحد لكل الشاشات */
+.ratio{direction:ltr!important;unicode-bidi:isolate!important;display:inline-block!important;white-space:nowrap}
+.dlg-prestige{direction:rtl}
+.dlg-bar{direction:ltr!important}
+.dlg-bar i{margin-left:0!important;margin-right:auto!important}
+.overlay .panel{display:flex!important;flex-direction:column!important;overflow:hidden!important;max-height:92dvh!important}
+.panel-head{flex:none!important;position:relative!important;top:auto!important;z-index:5!important}
+.panel-scroll,#listBody{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain!important;scroll-padding-top:12px!important;padding-top:10px!important}
+.panel-actions{flex:none!important;position:relative!important;bottom:auto!important;z-index:5!important}
+.inline-msg{position:relative;z-index:4;margin:0 0 10px;padding:9px 11px;border-radius:12px;background:linear-gradient(180deg,#102b16,#071a0d);border:1.5px solid #7ee2a0;color:#eaffef;font-weight:900;line-height:1.65;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.inline-msg.err{background:linear-gradient(180deg,#3a0d14,#1d0509);border-color:#ff9a9a;color:#ffe3e3}
+#msg{z-index:40!important}
+#moneyPopup{z-index:90!important}
+.char-face,.char-card .cf,.gang-portrait,.approved-char-face,.approved-dialogue-hero,.dlg-hero,.dlg-avatar,.cine-char,#scenarioOverlay .char-face,#buildingOverlay #bFace{background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important}
+.applicant-card .char-face,.gang-portrait[style*="faces"]{background-size:500% auto!important;background-position:var(--face-x,50%) 0!important}
+.item-card img,#logoBox img,#loginPanel img,.police-img,.vehicle-sprite img{object-fit:contain!important;object-position:center!important}
+.item-card img{aspect-ratio:1/1!important;background:#05051f!important}
+.speech,.info-line,.chat-msg,.decision-btn,.list-row,.unit-row,.mission-banner,.camp-line,.tier-card,.skill-option,.applicant-card,.item-card{overflow-wrap:break-word}
+.applicant-card,.item-card,.skill-tree,.skill-option,.tier-card,.camp-line,.cine-paper{color:#2a1c05!important}
+.applicant-card .info-line,.item-card .info-line,.skill-tree .info-line,.skill-option .info-line,.tier-card .info-line,.camp-line .info-line,.cine-paper .info-line{color:#3a2705!important}
+.applicant-card small,.item-card small,.skill-option small,.tier-card small,.camp-line small{color:#4a3608!important}
+button{min-height:44px}
+button:focus-visible{outline:3px solid #fff!important;outline-offset:2px!important}
+button:disabled{opacity:.62!important}
+@media (max-width:380px){.overlay{padding:6px}.panel{width:96vw!important;padding:10px}.panel-head{margin:-10px -10px 6px}.decision-btn{min-height:52px}}
 </style>
 </head>
 <body>
@@ -3522,55 +3548,55 @@ button:not(:disabled){pointer-events:auto!important}
 var CITY="فيرونا نوار"; /* مدينة واحدة فقط */
 /* مواضع المباني على الخريطة المتصلة (٪) + مسؤول كل مبنى وحواره */
 var SPOTS={
- palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/hero-don-v341.webp?v=341",char:"الزعيم دون أدريان",
+ palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/hero-don-v342.webp?v=342",char:"الزعيم دون أدريان",
   say:["القصر ده قلب العيلة يا زعيم. الحراس بيقدموا على وظيفة هنا، وانت تقبل أو ترفض.",
        "القصر كبر وبقى يخوّف المنافسين. طلبات توظيف الحراس بتجيلك كل فترة.",
        "ده عرشك الحقيقي. اختار حراسك بنفسك من المتقدمين، ومفيش حد يقرب من السور."]},
- training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/hero-don-v341.webp?v=341",char:"الزعيم دون أدريان",
+ training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/hero-don-v342.webp?v=342",char:"الزعيم دون أدريان",
   say:["منزل العائلة بيجمع الشخصيات الفريدة كلها يا زعيم، كروت بس ومفيش تجنيد هنا.",
        "دوس على صورة أي شخصية وافتح كارتها: مكافأة وترقية ومهمة خاصة وحوار.",
        "العيلة كلها تحت سقف واحد. التجنيد بأعداد للدراجين والمرتزقة بس."]},
- bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/hero-roco-v341.webp?v=341",char:"روكو — زعيم الدراجين",
+ bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/hero-roco-v342.webp?v=342",char:"روكو — زعيم الدراجين",
   say:["الموتوسيكلات جاهزة والدراجين مستنيين إشارتك يا زعيم. نتحرك إمتى؟",
        "الدراجين بقوا أسطورة الشوارع. أي حد يشوفنا يوسّع الطريق.",
        "أسطول دراجين كامل تحت أمرك. المدينة كلها سامعة صوتنا."]},
- mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/hero-victor-v341.webp?v=341",char:"فيكتور الذئب — قائد المرتزقة",
+ mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/hero-victor-v342.webp?v=342",char:"فيكتور الذئب — قائد المرتزقة",
   say:["المرتزقة ما يعرفوش غير الفلوس والتنفيذ يا زعيم. ادفع وننفذ.",
        "عقودنا زادت وسمعتنا سبقتنا. اختار العدد وسيب الباقي علينا.",
        "جيش خاص كامل في خدمتك. الأوامر بس يا زعيم."]},
- hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/hero-sofia-v341.webp?v=341",char:"الدكتورة صوفيا",
+ hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/hero-sofia-v342.webp?v=342",char:"الدكتورة صوفيا",
   say:["المستشفى جاهزة تستقبل رجالتك يا زعيم، وأنا وكلارا شخصيات فريدة بكروتنا.",
        "طوّرنا الأقسام وبقى عندنا فريق إنقاذ سريع. رجالتك في أمان هنا.",
        "ده مستشفى ميداني متكامل. مهما حصل في الشارع، إحنا نرجّع رجالتك واقفين."]},
- garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/hero-cairo-v341.webp?v=341",char:"كايرو — سائق الهروب",
+ garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/hero-cairo-v342.webp?v=342",char:"كايرو — سائق الهروب",
   say:["العربيات متظبطة والمحركات سخنة يا زعيم. أنا سائق الهروب الوحيد، مفيش تجنيد سائقين.",
        "المرآب بقى ورشة وحوش. مفيش عربية شرطة تقدر تلحقنا.",
        "خرائط سرية لكل أزقة المدينة. اختفاء في ثواني يا زعيم."]},
- range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/hero-anastasia-v341.webp?v=341",char:"أناستازيا — مدربة القناصة",
+ range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/hero-anastasia-v342.webp?v=342",char:"أناستازيا — مدربة القناصة",
   say:["القناصة بيقدموا على وظيفة هنا يا زعيم، وانت تقبل أو ترفض كل متقدم.",
        "ميدان الرماية اتوسع. المتقدم الجديد بييجي كل فترة، اختار الأقوى.",
        "فريق قناصة أسطوري بيتبنى باختيارك. أي هدف في المدينة تحت عينينا."]},
- tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/hero-zero-v341.webp?v=341",char:"زيرو — الهاكر، برج الاتصالات",
+ tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/hero-zero-v342.webp?v=342",char:"زيرو — الهاكر، برج الاتصالات",
   say:["أنا سامع كل حاجة في المدينة يا زعيم. مشغلو الاتصالات والهاكر بيقدموا على وظيفة هنا.",
        "البرج بقى أقوى والإشارة واصلة لكل حي. اقبل المتقدمين الأكفاء بس.",
        "إحنا عين المدينة اللي ما بتنامش. كل سر عندنا قبل ما يحصل."]},
- casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/hero-valeria-v341.webp?v=341",char:"فاليريا — مديرة الكازينو",
+ casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/hero-valeria-v342.webp?v=342",char:"فاليريا — مديرة الكازينو",
   say:["الكازينو بيكسب كل ليلة يا زعيم، والزباين بيحبوا المكان. الدخل بينضاف تلقائيًا لعداد الدخل.",
        "ليالي الكازينو بقت حديث المدينة. طوّر المكان والدخل هيتضاعف.",
        "ده قصر قمار يليق باسمك. الفلوس بتجري هنا زي النهر."]},
- bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/hero-marco-v341.webp?v=341",char:"ماركو — مدير البنك",
+ bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/hero-marco-v342.webp?v=342",char:"ماركو — مدير البنك",
   say:["خزنة البنك في أمان يا زعيم، والدخل بينضاف تلقائيًا لعداد الدخل.",
        "البنك كبر وبقى واجهة محترمة لفلوس العيلة. محدش يسأل ومحدش يعرف.",
        "إمبراطورية مالية كاملة تحت إيدك. الأرقام بتتكلم لوحدها."]} ,
- port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/hero-fini-v341.webp?v=341",char:"فيني — مسؤول الميناء",
+ port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/hero-fini-v342.webp?v=342",char:"فيني — مسؤول الميناء",
   say:["الميناء على البحر يا زعيم، وحراس الميناء بيقدموا على وظيفة هنا.",
        "حركة الميناء زادت. اقبل حراس أرصفة يقظين وطوّر الميناء والدخل هيعلى.",
        "ميناء كامل بأرصفة وسفن شحن. البحر بقى طريقنا السري للثروة."]},
- police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/hero-diego-v341.webp?v=341",char:"الضابط دييجو — قسم الشرطة",
+ police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/hero-diego-v342.webp?v=342",char:"الضابط دييجو — قسم الشرطة",
   say:["أنا عيني على حرارة الشرطة يا زعيم. هدّي اللعب والحرارة تنزل.",
        "الحرارة عليت والقيادة مركزة معاك. هدّي اللعب واختفى كام يوم.",
        "المدينة هادية تحت عيني. كمّل شغلك من غير صوت، وأنا أغطي عليك."]},
- court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/hero-volkov-v341.webp?v=341",char:"القاضي فولكوف — المحكمة",
+ court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/hero-volkov-v342.webp?v=342",char:"القاضي فولكوف — المحكمة",
   say:["ملفات رجالتك على مكتبي يا زعيم. العبها قانوني تكسب.",
        "قضية جديدة ضد العيلة. المحامي جاهز ولا نوصل لاتفاق بره القاعة؟",
        "أحكامي عادلة لمن يحترم المحكمة. هيبتك هنا تساوي ذهبًا."]},
@@ -3627,8 +3653,10 @@ function lockDialogueChoices(actionsId){
 }
 function resetDialogueChoice(){dialogueChosen=false}
 dialogueReturn={type:'map'},resultReturn={type:'map'},charCardReturn={type:'map'};
-function hideMsg(){var m=el('msg');if(m){m.classList.remove('show');m.textContent=''}if(msgTimer){clearTimeout(msgTimer);msgTimer=null}}
-function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}var m=el('msg');if(msgTimer)clearTimeout(msgTimer);m.textContent=t||'';m.className=(err?'err ':'')+(t?'show':'');if(t)msgTimer=setTimeout(hideMsg,5000)}
+function ratio(a,b){return '<bdi class="ratio" dir="ltr">'+a+' / '+b+'</bdi>'}
+function resetPanelScroll(id){var o=el(id);if(!o)return;var box=o.querySelector('.panel-scroll,#listBody');if(box)box.scrollTop=0;var panel=o.querySelector('.panel');if(panel)panel.scrollTop=0}
+function hideMsg(){var m=el('msg');if(m){m.classList.remove('show');m.textContent=''}document.querySelectorAll('.inline-msg').forEach(function(x){x.remove()});if(msgTimer){clearTimeout(msgTimer);msgTimer=null}}
+function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}hideMsg();if(!t)return;var open=document.querySelector('.overlay.open:not(#loginOverlay)');var box=open?open.querySelector('.panel-scroll,#listBody'):null;if(box){var d=document.createElement('div');d.className='inline-msg'+(err?' err':'');d.setAttribute('role','status');d.textContent=t;box.insertBefore(d,box.firstChild);box.scrollTop=0;msgTimer=setTimeout(hideMsg,5000);return}var m=el('msg');m.textContent=t;m.className=(err?'err ':'')+'show';msgTimer=setTimeout(hideMsg,5000)}
 async function api(p,m,b){
  var r=await fetch(p,{method:m||'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(tok||'')},
   body:b?JSON.stringify(b):undefined});
@@ -3698,11 +3726,11 @@ function show(p){
  el('playerLine').textContent='الزعيم '+p.name+' — '+p.city;
  el('money').textContent=compactNum(p.money);el('money').parentElement.title='الفلوس: '+p.money.toLocaleString('en-US');
  el('gems').textContent=compactNum(p.gems==null?0:p.gems);
- el('prestige').textContent=p.prestige+' / 100';el('power').textContent=(p.power==null?10:p.power)+' / 100';updateChallengeBubble();
+ el('prestige').innerHTML=ratio(p.prestige,100);el('power').innerHTML=ratio(p.power==null?10:p.power,100);updateChallengeBubble();
  el('heat').textContent=p.heat;
- el('level').textContent=p.level+' / '+p.max_level;
+ el('level').innerHTML=ratio(p.level,p.max_level);
  el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
-  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.'+(p.google_linked?'<br>🔐 Google مربوط: '+esc(p.google_email||''):'<br>🔐 Google غير مربوط بعد');
+  +' • ⭐ خبرة '+(p.xp_next?ratio(p.xp||0,p.xp_next):(p.xp||0)+' (أعلى مستوى)')+' • 👑 هيبة '+ratio(p.prestige,100)+' • 💪 قوة '+ratio(p.power==null?10:p.power,100)+'<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.'+(p.google_linked?'<br>🔐 Google مربوط: '+esc(p.google_email||''):'<br>🔐 Google غير مربوط بعد');
  var glb=el('googleLinkBtn');if(glb)glb.textContent=p.google_linked?'🔓 إلغاء ربط Google':'🔐 ربط حساب Google';
  renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();startMusic(true);
  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
@@ -3758,7 +3786,7 @@ function appendResult(logId,effects,message){
  res.className='crown-result '+((pv.value<0||(e.power||0)<0)?'shake':'glow');
  res.setAttribute('role','status');
  res.innerHTML='👑 النتيجة: '+esc([part('هيبة',pv.value),part('قوة',e.power),part('دخل',e.money,true),part('حرارة الشرطة',e.heat),part('ولاء العيلة',e.loyalty)].join(' • '))
-  +'<small>'+esc(message||'اتحفظ القرار يا زعيم')+(pv.note?'<br>'+esc(pv.note):'')+'<br>هيبتك دلوقتي '+(player?player.prestige:0)+' / 100 • قوتك '+(player&&player.power!=null?player.power:10)+' / 100 • فلوسك '+(player?player.money.toLocaleString('en-US'):0)+' 💵 • حرارة الشرطة '+(player?player.heat:0)+' • ولاء العيلة '+(player?player.loyalty:0)+'</small>';
+  +'<small>'+esc(message||'اتحفظ القرار يا زعيم')+(pv.note?'<br>'+esc(pv.note):'')+'<br>هيبتك دلوقتي '+ratio(player?player.prestige:0,100)+' • قوتك '+ratio(player&&player.power!=null?player.power:10,100)+' • فلوسك '+(player?player.money.toLocaleString('en-US'):0)+' 💵 • حرارة الشرطة '+(player?player.heat:0)+' • ولاء العيلة '+(player?player.loyalty:0)+'</small>';
  log.appendChild(res);scrollLogInside(log);
 }
 function appendDialogueError(logId){
@@ -3803,11 +3831,11 @@ function showResultScreen(from,reply,effects,message,returnTo){
  function signed(v,money){v=Number(v||0);return (v>0?'+':'')+(money?v.toLocaleString('en-US'):v)}
  var pv=prestigeEffectView(e);
  var metrics=[
-  ['👑 الهيبة',signed(pv.value),(pv.note?pv.note+' • ':'')+'دلوقتي '+player.prestige+' / 100'],
+  ['👑 الهيبة',signed(pv.value),(pv.note?pv.note+' • ':'')+'دلوقتي '+ratio(player.prestige,100)],
   ['💵 الدخل',signed(e.money,true),'فلوسك '+player.money.toLocaleString('en-US')],
   ['🔥 حرارة الشرطة',signed(e.heat),'دلوقتي '+player.heat],
-  ['❤️ الولاء',signed(e.loyalty),'دلوقتي '+player.loyalty+' / 100'],
-  ['💪 القوة',signed(e.power),'دلوقتي '+(player.power==null?10:player.power)+' / 100'],
+  ['❤️ الولاء',signed(e.loyalty),'دلوقتي '+ratio(player.loyalty,100)],
+  ['💪 القوة',signed(e.power),'دلوقتي '+ratio(player.power==null?10:player.power,100)],
   ['💎 الجواهر',signed(e.gems),'رصيدك '+(player.gems==null?0:player.gems)+' جوهرة']
  ];
  el('resultReply').innerHTML='<b>'+esc(from||'النتيجة')+'</b>'+esc(reply||message||'اتحفظ القرار يا زعيم');
@@ -3816,7 +3844,7 @@ function showResultScreen(from,reply,effects,message,returnTo){
  }).join('');
  el('resultNote').textContent=message||'اتحفظ القرار يا زعيم';
  closePanelsSilent();hideMsg();
- el('resultOverlay').classList.add('open');syncPaused();sfx('collect');
+ el('resultOverlay').classList.add('open');resetPanelScroll('resultOverlay');syncPaused();sfx('collect');
 }
 
 /* رسالة نقص الفلوس داخل نفس الشاشة لمدة 3 ثوانٍ بالظبط ثم تختفي */
@@ -3869,7 +3897,7 @@ function closePanels(){
   document.querySelectorAll('.overlay').forEach(function(o){if(o.id!=='loginOverlay')o.classList.remove('open')});
  syncPaused();sfx('click');
 }
-function openPanel(id){closePanelsSilent();el(id).classList.add('open');syncPaused();sfx('click')}
+function openPanel(id){closePanelsSilent();el(id).classList.add('open');resetPanelScroll(id);syncPaused();sfx('click')}
 function closePanelsSilent(){
  document.querySelectorAll('.overlay').forEach(function(o){if(o.id!=='loginOverlay')o.classList.remove('open')});
 }
@@ -3878,7 +3906,7 @@ function openBuilding(id){
  localStorage.setItem('dondaro_finger_seen','1');flyToBuilding(id,2.0);
   currentBuilding=id;currentQty=10;
  fillBuilding(id);
- closePanelsSilent();el('buildingOverlay').classList.add('open');syncPaused();sfx('click');
+ closePanelsSilent();el('buildingOverlay').classList.add('open');resetPanelScroll('buildingOverlay');syncPaused();sfx('click');
 }
 function fillBuilding(id){
  var b=buildingById(id),s=SPOTS[id];if(!b||!s)return;
@@ -3890,7 +3918,7 @@ function fillBuilding(id){
  if(b.future&&b.locked){
   el('bChar').textContent='🔒 '+(s.label||b.name);
   el('bSpeech').textContent='المبنى ده يتفتح عند مستوى '+b.locked_until+' يا زعيم، وانت مستوى '+player.level+'. أول ما توصله يدخل نظام المهمات والتطوير.';
-  el('bInfo').innerHTML='👑 هيبة <b>'+player.prestige+' / 100</b> • ⭐ مستواك <b>'+player.level+'</b>';
+  el('bInfo').innerHTML='👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • ⭐ مستواك <b>'+player.level+'</b>';
   el('bChars').innerHTML='';el('bApplicants').innerHTML='<div class="locked-note">🔒 مقفول لحد مستوى '+b.locked_until+'<br>مفيش تطوير هنا دلوقتي، وتقدمك ودخلك زي ما هما.</div>';
   el('bUpgrade').classList.add('hidden');el('bUpgradeGems').classList.add('hidden');
   el('bTrainBox').classList.add('hidden');el('bTrain').classList.add('hidden');return;
@@ -3900,7 +3928,7 @@ function fillBuilding(id){
   el('bSpeech').textContent='المبنى اتفتح يا زعيم ودخل نظام المهمات المستمر. طوّره، وكل تطوير يفتح مهمة مرتبطة به.';
  }
  el('bUpgrade').classList.remove('hidden');el('bUpgradeGems').classList.remove('hidden');
- el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+player.prestige+' / 100</b> • 💪 قوة <b>'+(player.power==null?10:player.power)+' / 100</b><br>🌳 مهارات لحد رتبة <b>'+(b.skill_max_rank||1)+' / 5</b> — دوس شخصية لتطويرها.';
+ el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • 💪 قوة <b>'+ratio(player.power==null?10:player.power,100)+'</b><br>🌳 مهارات لحد رتبة <b>'+ratio(b.skill_max_rank||1,5)+'</b> — دوس شخصية لتطويرها.';
  var bMax=b.max_level||10;el('bUpgrade').disabled=b.level>=bMax;el('bUpgradeGems').disabled=b.level>=bMax;el('bUpgrade').textContent=b.level>=bMax?'👑 أعلى مستوى '+bMax+' لحد التحديث القادم':'⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+b.upgrade_cost.toLocaleString('en-US')+' 💵';
  el('bUpgrade').onclick=function(){upgradeBuilding(id)};
  el('bUpgradeGems').textContent='💎 سرّع التطوير بـ '+((b.level||1)*3)+' جوهرة (معاك '+(player.gems||0)+')';
@@ -3910,7 +3938,7 @@ function fillBuilding(id){
  var cm=currentMission();
  if(cm&&missionDest(cm)===id&&!cm.done&&cm.type!=='takeover'&&cm.type!=='decision'){
   var hint=cm.type==='building'?'طوّر المبنى من زر التطوير تحت.':cm.type==='linked'?(id==='bikers'||id==='mercenaries'?'نفّذ مهمة القوات من هنا واستلم نتيجتها.':b.future?'افتح رسالة مهمة من قائمة المهمات واحسم قرارها.':'دوس صورة شخصية من المبنى ونفّذ مهمتها الخاصة.'):cm.type==='troops'?'اكتب العدد قدام النوع ودوس بدء التدريب.':cm.type==='hired'?'اقبل طلبات التوظيف اللي تحت.':cm.type==='dialogues'?'دوس صورة أي شخصية وافتح حوارها.':'نفّذ المطلوب من الشاشة دي.';
-  el('bApplicants').innerHTML='<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+cm.progress+' / '+cm.target+')<br>'+hint+'</div>'+el('bApplicants').innerHTML;
+  el('bApplicants').innerHTML='<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+ratio(cm.progress,cm.target)+')<br>'+hint+'</div>'+el('bApplicants').innerHTML;
  }
  if(cm&&cm.building===id&&!cm.done&&(cm.type==='takeover'||cm.type==='decision')){
   el('bApplicants').innerHTML='<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="'+(cm.type==='takeover'?'startTakeover()':'startDecisionMission(\\''+cm.id+'\\')')+'">'+(cm.type==='takeover'?'⚔️ ابدأ الاستيلاء على مجمع الدراجين':'🎬 ابدأ مهمة: '+esc(cm.title))+'</button>'+el('bApplicants').innerHTML;
@@ -3925,7 +3953,7 @@ function fillBuilding(id){
  var trainable=!!(b.units&&b.units.length);
  el('bTrainBox').classList.toggle('hidden',!trainable);
  el('bTrain').classList.toggle('hidden',!trainable);
- var campHtml=trainable?'<div class="camp-line">🏕️ سعة المعسكر: <b>'+(player.camp_used||0)+' / '+(player.camp_capacity||500)+'</b> — طوّر نادي الدراجين ومجمع المرتزقة لتوسيع السعة وفتح درجات قوات أعلى</div>':'';
+ var campHtml=trainable?'<div class="camp-line">🏕️ سعة المعسكر: <b>'+ratio(player.camp_used||0,player.camp_capacity||500)+'</b> — طوّر نادي الدراجين ومجمع المرتزقة لتوسيع السعة وفتح درجات قوات أعلى</div>':'';
  el('unitRows').innerHTML=campHtml+[1,2,3,4].map(function(tier){
   var cards=(b.units||[]).filter(function(u){return (u.tier||1)===tier});
   if(!cards.length)return '';
@@ -4964,19 +4992,19 @@ async function decideApplicant(role,applicantId,decision){
 var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia','جابرييل':'gabriel','تاجر السلاح':'armsdealer'};
 /* مكان صورة الحكيم الجديدة جاهز: محمد يختار من نماذج رجل كبير شيك
    خفيف الدقن، وبعد اعتماده تتحط هنا '/img/wise.webp?v=30' وتترفع. */
-var WISE_FACE_IMG='/img/hero-wise-v341.webp?v=341';
+var WISE_FACE_IMG='/img/hero-wise-v342.webp?v=342';
 function openScenario(){
  if(!player)return;
  pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
   var sc=player.scenario;
  el('scTitle').textContent='📜 '+(sc.title||'مهمة جديدة');
- el('scFace').setAttribute('style','background-image:url(/img/card-'+(SC_FACES[sc.from]||'don')+'-v340.webp?v=340);background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f');
+ el('scFace').setAttribute('style','background-image:url(/img/hero-'+(SC_FACES[sc.from]||'don')+'-v342.webp?v=342);background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f');
  el('scFrom').textContent='رسالة من '+sc.from;
  el('scText').textContent=sc.text;el('scenarioLog').innerHTML='';
  el('scChoices').innerHTML=sc.choices.map(function(c,i){
   return '<button type="button" class="decision-btn'+(sc.choices.length%2&&i===sc.choices.length-1?' wide':'')+'" onclick="chooseScenario('+i+')">'+esc(c)+'</button>';
  }).join('');
- closePanelsSilent();el('scenarioOverlay').classList.add('open');syncPaused();sfx('scenario');
+ closePanelsSilent();el('scenarioOverlay').classList.add('open');resetPanelScroll('scenarioOverlay');syncPaused();sfx('scenario');
 }
 async function chooseScenario(i){
  if(dialogueBusy||pendingResult||dialogueChosen)return;
@@ -5003,35 +5031,35 @@ function openList(title,body,actions,scene){
  el('listTitle').textContent=title;
  el('listBody').innerHTML=body;
  el('listActions').innerHTML=actions||'';
- closePanelsSilent();el('listOverlay').classList.add('open');syncPaused();sfx('click');
+ closePanelsSilent();el('listOverlay').classList.add('open');resetPanelScroll('listOverlay');syncPaused();sfx('click');
 }
 
 /* منزل العائلة: كل الشخصيات بأسمائها الفعلية وصورها، والضغط على الصورة
    يفتح كارت الشخصية بصفاتها وزر منح مكافأة فعّال. */
 var FAMILY=[
- {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/hero-don-v341.webp?v=341'},
- {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/hero-roco-v341.webp?v=341'},
- {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/hero-victor-v341.webp?v=341'},
- {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/hero-sofia-v341.webp?v=341'},
- {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/hero-cairo-v341.webp?v=341'},
- {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/hero-anastasia-v341.webp?v=341'},
- {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/hero-zero-v341.webp?v=341'},
- {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/hero-valeria-v341.webp?v=341'},
- {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/hero-marco-v341.webp?v=341'},
- {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/hero-vivian-v341.webp?v=341'},
- {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/hero-clara-v341.webp?v=341'},
- {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/hero-fini-v341.webp?v=341'},
- {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/hero-bruno-v341.webp?v=341'},
- {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/hero-chef-v341.webp?v=341'},
- {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/hero-diego-v341.webp?v=341'},
- {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/hero-volkov-v341.webp?v=341'},
- {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/hero-lawyer-v341.webp?v=341'},
- {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/hero-giuseppe-v341.webp?v=341'},
- {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/hero-silvano-v341.webp?v=341'},
- {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/hero-renata-v341.webp?v=341'},
- {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/hero-wise-v341.webp?v=341'},
- {id:'gabriel',name:'جابرييل',prestige:3,face:[1,0],faceImg:'/img/hero-gabriel-v341.webp?v=341'},
- {id:'armsdealer',name:'تاجر السلاح',prestige:3,face:[1,3],faceImg:'/img/hero-armsdealer-v341.webp?v=341'}
+ {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/hero-don-v342.webp?v=342'},
+ {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/hero-roco-v342.webp?v=342'},
+ {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/hero-victor-v342.webp?v=342'},
+ {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/hero-sofia-v342.webp?v=342'},
+ {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/hero-cairo-v342.webp?v=342'},
+ {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/hero-anastasia-v342.webp?v=342'},
+ {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/hero-zero-v342.webp?v=342'},
+ {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/hero-valeria-v342.webp?v=342'},
+ {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/hero-marco-v342.webp?v=342'},
+ {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/hero-vivian-v342.webp?v=342'},
+ {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/hero-clara-v342.webp?v=342'},
+ {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/hero-fini-v342.webp?v=342'},
+ {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/hero-bruno-v342.webp?v=342'},
+ {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/hero-chef-v342.webp?v=342'},
+ {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/hero-diego-v342.webp?v=342'},
+ {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/hero-volkov-v342.webp?v=342'},
+ {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/hero-lawyer-v342.webp?v=342'},
+ {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/hero-giuseppe-v342.webp?v=342'},
+ {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/hero-silvano-v342.webp?v=342'},
+ {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/hero-renata-v342.webp?v=342'},
+ {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/hero-wise-v342.webp?v=342'},
+ {id:'gabriel',name:'جابرييل',prestige:3,face:[1,0],faceImg:'/img/hero-gabriel-v342.webp?v=342'},
+ {id:'armsdealer',name:'تاجر السلاح',prestige:3,face:[1,3],faceImg:'/img/hero-armsdealer-v342.webp?v=342'}
 ];
 /* شخصيات كل مبنى الخاصة به، ومنزل العائلة يجمع الكل */
 var BUILDING_CHARS={
@@ -5058,11 +5086,11 @@ function openCharCard(id){
  var n=(player.rewards&&player.rewards[c.id])||0;
  var lvl=(player.char_levels&&player.char_levels[c.id])||1;
  var body='<div class="char-row approved-char-row"><div class="char-face approved-char-face" role="img" aria-label="'+esc(c.name)+'" style="'+charFaceStyle(c)+'"></div>'
-  +'<div class="char-say"><div class="char-name">'+esc(c.name)+' <small>مستوى '+lvl+' / 10</small></div>'
+  +'<div class="char-say"><div class="char-name">'+esc(c.name)+' <small>مستوى '+ratio(lvl,10)+'</small></div>'
   +(c.id==='don'
     ? '<div class="info-line">دخل الزعيم بيزيد تلقائيًا في عداد الدخل فوق الشاشة الرئيسية</div>'
     : '<div class="info-line">مكافآت سابقة: <b>'+n+'</b></div>')
-  +'<div class="info-line">👑 هيبة <b>'+player.prestige+' / 100</b> • مساهمة <b>+'+((player.char_prestige&&player.char_prestige[c.id])||0)+'</b></div>'
+  +'<div class="info-line">👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • مساهمة <b>+'+((player.char_prestige&&player.char_prestige[c.id])||0)+'</b></div>'
   +'</div></div>'+skillTreeHtml(c);
  openList('👑 كارت '+c.name,body,
   (c.id==='don'?'':'<button class="decision-btn" type="button" onclick="grantReward(\\''+c.id+'\\')">🎁 منح مكافأة بـ 500 💵</button>')
@@ -5076,7 +5104,7 @@ function skillTreeHtml(c){
  if(!sk||!sk.options)return '';
  var pips='';for(var i=1;i<=5;i++)pips+=(i<=sk.rank?'★':'☆');
  var head='<div class="skill-tree"><h4>🌳 شجرة مهارات '+esc(c.name)+' <span class="skill-pips">'+pips+'</span></h4>'
-  +'<div class="info-line">اختار مهارة واحدة. مفتوحة لحد رتبة '+sk.max_rank_by_building+' / 5 مع تطوير المبنى.</div>'
+  +'<div class="info-line">اختار مهارة واحدة. مفتوحة لحد رتبة '+ratio(sk.max_rank_by_building,5)+' مع تطوير المبنى.</div>'
   +'<div class="skill-options">';
  var opts=sk.options.map(function(o){
   var selected=sk.branch===o.branch;
@@ -5150,7 +5178,7 @@ function dialogueScreen(c,d){
  var pct=Math.max(0,Math.min(100,player.prestige));
  var heroStyle=charFaceStyle(c);
  return '<div class="info-line">فيرونا نوار • مستوى '+player.level+' • حوار '+(d.step||1)+' من '+(d.total||6)+'</div>'
-  +'<div class="dlg-prestige"><span class="crown">👑</span><div class="dlg-bar"><i style="width:'+pct+'%"></i></div><b>'+player.prestige+' / 100</b></div>'
+  +'<div class="dlg-prestige"><span class="crown">👑</span><div class="dlg-bar" dir="ltr" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div><b>'+ratio(player.prestige,100)+'</b></div>'
   +'<div class="cine-stage approved-dialogue-stage"><div class="dlg-hero cine-char approved-dialogue-hero" role="img" aria-label="'+esc(d.from||c.name)+'" style="'+heroStyle+'"></div>'
   +'<div class="dlg-scene-emoji">'+(SCENE_EMOJI[d.scene||sceneForChar(c.id)]||'')+'</div>'
   +'<div class="cine-bar"><div class="cine-name">'+esc(d.from||c.name)+'</div>'
@@ -5213,8 +5241,8 @@ function openFamily(page){
  gangPage=Math.max(0,Math.min(pages-1,page||0));
  var slice=members.slice(gangPage*perPage,gangPage*perPage+perPage);
  var body='<div class="gang-head"><h4>👥 أفراد العصابة</h4><div class="gang-sub">كل الأعضاء '+members.length+' — العضو الجديد ينضم هنا تلقائيًا</div></div>'
-  +'<div class="gang-stats"><div class="gang-stat">💪 '+((player.power==null?10:player.power))+' / 100<small>قوة الزعيم</small></div>'
-  +'<div class="gang-stat">👑 '+player.prestige+' / 100<small>هيبة الزعيم</small></div>'
+  +'<div class="gang-stats"><div class="gang-stat">💪 '+ratio(player.power==null?10:player.power,100)+'<small>قوة الزعيم</small></div>'
+  +'<div class="gang-stat">👑 '+ratio(player.prestige,100)+'<small>هيبة الزعيم</small></div>'
   +'<div class="gang-stat">❤️ '+player.loyalty+'<small>ولاء العيلة</small></div></div>'
   +'<div class="gang-grid">'+slice.map(function(m){
     var click=m.type==='character'?'openCharCard(\\''+m.id+'\\')':'openGangMember(\\''+m.id+'\\')';
@@ -5251,7 +5279,7 @@ function openEvents(){
  if(!player)return;
  var sc=player.scenario;
  var body='<div class="list-row"><div class="rank">📜</div><div><b>'+esc(sc.title||'مهمة جديدة')+'</b><small>رسالة من '+esc(sc.from)+' مستنية قرارك</small></div><b>جديد</b></div>'
-  +(player.challenge&&player.challenge.available?'<div class="list-row"><div class="rank">⚔️</div><div><b>تحدي: '+esc(player.challenge.title)+'</b><small>'+esc(player.challenge.from)+' مستني قرارك — هيبتك '+player.prestige+' / 100</small></div><b>جديد</b></div>':'')
+  +(player.challenge&&player.challenge.available?'<div class="list-row"><div class="rank">⚔️</div><div><b>تحدي: '+esc(player.challenge.title)+'</b><small>'+esc(player.challenge.from)+' مستني قرارك — هيبتك '+ratio(player.prestige,100)+'</small></div><b>جديد</b></div>':'')
   +(player.level_dialogue&&!player.level_dialogue.completed?'<div class="list-row"><div class="rank">⭐</div><div><b>'+esc(player.level_dialogue.title)+'</b><small>'+esc(player.level_dialogue.from)+' مستني قرارك — حوار واحد لكل مستوى</small></div><b>جديد</b></div>':'')
   +'<div class="list-row"><div class="rank">🔥</div><div><b>حرارة الشرطة</b><small>'+(player.heat>=60?'الشرطة مركزة معاك، هدّي اللعب كام يوم':player.heat>=30?'الشرطة بدأت تلاحظك':'الوضع هادي والشرطة مش واخدة بالها')+'</small></div><b>'+player.heat+'</b></div>'
   +'<div class="list-row"><div class="rank">🤝</div><div><b>التحالفات</b><small>'+(player.alliances_unlocked?'مفتوحة، كوّن تحالفك':'تتفتح عند مستوى 35')+'</small></div><b>'+player.level+'/35</b></div>'
@@ -5264,7 +5292,7 @@ function openEvents(){
 function openShop(){
  if(!player)return;
  var cm=currentMission();
- var body=(cm&&missionDest(cm)==='shop'&&!cm.done?'<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+cm.progress+' / '+cm.target+')<br>اشتري مقتنى من اللي تحت وتخلص المهمة.</div>':'')
+ var body=(cm&&missionDest(cm)==='shop'&&!cm.done?'<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+ratio(cm.progress,cm.target)+')<br>اشتري مقتنى من اللي تحت وتخلص المهمة.</div>':'')
   +'<div class="list-row"><div class="rank">📝</div><div><b>توظيف الحراس والقوات</b><small>الحراس والقناصة وحراس الميناء ومشغلو الاتصالات والهاكر بيقدموا على وظيفة في مبانيهم، والدراجون والمرتزقة بيتجندوا بأعداد</small></div><b>قبول/رفض</b></div>'
 ;
  var actions='<button class="ghost-btn wide" type="button" onclick="closePanels()">🗺️ ارجع للخريطة</button>';
@@ -5317,7 +5345,7 @@ function openPossessions(){
  }else{
   body='<div class="items-grid">'+owned.map(function(it){
    return '<div class="item-card"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
-    +'<div class="it-body"><b>'+esc(it.name)+'</b> <small>مستوى '+it.level+' / 10</small><small>'+esc(it.desc)+'</small>'
+    +'<div class="it-body"><b>'+esc(it.name)+'</b> <small>مستوى '+ratio(it.level,10)+'</small><small>'+esc(it.desc)+'</small>'
     +(it.upgrade_cost
       ? '<small>التطوير لمستوى '+(it.level+1)+' بـ '+it.upgrade_cost.toLocaleString('en-US')+' 💵 • هيبة +'+it.upgrade_prestige+' بس</small>'
         +'<button class="gold-btn" type="button" onclick="upgradeItem(\\''+it.id+'\\')">⬆️ طوّر بـ '+it.upgrade_cost.toLocaleString('en-US')+'</button>'
@@ -5380,7 +5408,7 @@ function renderMissionBar(){
  if(!m){bar.classList.add('hidden');return}
  bar.classList.remove('hidden');
  el('missionBarText').innerHTML='<small>📜 '+esc(m.chapter_title||player.chapter.title)+' — مرحلة '+m.stage+' • '+esc(m.char||'')+'</small>'
-  +esc(m.title)+' ('+m.progress+' / '+m.target+')'+(m.done&&!m.claimed?' — خلصت! 🎁':'');
+  +esc(m.title)+' ('+ratio(m.progress,m.target)+')'+(m.done&&!m.claimed?' — خلصت! 🎁':'');
  var btn=el('missionBarBtn');
  if(btn){
   if(m.done&&!m.claimed){btn.textContent='🎁 استلم المكافأة';btn.onclick=function(){claimMission(m.id,true)}}
@@ -5422,7 +5450,7 @@ function openChapter(){
     :'<button class="gold-btn" type="button" onclick="goMissionById(\\''+m.id+'\\')">'+missionGoLabel(m)+'</button>';
    return head+'<div class="mission-row"><div class="rank">'+(m.main?'👑':m.claimed?'✅':'📜')+'</div><div><b>'+esc(m.title)+'</b>'
     +'<small>'+esc(m.desc||'')+'</small>'
-    +'<small>مرحلة '+m.stage+' — '+esc(m.difficulty)+' • '+esc(m.char||'')+' • التقدم '+m.progress+' / '+m.target+' • المكافأة '+m.reward.money.toLocaleString('en-US')+' 💵 + '+m.reward.gems+' 💎 + هيبة '+m.reward.prestige+' 👑</small></div>'+btn+'</div>';
+    +'<small>مرحلة '+m.stage+' — '+esc(m.difficulty)+' • '+esc(m.char||'')+' • التقدم '+ratio(m.progress,m.target)+' • المكافأة '+m.reward.money.toLocaleString('en-US')+' 💵 + '+m.reward.gems+' 💎 + هيبة '+m.reward.prestige+' 👑</small></div>'+btn+'</div>';
   }).join('')
   +((ch.upcoming_buildings&&ch.upcoming_buildings.length)?'<div class="info-line"><b>🔁 ترتيب المباني الجاي — أهمية + تأثير قرار + أضعف مبنى + تناوب عادل</b><br>كل مبنى مفتوح يدخل الدورة ولا يُنسى، والمقفول يدخل أول ما توصل مستواه.</div>'
     +ch.upcoming_buildings.map(function(x,i){return '<div class="mission-row"><div class="rank">'+(i+1)+'</div><div><b>'+esc(x.name)+' — مستوى '+x.target+'</b><small>أهمية '+x.importance+' • تأثير قرار '+x.ranking.decision_impact+' • أضعف مبنى '+x.ranking.weakest+' • تناوب '+x.ranking.rotation+' • مجموع '+x.ranking.total+'</small></div><b>جاي</b></div>'}).join(''):'')
@@ -6018,7 +6046,7 @@ function openChallenge(){
  pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
  var ch=player.challenge;
  if(!ch.available){setMsg('التحدي الجاي بعد '+Math.ceil(ch.next_in_seconds/60)+' دقيقة يا زعيم');return}
- var body='<div class="info-line">👑 هيبة الزعيم: <b>'+player.prestige+' / 100</b> (الحد الأدنى 10) — القرار الصح يرفعها والخطأ ينزلها بنسب صغيرة</div>'
+ var body='<div class="info-line">👑 هيبة الزعيم: <b>'+ratio(player.prestige,100)+'</b> (الحد الأدنى 10) — القرار الصح يرفعها والخطأ ينزلها بنسب صغيرة</div>'
   +'<div class="chat-log" id="challengeLog"><div class="chat-msg in"><b>'+esc(ch.from)+':</b> '+esc(ch.text)+'</div></div>';
  openList('⚔️ تحدي: '+ch.title,body,
   ch.choices.map(function(c,i){

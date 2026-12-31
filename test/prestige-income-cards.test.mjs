@@ -230,7 +230,7 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   const env = makeEnv();
   const page = await call(env, "/");
   const html = page.text;
-  const ids = [...html.matchAll(/faceImg:'\/img\/hero-([a-z]+)-v341\.webp\?v=341'/g)].map((m) => m[1]);
+  const ids = [...html.matchAll(/faceImg:'\/img\/hero-([a-z]+)-v342\.webp\?v=342'/g)].map((m) => m[1]);
   assert.equal(ids.length, 23);
   assert.equal(new Set(ids).size, 23);
   assert.deepEqual(ids, ["don","roco","victor","sofia","cairo","anastasia","zero","valeria","marco","vivian","clara","fini","bruno","chef","diego","volkov","lawyer","giuseppe","silvano","renata","wise","gabriel","armsdealer"]);
@@ -252,7 +252,16 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   assert.match(css, /\.decision-btn\{[\s\S]*background:linear-gradient\(180deg,#11115e,#05052a\)!important/);
   assert.match(html, /approved-dialogue-stage/);
   assert.match(html, /approved-char-row/);
-  assert.doesNotMatch(html, /faceImg:'\/img\/card-[a-z]+-v340/, "لا كارت كامل بنص مرسوم داخل الحوار");
+  assert.doesNotMatch(html, /\/img\/card-[a-z]+-v34[0-9]/, "لا كارت كامل بنص مرسوم في أي شاشة");
+  assert.match(html, /hero-'\+\(SC_FACES\[sc\.from\]\|\|'don'\)\+'-v342/, "السيناريو يستخدم Hero نظيفًا");
+  assert.match(html, /function ratio\(a,b\)[\s\S]*dir="ltr"/, "النسب الرقمية لا تنعكس في RTL");
+  assert.match(html, /\.dlg-bar\{direction:ltr!important\}/, "شريط الهيبة يمتلئ من الشمال");
+  assert.match(html, /class="dlg-bar" dir="ltr" role="progressbar"/);
+  assert.match(html, /\.inline-msg\{/, "تنبيه التطوير داخل اللوحة لا يغطي التوظيف");
+  assert.match(html, /box\.insertBefore\(d,box\.firstChild\);box\.scrollTop=0/);
+  assert.match(html, /resetPanelScroll\('buildingOverlay'\)/);
+  assert.match(html, /\.overlay \.panel\{display:flex!important;flex-direction:column!important;overflow:hidden!important/);
+  assert.match(html, /#msg\{z-index:40!important\}/);
   assert.match(css, /#buildingOverlay \.applicant-card \.info-line,#buildingOverlay \.applicant-card \.speech\{color:#2a1c05!important\}/,
     "نص التوظيف غامق واضح على الكريمي");
   assert.match(css, /\.panel-scroll,#listBody\{padding-top:10px!important/,
@@ -262,7 +271,7 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   for (const id of ids) {
     const bytes = new Uint8Array([82, 73, 70, 70, id.length]);
     await env.DONDARO_KV.put("img:hero-" + id + "-v341", bytes);
-    const img = await call(env, "/img/hero-" + id + "-v341.webp?v=340");
+    const img = await call(env, "/img/hero-" + id + "-v342.webp?v=342");
     assert.equal(img.status, 200, id);
   }
 
