@@ -1605,7 +1605,7 @@ test("زر موافق الذهبي الكبير في كل الحوارات وب�
 test("الكروت المعتمدة: 23 شخصية بصورة مستقلة والشيف بزي شيف", async () => {
   const r = await worker.fetch(new Request("https://x/"), { DONDARO_KV: new FakeKV(), DB: new FakeD1() });
   const html = await r.text();
-  const imgs = [...html.matchAll(/faceImg:'\/img\/card-([a-z]+)-v340\.webp/g)].map(m=>m[1]);
+  const imgs = [...html.matchAll(/faceImg:'\/img\/hero-([a-z]+)-v341\.webp/g)].map(m=>m[1]);
   assert.equal(imgs.length, 23);
   assert.equal(new Set(imgs).size, 23);
   assert.ok(imgs.includes("chef") && imgs.includes("sofia") && imgs.includes("clara") && imgs.includes("gabriel") && imgs.includes("armsdealer"));

@@ -985,6 +985,28 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
  .cine-bar .cine-text{font-size:15px!important;line-height:1.55!important}
 }
 
+
+/* إصلاح لقطات محمد 2026-12-31: Hero نظيف بلا نص مرسوم + تباين كامل */
+.char-card .cf,.gang-member .gang-portrait,.approved-char-face,.approved-dialogue-hero,
+#cineOverlay .cine-char,#scenarioOverlay .char-face,#buildingOverlay #bFace{
+ aspect-ratio:768/594!important;width:100%!important;height:auto!important;max-width:100%!important;max-height:46dvh!important;
+ background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;background-color:#05051f!important;
+}
+.panel-scroll,#listBody{padding-top:10px!important;scroll-padding-top:10px!important}
+#listOverlay .panel.dialogue-panel .info-line:first-child{margin-top:2px!important;padding-top:2px!important;line-height:1.75!important}
+.applicant-card,.item-card,.skill-tree,.skill-option,.tier-card,.camp-line,.cine-paper{
+ background:linear-gradient(180deg,#fffaf0,#fff6dd 60%,#f7e7bd)!important;color:#2a1c05!important;
+}
+.applicant-card .info-line,.item-card .info-line,.skill-tree .info-line,.skill-option .info-line,
+.tier-card .info-line,.camp-line .info-line,.cine-paper .info-line{color:#3a2705!important}
+.applicant-card .char-name,.item-card b,.skill-tree h4,.tier-card b,.camp-line b{color:#6b4700!important}
+.applicant-card small,.item-card small,.skill-option small,.tier-card small,.camp-line small{color:#4a3608!important}
+.applicant-card .speech,#buildingOverlay .speech,#scenarioOverlay .speech{
+ background:linear-gradient(180deg,#fffaf0,#fff6dd 60%,#f7e7bd)!important;color:#2a1c05!important;
+}
+#buildingOverlay .applicant-card .info-line,#buildingOverlay .applicant-card .speech{color:#2a1c05!important}
+#buildingOverlay>.panel>.panel-scroll>.info-line,#bApplicants>.info-line{color:#fff6dd!important}
+button:not(:disabled){pointer-events:auto!important}
 </style>
 </head>
 <body>
@@ -1173,55 +1195,55 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 var CITY="فيرونا نوار"; /* مدينة واحدة فقط */
 /* مواضع المباني على الخريطة المتصلة (٪) + مسؤول كل مبنى وحواره */
 var SPOTS={
- palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/card-don-v340.webp?v=340",char:"الزعيم دون أدريان",
+ palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/hero-don-v341.webp?v=341",char:"الزعيم دون أدريان",
   say:["القصر ده قلب العيلة يا زعيم. الحراس بيقدموا على وظيفة هنا، وانت تقبل أو ترفض.",
        "القصر كبر وبقى يخوّف المنافسين. طلبات توظيف الحراس بتجيلك كل فترة.",
        "ده عرشك الحقيقي. اختار حراسك بنفسك من المتقدمين، ومفيش حد يقرب من السور."]},
- training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/card-don-v340.webp?v=340",char:"الزعيم دون أدريان",
+ training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/hero-don-v341.webp?v=341",char:"الزعيم دون أدريان",
   say:["منزل العائلة بيجمع الشخصيات الفريدة كلها يا زعيم، كروت بس ومفيش تجنيد هنا.",
        "دوس على صورة أي شخصية وافتح كارتها: مكافأة وترقية ومهمة خاصة وحوار.",
        "العيلة كلها تحت سقف واحد. التجنيد بأعداد للدراجين والمرتزقة بس."]},
- bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/card-roco-v340.webp?v=340",char:"روكو — زعيم الدراجين",
+ bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/hero-roco-v341.webp?v=341",char:"روكو — زعيم الدراجين",
   say:["الموتوسيكلات جاهزة والدراجين مستنيين إشارتك يا زعيم. نتحرك إمتى؟",
        "الدراجين بقوا أسطورة الشوارع. أي حد يشوفنا يوسّع الطريق.",
        "أسطول دراجين كامل تحت أمرك. المدينة كلها سامعة صوتنا."]},
- mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/card-victor-v340.webp?v=340",char:"فيكتور الذئب — قائد المرتزقة",
+ mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/hero-victor-v341.webp?v=341",char:"فيكتور الذئب — قائد المرتزقة",
   say:["المرتزقة ما يعرفوش غير الفلوس والتنفيذ يا زعيم. ادفع وننفذ.",
        "عقودنا زادت وسمعتنا سبقتنا. اختار العدد وسيب الباقي علينا.",
        "جيش خاص كامل في خدمتك. الأوامر بس يا زعيم."]},
- hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/card-sofia-v340.webp?v=340",char:"الدكتورة صوفيا",
+ hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/hero-sofia-v341.webp?v=341",char:"الدكتورة صوفيا",
   say:["المستشفى جاهزة تستقبل رجالتك يا زعيم، وأنا وكلارا شخصيات فريدة بكروتنا.",
        "طوّرنا الأقسام وبقى عندنا فريق إنقاذ سريع. رجالتك في أمان هنا.",
        "ده مستشفى ميداني متكامل. مهما حصل في الشارع، إحنا نرجّع رجالتك واقفين."]},
- garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/card-cairo-v340.webp?v=340",char:"كايرو — سائق الهروب",
+ garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/hero-cairo-v341.webp?v=341",char:"كايرو — سائق الهروب",
   say:["العربيات متظبطة والمحركات سخنة يا زعيم. أنا سائق الهروب الوحيد، مفيش تجنيد سائقين.",
        "المرآب بقى ورشة وحوش. مفيش عربية شرطة تقدر تلحقنا.",
        "خرائط سرية لكل أزقة المدينة. اختفاء في ثواني يا زعيم."]},
- range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/card-anastasia-v340.webp?v=340",char:"أناستازيا — مدربة القناصة",
+ range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/hero-anastasia-v341.webp?v=341",char:"أناستازيا — مدربة القناصة",
   say:["القناصة بيقدموا على وظيفة هنا يا زعيم، وانت تقبل أو ترفض كل متقدم.",
        "ميدان الرماية اتوسع. المتقدم الجديد بييجي كل فترة، اختار الأقوى.",
        "فريق قناصة أسطوري بيتبنى باختيارك. أي هدف في المدينة تحت عينينا."]},
- tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/card-zero-v340.webp?v=340",char:"زيرو — الهاكر، برج الاتصالات",
+ tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/hero-zero-v341.webp?v=341",char:"زيرو — الهاكر، برج الاتصالات",
   say:["أنا سامع كل حاجة في المدينة يا زعيم. مشغلو الاتصالات والهاكر بيقدموا على وظيفة هنا.",
        "البرج بقى أقوى والإشارة واصلة لكل حي. اقبل المتقدمين الأكفاء بس.",
        "إحنا عين المدينة اللي ما بتنامش. كل سر عندنا قبل ما يحصل."]},
- casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/card-valeria-v340.webp?v=340",char:"فاليريا — مديرة الكازينو",
+ casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/hero-valeria-v341.webp?v=341",char:"فاليريا — مديرة الكازينو",
   say:["الكازينو بيكسب كل ليلة يا زعيم، والزباين بيحبوا المكان. الدخل بينضاف تلقائيًا لعداد الدخل.",
        "ليالي الكازينو بقت حديث المدينة. طوّر المكان والدخل هيتضاعف.",
        "ده قصر قمار يليق باسمك. الفلوس بتجري هنا زي النهر."]},
- bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/card-marco-v340.webp?v=340",char:"ماركو — مدير البنك",
+ bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/hero-marco-v341.webp?v=341",char:"ماركو — مدير البنك",
   say:["خزنة البنك في أمان يا زعيم، والدخل بينضاف تلقائيًا لعداد الدخل.",
        "البنك كبر وبقى واجهة محترمة لفلوس العيلة. محدش يسأل ومحدش يعرف.",
        "إمبراطورية مالية كاملة تحت إيدك. الأرقام بتتكلم لوحدها."]} ,
- port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/card-fini-v340.webp?v=340",char:"فيني — مسؤول الميناء",
+ port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/hero-fini-v341.webp?v=341",char:"فيني — مسؤول الميناء",
   say:["الميناء على البحر يا زعيم، وحراس الميناء بيقدموا على وظيفة هنا.",
        "حركة الميناء زادت. اقبل حراس أرصفة يقظين وطوّر الميناء والدخل هيعلى.",
        "ميناء كامل بأرصفة وسفن شحن. البحر بقى طريقنا السري للثروة."]},
- police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/card-diego-v340.webp?v=340",char:"الضابط دييجو — قسم الشرطة",
+ police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/hero-diego-v341.webp?v=341",char:"الضابط دييجو — قسم الشرطة",
   say:["أنا عيني على حرارة الشرطة يا زعيم. هدّي اللعب والحرارة تنزل.",
        "الحرارة عليت والقيادة مركزة معاك. هدّي اللعب واختفى كام يوم.",
        "المدينة هادية تحت عيني. كمّل شغلك من غير صوت، وأنا أغطي عليك."]},
- court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/card-volkov-v340.webp?v=340",char:"القاضي فولكوف — المحكمة",
+ court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/hero-volkov-v341.webp?v=341",char:"القاضي فولكوف — المحكمة",
   say:["ملفات رجالتك على مكتبي يا زعيم. العبها قانوني تكسب.",
        "قضية جديدة ضد العيلة. المحامي جاهز ولا نوصل لاتفاق بره القاعة؟",
        "أحكامي عادلة لمن يحترم المحكمة. هيبتك هنا تساوي ذهبًا."]},
@@ -1535,7 +1557,7 @@ function fillBuilding(id){
  var b=buildingById(id),s=SPOTS[id];if(!b||!s)return;
  var bp=document.querySelector('#buildingOverlay .panel');if(bp){bp.style.setProperty('--bgx',s.lx+'%');bp.style.setProperty('--bgy',s.ly+'%')}
  el('bTitle').textContent=(s.label||b.name)+(b.future&&b.locked?' — 🔒 مستوى '+b.locked_until:' — مستوى '+b.level);
- el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f'):faceStyle(s.face));
+ el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f'):faceStyle(s.face));
  el('bChar').textContent=s.char;
  el('bSpeech').textContent=s.say[Math.min(2,Math.floor((b.level-1)/3))];
  if(b.future&&b.locked){
@@ -2615,13 +2637,13 @@ async function decideApplicant(role,applicantId,decision){
 var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia','جابرييل':'gabriel','تاجر السلاح':'armsdealer'};
 /* مكان صورة الحكيم الجديدة جاهز: محمد يختار من نماذج رجل كبير شيك
    خفيف الدقن، وبعد اعتماده تتحط هنا '/img/wise.webp?v=30' وتترفع. */
-var WISE_FACE_IMG='/img/card-wise-v340.webp?v=340';
+var WISE_FACE_IMG='/img/hero-wise-v341.webp?v=341';
 function openScenario(){
  if(!player)return;
  pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
   var sc=player.scenario;
  el('scTitle').textContent='📜 '+(sc.title||'مهمة جديدة');
- el('scFace').setAttribute('style','background-image:url(/img/card-'+(SC_FACES[sc.from]||'don')+'-v340.webp?v=340);background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f');
+ el('scFace').setAttribute('style','background-image:url(/img/card-'+(SC_FACES[sc.from]||'don')+'-v340.webp?v=340);background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f');
  el('scFrom').textContent='رسالة من '+sc.from;
  el('scText').textContent=sc.text;el('scenarioLog').innerHTML='';
  el('scChoices').innerHTML=sc.choices.map(function(c,i){
@@ -2660,29 +2682,29 @@ function openList(title,body,actions,scene){
 /* منزل العائلة: كل الشخصيات بأسمائها الفعلية وصورها، والضغط على الصورة
    يفتح كارت الشخصية بصفاتها وزر منح مكافأة فعّال. */
 var FAMILY=[
- {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/card-don-v340.webp?v=340'},
- {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/card-roco-v340.webp?v=340'},
- {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/card-victor-v340.webp?v=340'},
- {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/card-sofia-v340.webp?v=340'},
- {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/card-cairo-v340.webp?v=340'},
- {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/card-anastasia-v340.webp?v=340'},
- {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/card-zero-v340.webp?v=340'},
- {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/card-valeria-v340.webp?v=340'},
- {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/card-marco-v340.webp?v=340'},
- {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/card-vivian-v340.webp?v=340'},
- {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/card-clara-v340.webp?v=340'},
- {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/card-fini-v340.webp?v=340'},
- {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/card-bruno-v340.webp?v=340'},
- {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/card-chef-v340.webp?v=340'},
- {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/card-diego-v340.webp?v=340'},
- {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/card-volkov-v340.webp?v=340'},
- {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/card-lawyer-v340.webp?v=340'},
- {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/card-giuseppe-v340.webp?v=340'},
- {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/card-silvano-v340.webp?v=340'},
- {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/card-renata-v340.webp?v=340'},
- {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/card-wise-v340.webp?v=340'},
- {id:'gabriel',name:'جابرييل',prestige:3,face:[1,0],faceImg:'/img/card-gabriel-v340.webp?v=340'},
- {id:'armsdealer',name:'تاجر السلاح',prestige:3,face:[1,3],faceImg:'/img/card-armsdealer-v340.webp?v=340'}
+ {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/hero-don-v341.webp?v=341'},
+ {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/hero-roco-v341.webp?v=341'},
+ {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/hero-victor-v341.webp?v=341'},
+ {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/hero-sofia-v341.webp?v=341'},
+ {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/hero-cairo-v341.webp?v=341'},
+ {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/hero-anastasia-v341.webp?v=341'},
+ {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/hero-zero-v341.webp?v=341'},
+ {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/hero-valeria-v341.webp?v=341'},
+ {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/hero-marco-v341.webp?v=341'},
+ {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/hero-vivian-v341.webp?v=341'},
+ {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/hero-clara-v341.webp?v=341'},
+ {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/hero-fini-v341.webp?v=341'},
+ {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/hero-bruno-v341.webp?v=341'},
+ {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/hero-chef-v341.webp?v=341'},
+ {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/hero-diego-v341.webp?v=341'},
+ {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/hero-volkov-v341.webp?v=341'},
+ {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/hero-lawyer-v341.webp?v=341'},
+ {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/hero-giuseppe-v341.webp?v=341'},
+ {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/hero-silvano-v341.webp?v=341'},
+ {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/hero-renata-v341.webp?v=341'},
+ {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/hero-wise-v341.webp?v=341'},
+ {id:'gabriel',name:'جابرييل',prestige:3,face:[1,0],faceImg:'/img/hero-gabriel-v341.webp?v=341'},
+ {id:'armsdealer',name:'تاجر السلاح',prestige:3,face:[1,3],faceImg:'/img/hero-armsdealer-v341.webp?v=341'}
 ];
 /* شخصيات كل مبنى الخاصة به، ومنزل العائلة يجمع الكل */
 var BUILDING_CHARS={
@@ -2690,7 +2712,7 @@ var BUILDING_CHARS={
  hospital:['sofia','clara'],garage:['cairo'],range:['anastasia'],tower:['zero'],
  casino:['valeria','chef','renata'],bank:['marco','giuseppe'],port:['fini','bruno'],police:['diego'],court:['volkov','lawyer']
 };
-function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f'):faceStyle(c.face)}
+function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f'):faceStyle(c.face)}
 function renderFamilyChars(buildingId){
  var ids=BUILDING_CHARS[buildingId];
  var list=ids?FAMILY.filter(function(c){return ids.indexOf(c.id)>=0}):(buildingId==='training'?FAMILY:[]);

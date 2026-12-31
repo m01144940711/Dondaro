@@ -230,7 +230,7 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   const env = makeEnv();
   const page = await call(env, "/");
   const html = page.text;
-  const ids = [...html.matchAll(/faceImg:'\/img\/card-([a-z]+)-v340\.webp\?v=340'/g)].map((m) => m[1]);
+  const ids = [...html.matchAll(/faceImg:'\/img\/hero-([a-z]+)-v341\.webp\?v=341'/g)].map((m) => m[1]);
   assert.equal(ids.length, 23);
   assert.equal(new Set(ids).size, 23);
   assert.deepEqual(ids, ["don","roco","victor","sofia","cairo","anastasia","zero","valeria","marco","vivian","clara","fini","bruno","chef","diego","volkov","lawyer","giuseppe","silvano","renata","wise","gabriel","armsdealer"]);
@@ -247,17 +247,22 @@ test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي 
   assert.match(css, /#ff00aa/);
   assert.match(css, /#05052a/);
   assert.match(css, /\.approved-char-row,#scenarioOverlay \.char-row,#buildingOverlay \.char-row\{[\s\S]*grid-template-columns:1fr!important/);
-  assert.match(css, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*aspect-ratio:1\.23\/1!important;[\s\S]*background-size:105\.3% auto!important;[\s\S]*background-position:50% 12\.8%!important;/);
+  assert.match(css, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*aspect-ratio:768\/594!important;[\s\S]*background-size:contain!important;[\s\S]*background-position:center!important;/);
   assert.match(css, /\.cine-bar \.cine-name\{[\s\S]*background:linear-gradient\(180deg,#fff3a6,#ffd23e/);
   assert.match(css, /\.decision-btn\{[\s\S]*background:linear-gradient\(180deg,#11115e,#05052a\)!important/);
   assert.match(html, /approved-dialogue-stage/);
   assert.match(html, /approved-char-row/);
+  assert.doesNotMatch(html, /faceImg:'\/img\/card-[a-z]+-v340/, "لا كارت كامل بنص مرسوم داخل الحوار");
+  assert.match(css, /#buildingOverlay \.applicant-card \.info-line,#buildingOverlay \.applicant-card \.speech\{color:#2a1c05!important\}/,
+    "نص التوظيف غامق واضح على الكريمي");
+  assert.match(css, /\.panel-scroll,#listBody\{padding-top:10px!important/,
+    "أول سطر لا يُقص من فوق");
 
   // كل صورة معتمدة مسموحة من KV وترجع بنفس البايتات المرفوعة.
   for (const id of ids) {
     const bytes = new Uint8Array([82, 73, 70, 70, id.length]);
-    await env.DONDARO_KV.put("img:card-" + id + "-v340", bytes);
-    const img = await call(env, "/img/card-" + id + "-v340.webp?v=340");
+    await env.DONDARO_KV.put("img:hero-" + id + "-v341", bytes);
+    const img = await call(env, "/img/hero-" + id + "-v341.webp?v=340");
     assert.equal(img.status, 200, id);
   }
 
@@ -430,16 +435,15 @@ test("SQLite حقيقي: كسر العملة يبقى بعد إعادة الفت
 
 test("هندسة كروت وحوار الشخصيات على 360 و390 و430 بلا قص أو تغطية", () => {
   const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
-  assert.match(ui, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*?aspect-ratio:1\.23\/1!important;width:100%!important;height:auto!important;max-width:none!important;\s*background-size:105\.3% auto!important;background-position:50% 12\.8%!important;/);
+  assert.match(ui, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*?aspect-ratio:768\/594!important;width:100%!important;height:auto!important;max-width:100%!important;max-height:46dvh!important;\s*background-size:contain!important;background-position:center!important;/);
   for (const width of [360,390,430]) {
     const panel = Math.min(520, width * 0.92);
     const inner = panel - 24; // padding اللوحة
     const heroW = inner - 28; // حدود وحشو بطاقة الحوار تقريبًا
-    const heroH = heroW / 1.23;
+    const heroH = heroW * 594 / 768;
     assert.ok(heroW > 250 && heroH > 200, width + " hero " + heroW + "x" + heroH);
     assert.ok(panel <= width, width + " panel inside screen");
-    // قص المشهد من الكارت: x 2.5%-97.5% وy 6.3%-57.2%، الشخص والخلفية كاملان
-    const cropX = (105.3 - 100) / 2 / 105.3 * 100;
-    assert.ok(cropX > 2 && cropX < 3);
+    // Hero نظيف 768x594 بلا اسم أو حوار أو أزرار مرسومة؛ contain يعرضه كاملًا
+    assert.ok(Math.abs(heroH / heroW - 594 / 768) < 0.001);
   }
 });
