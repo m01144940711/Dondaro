@@ -895,6 +895,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
       <label class="info-line" for="regLang">🌐 اللغة / Language</label>
       <select id="regLang"><option value="ar">العربية</option><option value="en">English</option></select>
       <button class="gold-btn" type="button" style="width:100%" onclick="register()">👑 ابدأ اللعب</button>
+      <button class="ghost-btn" type="button" style="width:100%;margin-top:8px" onclick="googleLogin()">🔐 تسجيل الدخول بـGoogle</button>
     </div>
   </div>
 
@@ -983,6 +984,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
         <button class="ghost-btn" type="button" id="settingsMusicBtn" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
         <button class="ghost-btn" type="button" onclick="setLang('ar')">🌐 العربية</button>
         <button class="ghost-btn" type="button" onclick="setLang('en')">🌐 English</button>
+        <button class="ghost-btn" type="button" id="googleLinkBtn" onclick="googleLink()">🔐 ربط حساب Google</button>
         <button class="ghost-btn" type="button" onclick="logout()">🚪 تسجيل خروج / زعيم جديد</button>
       </div>
     </div>
@@ -1171,7 +1173,8 @@ function show(p){
  el('heat').textContent=p.heat;
  el('level').textContent=p.level+' / '+p.max_level;
  el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
-  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.';
+  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.'+(p.google_linked?'<br>🔐 Google مربوط: '+esc(p.google_email||''):'<br>🔐 Google غير مربوط بعد');
+ var glb=el('googleLinkBtn');if(glb)glb.textContent=p.google_linked?'🔓 إلغاء ربط Google':'🔐 ربط حساب Google';
  renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();startMusic(true);
  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
 }
@@ -3013,7 +3016,21 @@ async function finishDecisionMission(id,i){
   cineIdx=0;cineDone=function(){openChapter()};renderCineStep();
  }
 }
+async function googleLogin(){
+ try{var j=await api('/api/auth/google/login-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
+async function googleLink(){
+ if(player&&player.google_linked){
+  if(!confirm('إلغاء ربط حساب Google؟ تقدمك يفضل محفوظ.'))return;
+  try{await api('/api/auth/google/unlink','POST',{});player.google_linked=false;player.google_email=null;show(player);setMsg('اتلغى ربط Google يا زعيم')}catch(e){alert(e.error||'حصلت مشكلة')}
+  return;
+ }
+ try{var j=await api('/api/auth/google/link-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
 function logout(){
+ api('/api/auth/logout','POST',{}).catch(function(){});
  localStorage.removeItem('dondaro_token');tok=null;player=null;
  closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
 }
@@ -4075,14 +4092,18 @@ layoutMap(true);
 applyAmbience();
 applyLang(LANG,false);
 startIntro();
-if(tok){
- api('/api/state').then(show).catch(function(){
-  localStorage.removeItem('dondaro_token');tok=null;
-  el('loginOverlay').classList.add('open');
- });
-}else{
+var googleResult=new URLSearchParams(location.search).get('google');
+if(googleResult)history.replaceState(null,'',location.pathname);
+api('/api/state').then(function(p){
+ show(p);
+ if(googleResult==='linked')setMsg('اتربط حساب Google بتقدمك يا زعيم 👑');
+ else if(googleResult==='login')setMsg('أهلًا بعودتك يا زعيم 👑');
+}).catch(function(){
+ localStorage.removeItem('dondaro_token');tok=null;
  el('loginOverlay').classList.add('open');
-}
+ if(googleResult==='setup-needed')alert('ربط Google لسه محتاج إعداد OAuth من محمد');
+ else if(googleResult==='error')alert('ما كملش ربط/دخول Google، جرّب تاني يا زعيم');
+});
 </script>
 </body>
 </html>

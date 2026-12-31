@@ -1069,6 +1069,8 @@ function pub(p) {
     relations: s.relations || {},
     max_level: MAX_LEVEL,
     lang: s.lang || "ar",
+    google_linked: !!p.google_sub,
+    google_email: p.google_sub ? (p.google_email || null) : null,
   };
 }
 
@@ -1101,13 +1103,121 @@ async function readBody(request) {
   return data;
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ربط Google/Gmail: OAuth/OpenID Connect فقط، بلا كلمة سر Gmail عندنا.
+// الأسرار في Cloudflare Secrets: GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
+let authSchemaReady = false;
+async function ensureAuthSchema(db) {
+  if (authSchemaReady) return;
+  await db.prepare("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player_token TEXT, created INTEGER, expires INTEGER)").bind().run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, mode TEXT, player_token TEXT, created INTEGER, expires INTEGER)").bind().run();
+  const cols = await db.prepare("PRAGMA table_info(players)").bind().all();
+  const names = new Set(((cols && cols.results) || []).map((c) => c.name));
+  if (!names.has("google_sub")) await db.prepare("ALTER TABLE players ADD COLUMN google_sub TEXT").bind().run();
+  if (!names.has("google_email")) await db.prepare("ALTER TABLE players ADD COLUMN google_email TEXT").bind().run();
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_players_google_sub ON players(google_sub) WHERE google_sub IS NOT NULL").bind().run();
+  authSchemaReady = true;
+}
+function googleConfig(env, request) {
+  const clientId = env && env.GOOGLE_CLIENT_ID;
+  const clientSecret = env && env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return null;
+  const origin = new URL(request.url).origin;
+  return { clientId, clientSecret, redirectUri: origin + "/auth/google/callback" };
+}
+const GOOGLE_SETUP_MSG = "ربط Google لسه محتاج إعداد OAuth Client من محمد (GOOGLE_CLIENT_ID/SECRET في Cloudflare Secrets)";
+async function googleStart(request, db, env, mode, playerToken) {
+  const cfg = googleConfig(env, request);
+  if (!cfg) return errorJson(GOOGLE_SETUP_MSG, 501, { code: "google_setup_needed" });
+  await ensureAuthSchema(db);
+  const state = randomHex(24);
+  const now = Math.floor(Date.now() / 1000);
+  await db.prepare("INSERT INTO oauth_states (state_hash,mode,player_token,created,expires) VALUES (?,?,?,?,?)")
+    .bind(await sha256Hex(state), mode, playerToken || null, now, now + 600).run();
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.searchParams.set("client_id", cfg.clientId);
+  u.searchParams.set("redirect_uri", cfg.redirectUri);
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("scope", "openid email profile");
+  u.searchParams.set("state", state);
+  u.searchParams.set("prompt", "select_account");
+  return json({ url: u.toString() });
+}
+async function googleCallback(request, db, env) {
+  const url = new URL(request.url);
+  const back = (q, cookie) => new Response(null, { status: 302, headers: {
+    Location: "/?" + q, ...(cookie ? { "Set-Cookie": cookie } : {}) } });
+  const cfg = googleConfig(env, request);
+  if (!cfg) return back("google=setup-needed");
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !state) return back("google=error");
+  await ensureAuthSchema(db);
+  const stateHash = await sha256Hex(state);
+  const st = await db.prepare("SELECT * FROM oauth_states WHERE state_hash = ?").bind(stateHash).first();
+  await db.prepare("DELETE FROM oauth_states WHERE state_hash = ?").bind(stateHash).run();
+  const now = Math.floor(Date.now() / 1000);
+  if (!st || st.expires < now) return back("google=error&reason=state");
+  // تبادل الكود والتحقق من id_token عند Google مباشرة
+  const tokRes = await fetch("https://oauth2.googleapis.com/token", { method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: cfg.clientId, client_secret: cfg.clientSecret,
+      redirect_uri: cfg.redirectUri, grant_type: "authorization_code" }) });
+  if (!tokRes.ok) return back("google=error&reason=exchange");
+  const tok = await tokRes.json().catch(() => null);
+  if (!tok || !tok.id_token) return back("google=error&reason=exchange");
+  const infoRes = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(tok.id_token));
+  if (!infoRes.ok) return back("google=error&reason=verify");
+  const info = await infoRes.json().catch(() => null);
+  if (!info || info.aud !== cfg.clientId || !info.sub ||
+      !(info.iss === "accounts.google.com" || info.iss === "https://accounts.google.com") ||
+      Number(info.exp || 0) < now || String(info.email_verified) !== "true")
+    return back("google=error&reason=verify");
+  const existing = await db.prepare("SELECT * FROM players WHERE google_sub = ?").bind(info.sub).first();
+  let playerToken = null;
+  if (st.mode === "link") {
+    if (!st.player_token) return back("google=error&reason=state");
+    if (existing && existing.token !== st.player_token) return back("google=error&reason=already-linked");
+    const me = await db.prepare("SELECT * FROM players WHERE token = ?").bind(st.player_token).first();
+    if (!me) return back("google=error&reason=state");
+    if (me.google_sub && me.google_sub !== info.sub) return back("google=error&reason=confirm-relink");
+    await db.prepare("UPDATE players SET google_sub=?,google_email=? WHERE token=?")
+      .bind(info.sub, info.email || null, st.player_token).run();
+    playerToken = st.player_token;
+  } else {
+    if (!existing) return back("google=error&reason=not-linked");
+    playerToken = existing.token;
+  }
+  const session = randomHex(32);
+  await db.prepare("INSERT INTO sessions (token_hash,player_token,created,expires) VALUES (?,?,?,?)")
+    .bind(await sha256Hex(session), playerToken, now, now + 30 * 24 * 3600).run();
+  const cookie = "dondaro_session=" + session + "; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=" + (30 * 24 * 3600);
+  return back("google=" + (st.mode === "link" ? "linked" : "login"), cookie);
+}
+
 async function authPlayer(request, db) {
   const header = request.headers.get("Authorization") || "";
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
-  if (!match) return null;
-  const token = match[1].trim();
-  if (!token) return null;
-  const row = await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first();
+  let token = match ? match[1].trim() : "";
+  let row = token ? await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first() : null;
+  if (!row) {
+    const cookie = /(?:^|;\s*)dondaro_session=([^;]+)/.exec(request.headers.get("Cookie") || "");
+    if (cookie) {
+      try {
+        await ensureAuthSchema(db);
+        const sess = await db.prepare("SELECT * FROM sessions WHERE token_hash = ?")
+          .bind(await sha256Hex(cookie[1])).first();
+        if (sess && sess.expires >= Math.floor(Date.now() / 1000)) {
+          token = sess.player_token;
+          row = await db.prepare("SELECT * FROM players WHERE token = ?").bind(token).first();
+        }
+      } catch { /* جلسة غير صالحة */ }
+    }
+  }
   if (!row) return null;
   try {
     return {
@@ -1115,6 +1225,7 @@ async function authPlayer(request, db) {
       player: {
         id: row.id, name: row.name, city: CITY, level: row.level,
         money: row.money, prestige: row.prestige, heat: row.heat,
+        google_sub: row.google_sub || null, google_email: row.google_email || null,
         state: JSON.parse(row.state), created: row.created, version: (JSON.parse(row.state)._v || 0),
       },
     };
@@ -2727,6 +2838,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
       <label class="info-line" for="regLang">🌐 اللغة / Language</label>
       <select id="regLang"><option value="ar">العربية</option><option value="en">English</option></select>
       <button class="gold-btn" type="button" style="width:100%" onclick="register()">👑 ابدأ اللعب</button>
+      <button class="ghost-btn" type="button" style="width:100%;margin-top:8px" onclick="googleLogin()">🔐 تسجيل الدخول بـGoogle</button>
     </div>
   </div>
 
@@ -2815,6 +2927,7 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
         <button class="ghost-btn" type="button" id="settingsMusicBtn" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
         <button class="ghost-btn" type="button" onclick="setLang('ar')">🌐 العربية</button>
         <button class="ghost-btn" type="button" onclick="setLang('en')">🌐 English</button>
+        <button class="ghost-btn" type="button" id="googleLinkBtn" onclick="googleLink()">🔐 ربط حساب Google</button>
         <button class="ghost-btn" type="button" onclick="logout()">🚪 تسجيل خروج / زعيم جديد</button>
       </div>
     </div>
@@ -3003,7 +3116,8 @@ function show(p){
  el('heat').textContent=p.heat;
  el('level').textContent=p.level+' / '+p.max_level;
  el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
-  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.';
+  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.'+(p.google_linked?'<br>🔐 Google مربوط: '+esc(p.google_email||''):'<br>🔐 Google غير مربوط بعد');
+ var glb=el('googleLinkBtn');if(glb)glb.textContent=p.google_linked?'🔓 إلغاء ربط Google':'🔐 ربط حساب Google';
  renderHotspots();updateBubble();renderMissionBar();syncPaused();startPatrols();startMusic(true);
  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
 }
@@ -4845,7 +4959,21 @@ async function finishDecisionMission(id,i){
   cineIdx=0;cineDone=function(){openChapter()};renderCineStep();
  }
 }
+async function googleLogin(){
+ try{var j=await api('/api/auth/google/login-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
+async function googleLink(){
+ if(player&&player.google_linked){
+  if(!confirm('إلغاء ربط حساب Google؟ تقدمك يفضل محفوظ.'))return;
+  try{await api('/api/auth/google/unlink','POST',{});player.google_linked=false;player.google_email=null;show(player);setMsg('اتلغى ربط Google يا زعيم')}catch(e){alert(e.error||'حصلت مشكلة')}
+  return;
+ }
+ try{var j=await api('/api/auth/google/link-start','POST',{});location.href=j.url}
+ catch(e){alert(e.error||'ربط Google لسه محتاج إعداد من محمد')}
+}
 function logout(){
+ api('/api/auth/logout','POST',{}).catch(function(){});
  localStorage.removeItem('dondaro_token');tok=null;player=null;
  closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
 }
@@ -5907,14 +6035,18 @@ layoutMap(true);
 applyAmbience();
 applyLang(LANG,false);
 startIntro();
-if(tok){
- api('/api/state').then(show).catch(function(){
-  localStorage.removeItem('dondaro_token');tok=null;
-  el('loginOverlay').classList.add('open');
- });
-}else{
+var googleResult=new URLSearchParams(location.search).get('google');
+if(googleResult)history.replaceState(null,'',location.pathname);
+api('/api/state').then(function(p){
+ show(p);
+ if(googleResult==='linked')setMsg('اتربط حساب Google بتقدمك يا زعيم 👑');
+ else if(googleResult==='login')setMsg('أهلًا بعودتك يا زعيم 👑');
+}).catch(function(){
+ localStorage.removeItem('dondaro_token');tok=null;
  el('loginOverlay').classList.add('open');
-}
+ if(googleResult==='setup-needed')alert('ربط Google لسه محتاج إعداد OAuth من محمد');
+ else if(googleResult==='error')alert('ما كملش ربط/دخول Google، جرّب تاني يا زعيم');
+});
 </script>
 </body>
 </html>
@@ -5990,6 +6122,34 @@ export default {
     if (path.startsWith("/img/")) {
       if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
       return handleImage(kv, path);
+    }
+
+    if (path === "/auth/google/callback") {
+      if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
+      if (!db) return storageMissing();
+      try { return await googleCallback(request, db, env); }
+      catch { return new Response(null, { status: 302, headers: { Location: "/?google=error" } }); }
+    }
+    if (path === "/api/auth/google/login-start" || path === "/api/auth/google/link-start" ||
+        path === "/api/auth/google/unlink" || path === "/api/auth/logout") {
+      if (request.method !== "POST") return errorJson("الطريقة غير مسموحة", 405);
+      if (!db) return storageMissing();
+      try {
+        if (path === "/api/auth/google/login-start") return await googleStart(request, db, env, "login", null);
+        const auth = await authPlayer(request, db);
+        if (!auth) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
+        if (path === "/api/auth/google/link-start") return await googleStart(request, db, env, "link", auth.token);
+        await ensureAuthSchema(db);
+        if (path === "/api/auth/google/unlink") {
+          await db.prepare("UPDATE players SET google_sub=NULL,google_email=NULL WHERE token=?").bind(auth.token).run();
+          return json({ ok: true, google_linked: false });
+        }
+        const cookie = /(?:^|;\s*)dondaro_session=([^;]+)/.exec(request.headers.get("Cookie") || "");
+        if (cookie) await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(cookie[1])).run();
+        return new Response(JSON.stringify({ ok: true }), { headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Set-Cookie": "dondaro_session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0" } });
+      } catch { return errorJson("حصلت مشكلة في السيرفر، جرّب تاني", 500); }
     }
 
     const isStorageApi =
