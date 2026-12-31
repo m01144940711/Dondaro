@@ -1,0 +1,16 @@
+# DONDARO — Cloudflare Worker (نسخة تجربة، لسه ما اتنشرتش)
+# عند النشر: استبدل placeholder بمعرف KV namespace الحقيقي
+# (المعرف مش بيتحط في ملفات المستودع العامة، ومفيش أي أسرار هنا).
+name = "dondaro"
+main = "src/worker.js"
+compatibility_date = "2026-12-29"
+
+[[kv_namespaces]]
+binding = "DONDARO_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+preview_id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dondaro-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

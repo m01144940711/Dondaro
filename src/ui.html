@@ -1,0 +1,2662 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>DONDARO — Rise of the Don</title>
+<link rel="icon" href="/img/icon.webp?v=28">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#07050a;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#fff}
+#stage{position:fixed;inset:0;height:100dvh;overflow:hidden}
+#mapWrap{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
+#mapWrap:active{cursor:grabbing}
+#mapWorld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#mapCity{position:absolute;inset:0}
+#mapBackdrop{display:none}
+#zoomBtns{position:absolute;bottom:118px;left:8px;z-index:20;display:grid;gap:6px}
+#mapImg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#mapTiles{position:absolute;inset:0;opacity:0;transition:opacity .35s;pointer-events:none}
+#mapTiles.on{opacity:1}
+#mapTiles img{position:absolute;width:calc(50% + 1px);height:calc(25% + 1px);filter:contrast(1.04) saturate(1.05);object-fit:fill;user-select:none;-webkit-user-drag:none}
+#ambience{position:absolute;inset:0;pointer-events:none;z-index:3;transition:background 1.2s}
+body[data-ambience="day"] #mapImg{filter:brightness(1.05) saturate(1.12) sepia(.18)}
+body[data-ambience="day"] #ambience{background:linear-gradient(180deg,rgba(120,180,255,.10),transparent 45%)}
+#mapImg{transition:filter 1.2s}
+.police-img{position:absolute;object-fit:cover;border-radius:10px;pointer-events:none;z-index:4;box-shadow:0 6px 18px rgba(0,0,0,.65)}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:8;background:radial-gradient(90% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55));box-shadow:inset 0 0 90px rgba(0,0,0,.7)}
+.hotspot{position:absolute;background:transparent;border:0;cursor:pointer;padding:0;z-index:5}
+.hotspot:focus-visible{outline:2px solid #ffe9a8;outline-offset:-2px}
+.b-label{position:absolute;transform:translate(-50%,-100%) scale(var(--inv,1));transform-origin:50% 100%;z-index:6;pointer-events:none;text-align:center;
+font-weight:800;font-size:clamp(11px,3.2vw,17px);line-height:1.25;color:#fff;white-space:nowrap;
+text-shadow:0 2px 4px #000,0 0 10px rgba(0,0,0,.95),0 0 3px #000}
+.b-label small{display:block;color:#ffd968;font-size:.82em;text-shadow:0 2px 4px #000,0 0 8px #000}
+/* أشخاص قليلون بأسمائهم الفعلية: حارسا بوابة يمشيان خطوات طولية ويرجعان،
+   والباقي واقفون ثابتون قدام مبانيهم. حركة transform فقط، بلا طلبات سيرفر. */
+.walker{position:absolute;z-index:7;pointer-events:none;width:16px;height:30px;margin:-15px 0 0 -8px;transform:translate(-50%,0)}
+.walker .head{width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f2c79b,#c98d5f);margin:0 auto;position:relative;z-index:2}
+.walker .body{width:11px;height:13px;border-radius:5px 5px 3px 3px;margin:1px auto 0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),inset -3px 0 4px rgba(0,0,0,.45);position:relative;z-index:2}
+.walker .legs{display:flex;justify-content:center;gap:3px;position:relative;z-index:1}
+.walker .legs i{width:3.5px;height:8px;background:#14161c;display:block;transform-origin:top;border-radius:2px}
+.walker.pacing{animation:pace 4.4s ease-in-out infinite}
+.walker.pacing .legs i{animation:step .42s ease-in-out infinite alternate}
+.walker.pacing .legs i:last-child{animation-delay:-.21s}
+@keyframes pace{0%,18%{transform:translate(-50%,0)}45%,62%{transform:translate(-50%,15px)}88%,100%{transform:translate(-50%,0)}}
+@keyframes step{from{transform:rotate(22deg)}to{transform:rotate(-22deg)}}
+.walker .wname{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:800;white-space:nowrap;color:#ffe9a8;text-shadow:0 1px 3px #000,0 0 6px #000,0 0 2px #000;padding-bottom:2px}
+body.paused .walker.pacing,body.paused .walker.pacing .legs i{animation-play-state:paused}
+/* شريط علوي */
+#topbar{position:absolute;top:0;right:0;left:0;z-index:20;display:flex;align-items:center;gap:6px;
+padding:6px 8px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(5,3,8,.88),rgba(5,3,8,0));pointer-events:none}
+#topbar>*{pointer-events:auto}
+#logoBox{display:flex;align-items:center;gap:7px;background:rgba(10,6,10,.72);border:1px solid rgba(245,197,66,.65);
+border-radius:12px;padding:3px 10px 3px 4px}
+#logoBox img{width:38px;height:38px;border-radius:9px;object-fit:cover;border:1px solid #f5c542}
+#logoBox b{letter-spacing:2px;font-size:17px;background:linear-gradient(180deg,#ffe9a8,#f5c542 60%,#b8860b);
+-webkit-background-clip:text;background-clip:text;color:transparent}
+#logoBox small{display:block;letter-spacing:0;color:#f3d98b;font-size:10px}
+.res{display:flex;align-items:center;gap:5px;background:rgba(10,10,18,.78);border:1px solid rgba(245,197,66,.5);
+border-radius:999px;padding:5px 11px;font-weight:800;font-size:clamp(11px,1.5vw,15px);white-space:nowrap}
+.res span{color:#ffd968}
+#topSpacer{flex:1}
+.round-btn{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid rgba(245,197,66,.7);cursor:pointer;
+background:radial-gradient(circle at 35% 30%,#3a2c14,#14100a 75%);color:#ffe9a8;font-size:18px;
+display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.6)}
+.round-btn:active{transform:scale(.93)}
+/* أزرار جانبية */
+#sideBtns{position:absolute;top:112px;inset-inline-start:6px;z-index:20;display:grid;gap:5px}
+.side-btn{width:47px;min-height:43px;padding:4px 2px;border-radius:12px;border:1px solid rgba(245,197,66,.65);cursor:pointer;
+background:linear-gradient(180deg,rgba(32,22,12,.92),rgba(12,8,10,.92));color:#ffe9a8;font-weight:800;font-size:11px;
+display:grid;justify-items:center;gap:2px;box-shadow:0 5px 14px rgba(0,0,0,.6)}
+.side-btn i{font-style:normal;font-size:16px;line-height:1}
+.side-btn:active{transform:scale(.94)}
+#bottomBtns{position:absolute;bottom:6px;inset-inline-start:6px;z-index:20;display:flex;gap:5px}
+#collectBtn{position:absolute;bottom:6px;inset-inline-end:6px;z-index:20}
+.gold-btn{border:0;border-radius:10px;cursor:pointer;min-height:36px;padding:6px 10px;font-weight:800;font-size:13px;color:#171106;
+background:linear-gradient(180deg,#ffd968,#f5c542 60%,#d9a521);box-shadow:0 5px 16px rgba(245,197,66,.4)}
+.gold-btn:active{transform:scale(.96)}
+.gold-btn:disabled{filter:grayscale(.7);opacity:.6}
+.ghost-btn{border:1px solid #f5c542;border-radius:10px;cursor:pointer;min-height:36px;padding:6px 10px;font-weight:800;font-size:13px;
+background:linear-gradient(180deg,#2a1c10,#160f0c);color:#ffe9a8}
+/* v3.10: الرسالة الخضراء فوق الشاشة صغيرة، 5 ثوانٍ بطلب محمد، ولا تغطي أزرار القرار */
+#msg{position:absolute;top:calc(env(safe-area-inset-top) + 112px);right:50%;transform:translateX(50%) translateY(-8px);z-index:95;background:rgba(20,8,12,.94);border:1px solid rgba(245,197,66,.75);border-radius:12px;padding:7px 11px;box-shadow:0 10px 28px rgba(0,0,0,.7);width:max-content;max-width:min(92vw,430px);text-align:center;
+font-weight:800;font-size:13.5px;line-height:1.55;color:#9fe8a9;text-shadow:0 2px 6px #000,0 0 12px rgba(0,0,0,.9);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,transform .25s ease,visibility .25s}
+#msg.show{opacity:1;visibility:visible;transform:translateX(50%)}
+#msg.err{color:#ff9a9a}
+body.panel-open #incomePill{display:none}
+.res.flash{border-color:#9fe8a9;box-shadow:0 0 14px rgba(120,255,150,.75)}
+#rotateHint{position:absolute;top:56px;right:50%;transform:translateX(50%);z-index:40;display:none;
+background:rgba(120,10,20,.92);border:1px solid #ffd968;color:#fff;font-weight:800;border-radius:999px;padding:7px 16px;font-size:14px}
+@media (orientation:landscape){#rotateHint{display:block}}
+/* لوحات */
+.overlay{position:absolute;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+background:rgba(3,2,6,.55);padding:10px}
+.overlay.open{display:flex}
+.panel{width:min(520px,92vw);max-height:90dvh;overflow:auto;border-radius:18px;border:2px solid rgba(245,197,66,.75);
+background:linear-gradient(180deg,rgba(26,18,14,.97),rgba(12,9,14,.97));box-shadow:0 18px 50px rgba(0,0,0,.8);padding:12px}
+.panel-head{display:flex;align-items:center;gap:10px;margin:-12px -12px 8px;padding:10px 12px 6px;position:sticky;top:-12px;z-index:3;background:linear-gradient(180deg,rgba(26,18,14,.99),rgba(26,18,14,.94))}
+.panel-head h3{margin:0;color:#ffd968;font-size:18px;flex:1}
+.close-x{width:40px;height:40px;border-radius:50%;border:1px solid #f5c542;background:#2a0d12;color:#ffe9a8;
+font-size:17px;font-weight:800;cursor:pointer;flex:none}
+
+/* حوارات الرسائل: خلفية سينمائية حسب المكان، رسالة ثم أزرار قرار صغيرة
+   أحمر غامق/ذهبي تحتها، والضغط يكتب رسالة الزعيم ويبعتها تلقائيًا. */
+.panel[data-scene]{background-size:cover;background-position:center}
+.panel[data-scene="police"]{background-image:linear-gradient(180deg,rgba(4,8,24,.88),rgba(10,6,16,.96)),url(/img/police.webp?v=29)}
+.panel[data-scene="court"]{background-image:linear-gradient(180deg,rgba(24,16,6,.88),rgba(12,8,14,.96)),url(/img/court.webp?v=29)}
+.panel[data-scene="market"]{background-image:linear-gradient(180deg,rgba(36,18,4,.86),rgba(14,8,12,.96)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="office"]{background-image:linear-gradient(180deg,rgba(28,6,10,.88),rgba(10,7,14,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="hospital"]{background-image:linear-gradient(180deg,rgba(4,24,24,.88),rgba(10,10,16,.96)),url(/img/hospital.webp?v=29)}
+.chat-log{display:grid;gap:8px;margin-top:8px}
+.chat-msg{max-width:88%;padding:9px 11px;border-radius:14px;line-height:1.55;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.chat-msg.in{justify-self:start;background:rgba(20,16,24,.94);border:1px solid rgba(245,197,66,.55);border-bottom-right-radius:4px}
+.chat-msg.out{justify-self:end;background:linear-gradient(180deg,#7a1220,#4d0a14);border:1px solid #f5c542;color:#fff3d6;border-bottom-left-radius:4px}
+.chat-msg b{color:#ffd968}
+.chat-msg .typing::after{content:"▌";color:#ffd968;animation:blink 0.7s infinite}
+@keyframes blink{50%{opacity:0}}
+.decision-btn{min-height:40px;padding:7px 10px;border-radius:11px;border:1px solid #f5c542;
+background:linear-gradient(180deg,#7a1220,#4d0a14);color:#ffe9a8;font-weight:800;font-size:13px;cursor:pointer}
+.decision-btn:disabled{opacity:.45;cursor:default}
+.char-row{display:flex;gap:12px;align-items:stretch}
+.char-face{width:100%;aspect-ratio:3/4;border-radius:14px;border:2px solid rgba(245,197,66,.7);flex:none;
+background-size:500% auto;background-repeat:no-repeat;box-shadow:0 8px 22px rgba(0,0,0,.6)}
+.char-say{flex:1;display:flex;flex-direction:column;gap:7px}
+.char-name{font-weight:800;color:#ffe9a8;font-size:17px}
+.speech{background:rgba(255,244,214,.1);border:1px solid rgba(245,197,66,.4);border-radius:11px;
+padding:8px 10px;line-height:1.65;font-size:14.5px}
+.info-line{color:#dbe7ff;font-size:14px;line-height:1.7}
+.unit-row{display:grid;grid-template-columns:1fr auto auto;gap:9px;align-items:center;padding:6px 2px;border-bottom:1px solid rgba(245,197,66,.22)}
+.unit-row small{display:block;color:#bcd2ff}
+.unit-row input{width:78px;min-height:44px;margin:0;padding:8px;text-align:center;font-size:17px;font-weight:800}
+.applicant-card{border:1px solid rgba(245,197,66,.65);border-radius:14px;background:rgba(24,16,10,.94);padding:9px;margin:8px 0}
+.applicant-card .char-face{width:74px;min-height:88px}
+.applicant-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.applicant-actions button{min-height:44px}
+.train-total{font-weight:800;color:#ffd968;padding:7px 2px 0;font-size:14.5px}
+.chars-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:7px;margin:8px 0}
+.char-card{border:1px solid rgba(245,197,66,.55);border-radius:11px;overflow:hidden;background:rgba(20,14,10,.9);cursor:pointer;padding:0;color:#fff;font-weight:800;font-size:11.5px}
+.char-card .cf{aspect-ratio:4/3;background-size:500% auto;background-repeat:no-repeat}
+.char-card span{display:block;padding:4px 2px;color:#ffe9a8}
+.items-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.panel-actions:empty{display:none}
+.item-card{border:1px solid rgba(245,197,66,.55);border-radius:14px;overflow:hidden;background:rgba(20,14,10,.9)}
+.item-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.item-card .it-body{padding:7px 9px 9px}
+.item-card b{color:#ffe9a8;font-size:14.5px}
+.item-card small{display:block;color:#bcd2ff;line-height:1.55;margin:2px 0 5px}
+.item-card .gold-btn,.item-card .ghost-btn{width:100%;padding:8px 6px;font-size:13.5px}
+.panel-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px;position:sticky;bottom:-12px;z-index:3;background:linear-gradient(180deg,rgba(12,9,14,.92),rgba(12,9,14,.99));padding:8px 0 10px}
+.panel-actions .wide{grid-column:1/-1}
+#listActions .gold-btn{background:linear-gradient(180deg,#8f1220,#5c0a14 60%,#3d060d);color:#ffe9a8;border:1px solid #f5c542;box-shadow:0 4px 14px rgba(160,20,35,.45),inset 0 1px 0 rgba(255,217,104,.5)}
+#listActions .ghost-btn{background:linear-gradient(180deg,#2a0d12,#14060a);color:#ffe9a8;border:1px solid rgba(245,197,66,.8)}
+.list-row{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;padding:6px 2px;border-bottom:1px solid rgba(245,197,66,.22)}
+.list-row:last-child{border-bottom:0}
+.list-row small{display:block;color:#bcd2ff}
+.rank{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;
+background:linear-gradient(180deg,#ffd968,#d9a521);color:#171106}
+input,select{width:100%;padding:12px;border-radius:12px;border:1px solid #8a6a1c;background:#171008;color:#fff;font-size:16px;margin:6px 0 10px}
+#loginPanel{text-align:center}
+#loginPanel{width:min(400px,94vw)}
+#loginPanel img{width:118px;height:118px;border-radius:22px;border:2px solid #f5c542;object-fit:cover;box-shadow:0 12px 34px rgba(0,0,0,.7)}
+#loginPanel h2{margin:8px 0 2px;letter-spacing:3px;font-size:30px;background:linear-gradient(180deg,#ffe9a8,#f5c542 60%,#b8860b);
+-webkit-background-clip:text;background-clip:text;color:transparent}
+.hidden{display:none!important}
+@media (max-height:500px){.char-face{width:78px;min-height:94px}.unit-row{padding:3px 2px}.unit-row input{min-height:40px}.train-total{padding-top:4px;font-size:13.5px}#sideBtns{top:56px;gap:5px}.side-btn{width:48px;min-height:42px;padding:3px 2px;font-size:10.5px}.side-btn i{font-size:16px}#bottomBtns{bottom:6px}.gold-btn,.ghost-btn{min-height:42px;padding:8px 13px;font-size:14px}.speech{font-size:14px;line-height:1.6;padding:8px 10px}.panel-head h3{font-size:17px}}
+@media (max-width:980px){#logoBox small{display:none}#logoBox b{font-size:14px}#logoBox img{width:32px;height:32px}.res{padding:4px 8px;font-size:12px}#topbar{gap:4px;padding:5px 6px}}
+
+.panel[data-scene="bikers"]{background-image:linear-gradient(180deg,rgba(20,8,4,.9),rgba(12,6,10,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="mercenary"]{background-image:linear-gradient(180deg,rgba(10,14,8,.92),rgba(8,8,10,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="garage"]{background-image:linear-gradient(180deg,rgba(8,10,18,.92),rgba(8,8,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="range"]{background-image:linear-gradient(180deg,rgba(14,8,20,.92),rgba(8,6,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="screens"]{background-image:linear-gradient(180deg,rgba(2,16,20,.94),rgba(4,8,14,.98)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="casino"]{background-image:linear-gradient(180deg,rgba(28,4,18,.9),rgba(12,4,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="kitchen"]{background-image:linear-gradient(180deg,rgba(30,14,2,.9),rgba(14,8,6,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="bank"]{background-image:linear-gradient(180deg,rgba(16,14,4,.92),rgba(10,8,8,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="port"]{background-image:linear-gradient(180deg,rgba(2,14,26,.9),rgba(4,8,16,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="rival"]{background-image:linear-gradient(180deg,rgba(18,2,8,.92),rgba(10,4,8,.98)),url(/img/map-v333-lo.webp?v=46)}
+.dlg-scene-emoji{position:absolute;inset-inline-end:8px;bottom:2px;font-size:64px;opacity:.35;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
+@media (prefers-reduced-motion:reduce){.walker.pacing,.walker.pacing .legs i,.bubble{animation:none}}
+.bubble{position:absolute;z-index:15;transform:translate(-50%,-130%) scale(var(--inv,1));transform-origin:50% 100%;max-width:150px;min-height:44px;cursor:pointer;
+background:rgba(255,248,230,.96);color:#1c1408;border:2px solid #b8860b;border-radius:14px;padding:7px 11px;
+font-weight:800;font-size:12px;line-height:1.45;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.55)}
+.bubble::after{content:"";position:absolute;top:100%;right:50%;transform:translateX(50%);border:7px solid transparent;border-top-color:#b8860b}
+
+/* شاشة الحوار الموحدة المعتمدة من محمد: تصميم ثابت لكل الشخصيات */
+.panel[data-scene]{animation:scenePan 24s ease-in-out infinite alternate}
+@keyframes scenePan{from{background-position:50% 40%}to{background-position:50% 60%}}
+.bubble{animation:bubblePulse 1.6s ease-in-out infinite}
+@keyframes bubblePulse{0%,100%{box-shadow:0 8px 20px rgba(0,0,0,.55)}50%{box-shadow:0 8px 26px rgba(245,197,66,.75)}}
+.chat-msg{animation:msgIn .45s ease both}
+@keyframes msgIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.decision-btn{animation:btnSlide .5s ease both}
+@keyframes btnSlide{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.dlg-prestige{display:flex;align-items:center;gap:8px;margin:2px 0 8px}
+.dlg-prestige .crown{font-size:26px;filter:drop-shadow(0 2px 6px rgba(245,197,66,.8))}
+.dlg-bar{flex:1;height:14px;border:1px solid #b8860b;border-radius:999px;background:rgba(0,0,0,.65);overflow:hidden}
+.dlg-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a1220,#c81e2e,#f5c542);border-radius:999px;transition:width .8s ease}
+.dlg-hero{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(245,197,66,.65);min-height:210px;background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f}
+.dlg-hero .plate{position:absolute;top:10px;inset-inline-start:10px;background:linear-gradient(180deg,rgba(122,18,32,.94),rgba(60,8,16,.94));border:1px solid #f5c542;border-radius:12px;padding:7px 14px}
+.dlg-hero .plate b{font-size:19px;color:#fff3d6;display:block}
+.dlg-hero .plate small{color:#ffd968;font-weight:700}
+.dlg-loyal{display:flex;gap:14px;margin:8px 2px 2px;font-weight:800;color:#ffe9a8;font-size:13.5px}
+.dlg-msg{display:flex;gap:9px;align-items:flex-start;margin-top:10px}
+.dlg-avatar{width:52px;height:52px;border-radius:50%;flex:none;border:2px solid #f5c542;background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f;box-shadow:0 6px 16px rgba(0,0,0,.6)}
+.dlg-bubble{flex:1;background:rgba(8,6,12,.94);border:1px solid rgba(245,197,66,.7);border-radius:16px;border-top-right-radius:4px;padding:10px 13px;line-height:1.65;font-size:15px}
+.dlg-bubble small{color:#ffd968;font-weight:800;display:block;margin-bottom:3px}
+.typing-dots{display:inline-flex;gap:7px;align-items:center;background:rgba(8,6,12,.9);border:1px solid rgba(245,197,66,.55);border-radius:999px;padding:7px 14px;margin-top:9px;font-weight:800;color:#ffe9a8}
+.typing-dots i{width:7px;height:7px;border-radius:50%;background:#ffd968;animation:dotBounce 1s infinite}
+.typing-dots i:nth-child(2){animation-delay:.15s}.typing-dots i:nth-child(3){animation-delay:.3s}
+@keyframes dotBounce{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-5px);opacity:1}}
+.dlg-choose{text-align:center;color:#ffd968;font-weight:800;margin:14px 0 4px;letter-spacing:1px}
+.dlg-choose::before,.dlg-choose::after{content:" ◆ ";color:#b8860b}
+.decision-btn.wide-choice{grid-column:1/-1;display:flex;align-items:center;gap:11px;text-align:start;min-height:54px;padding:9px 13px;border-radius:14px;font-size:15px;background:linear-gradient(180deg,#8f1220,#5c0a14 60%,#3d060d);box-shadow:0 6px 18px rgba(160,20,35,.45),inset 0 1px 0 rgba(255,217,104,.5)}
+.decision-btn.wide-choice .ic{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid #f5c542;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:18px}
+.decision-btn.wide-choice small{display:block;color:#f3d98b;font-weight:700;font-size:12px}
+.decision-btn.wide-choice .arr{margin-inline-start:auto;color:#ffd968}
+.dlg-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:#f3d98b;font-weight:800;font-size:13px}
+.crown-result{text-align:center;font-size:17px;font-weight:900;color:#ffd968;margin-top:10px;background:linear-gradient(180deg,rgba(122,18,32,.96),rgba(48,8,16,.98));border:2px solid #f5c542;border-radius:16px;padding:13px 12px;line-height:1.75;box-shadow:0 12px 34px rgba(0,0,0,.65)}
+.crown-result small{display:block;color:#fff3d6;font-size:14px}
+.crown-result.glow{animation:crownGlow 1.1s ease}
+.crown-result.shake{animation:crownShake .55s ease}
+@keyframes crownGlow{0%{transform:scale(.8)}50%{transform:scale(1.18);text-shadow:0 0 24px rgba(245,197,66,1)}100%{transform:scale(1)}}
+@keyframes crownShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+.panel[data-scene="bikers"]{background-image:linear-gradient(180deg,rgba(20,8,4,.9),rgba(12,6,10,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="mercenary"]{background-image:linear-gradient(180deg,rgba(10,14,8,.92),rgba(8,8,10,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="garage"]{background-image:linear-gradient(180deg,rgba(8,10,18,.92),rgba(8,8,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="range"]{background-image:linear-gradient(180deg,rgba(14,8,20,.92),rgba(8,6,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="screens"]{background-image:linear-gradient(180deg,rgba(2,16,20,.94),rgba(4,8,14,.98)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="casino"]{background-image:linear-gradient(180deg,rgba(28,4,18,.9),rgba(12,4,12,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="kitchen"]{background-image:linear-gradient(180deg,rgba(30,14,2,.9),rgba(14,8,6,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="bank"]{background-image:linear-gradient(180deg,rgba(16,14,4,.92),rgba(10,8,8,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="port"]{background-image:linear-gradient(180deg,rgba(2,14,26,.9),rgba(4,8,16,.97)),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="rival"]{background-image:linear-gradient(180deg,rgba(18,2,8,.92),rgba(10,4,8,.98)),url(/img/map-v333-lo.webp?v=46)}
+.dlg-scene-emoji{position:absolute;inset-inline-end:8px;bottom:2px;font-size:64px;opacity:.35;filter:drop-shadow(0 4px 10px rgba(0,0,0,.7))}
+@media (prefers-reduced-motion:reduce){.panel[data-scene],.bubble,.chat-msg,.decision-btn,.typing-dots i,.crown-result{animation:none}}
+
+/* رسالة نقص الفلوس داخل نفس الشاشة: خط واضح، 3 ثوانٍ وتختفي،
+   مع زرين اجمع الدخل / روح للمتجر. */
+#moneyPopup{position:fixed;top:16dvh;left:50%;transform:translateX(-50%) translateY(-12px);z-index:90;
+width:min(460px,90vw);background:linear-gradient(180deg,rgba(74,10,20,.98),rgba(28,6,12,.98));
+border:2px solid #f5c542;border-radius:18px;box-shadow:0 22px 60px rgba(0,0,0,.85);
+padding:16px;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#moneyPopup.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#moneyPopup b{display:block;font-size:22px;line-height:1.45;color:#fff3d6}
+#moneyPopup span{display:block;font-size:16px;line-height:1.6;color:#ffd968;font-weight:800;margin:6px 0 12px}
+#moneyPopup .money-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#moneyPopup button{min-height:48px;font-size:16px}
+/* شجرة مهارات الشخصية: اختيار مهارة من اثنتين */
+.skill-tree{margin-top:12px;border:1px solid rgba(245,197,66,.65);border-radius:16px;padding:11px;background:rgba(16,10,14,.92)}
+.skill-tree h4{margin:0 0 4px;color:#ffd968;font-size:17px}
+.skill-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.skill-option{border:1px solid rgba(245,197,66,.55);border-radius:14px;padding:10px;background:rgba(255,244,214,.06)}
+.skill-option.selected{border-color:#ffd968;background:linear-gradient(180deg,rgba(122,18,32,.75),rgba(48,8,16,.9));box-shadow:0 0 0 1px #f5c542 inset}
+.skill-option.locked{opacity:.55}
+.skill-option b{color:#ffe9a8;font-size:15px;line-height:1.5}
+.skill-option small{display:block;color:#dbe7ff;line-height:1.6;margin:4px 0 8px}
+.skill-option button{width:100%;min-height:44px}
+.skill-pips{letter-spacing:3px;color:#ffd968;font-size:16px}
+@media (max-width:420px){.skill-options{grid-template-columns:1fr}}
+
+/* الهوية الموحدة المعتمدة: أحمر مع أصفر/ذهبي في كل الشاشات والأيقونات */
+:root{--don-red:#8f1220;--don-red-dark:#3d060d;--don-gold:#f5c542;--don-yellow:#ffd968;--don-ink:#fff3d6}
+#vignette{background:radial-gradient(90% 90% at 50% 45%,transparent 52%,rgba(61,6,13,.62));box-shadow:inset 0 0 90px rgba(61,6,13,.85)}
+.b-label{background:linear-gradient(180deg,rgba(143,18,32,.92),rgba(61,6,13,.94));border:1px solid var(--don-gold);border-radius:999px;padding:2px 9px;color:var(--don-ink)}
+.b-label small{color:var(--don-yellow)}
+#logoBox,.res{background:linear-gradient(180deg,rgba(61,6,13,.92),rgba(18,4,8,.92));border-color:var(--don-gold);color:var(--don-ink)}
+.res span{color:var(--don-yellow)}
+.round-btn{background:radial-gradient(circle at 35% 30%,var(--don-yellow),var(--don-red) 72%);border-color:var(--don-gold);color:#2a060b}
+.side-btn{background:linear-gradient(180deg,var(--don-red),var(--don-red-dark));border-color:var(--don-gold);color:var(--don-ink)}
+.side-btn i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fff3d6,var(--don-yellow) 55%,#d9a521);border:1px solid var(--don-red-dark);box-shadow:0 3px 10px rgba(0,0,0,.55)}
+.side-btn.gang-btn{width:60px;height:60px;border-radius:50%;border:3px solid var(--don-gold);background:radial-gradient(circle at 35% 28%,var(--don-yellow),#d9a521 58%,var(--don-red));color:#2a060b;box-shadow:0 8px 24px rgba(245,197,66,.55),0 0 0 3px rgba(143,18,32,.75)}
+.side-btn.gang-btn i{background:transparent;border:0;box-shadow:none;font-size:22px}
+.gold-btn{background:linear-gradient(180deg,var(--don-yellow),var(--don-gold) 55%,#c81e2e);color:#2a060b;border:1px solid var(--don-gold)}
+.ghost-btn,.decision-btn{background:linear-gradient(180deg,var(--don-red),var(--don-red-dark));border-color:var(--don-gold);color:var(--don-ink)}
+.panel{border-color:var(--don-gold);background:linear-gradient(180deg,rgba(61,6,13,.98),rgba(14,4,8,.98))}
+.panel-head{background:linear-gradient(180deg,rgba(61,6,13,.99),rgba(61,6,13,.94))}
+.panel-head h3,.char-name,.item-card b{color:var(--don-yellow)}
+.close-x{background:radial-gradient(circle at 35% 30%,var(--don-yellow),var(--don-red) 75%);border-color:var(--don-gold);color:#2a060b;font-size:20px}
+.char-face,.dlg-avatar,.dlg-hero{border-color:var(--don-gold);box-shadow:0 8px 24px rgba(143,18,32,.65)}
+.speech,.dlg-bubble,.chat-msg.in{background:rgba(61,6,13,.92);border-color:rgba(245,197,66,.7);color:var(--don-ink)}
+.chat-msg.out{background:linear-gradient(180deg,var(--don-red),var(--don-red-dark));border-color:var(--don-gold)}
+.char-card,.item-card,.applicant-card,.skill-tree,.skill-option{background:linear-gradient(180deg,rgba(61,6,13,.96),rgba(16,5,9,.96));border-color:rgba(245,197,66,.7)}
+.char-card span{color:var(--don-yellow)}
+.rank{background:radial-gradient(circle at 35% 30%,#fff3d6,var(--don-yellow) 55%,var(--don-red));color:#2a060b;border:1px solid var(--don-gold)}
+.list-row,.unit-row{border-bottom-color:rgba(245,197,66,.35)}
+input,select{border-color:var(--don-gold);background:#1c0509;color:var(--don-ink)}
+/* شاشة العصابة: تصميم دائري أصفر/ذهبي مع أحمر، صفحات وأسهم */
+.gang-head{text-align:center;margin:2px 0 10px}
+.gang-head h4{margin:0;font-size:26px;letter-spacing:1px;color:var(--don-yellow);text-shadow:0 3px 14px rgba(143,18,32,.9)}
+.gang-head .gang-sub{color:var(--don-ink);font-weight:800;margin-top:3px}
+.gang-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+.gang-stat{border:1px solid var(--don-gold);border-radius:14px;padding:8px 4px;text-align:center;background:linear-gradient(180deg,rgba(143,18,32,.85),rgba(61,6,13,.95));font-weight:900;color:var(--don-yellow)}
+.gang-stat small{display:block;color:var(--don-ink);font-weight:800}
+.gang-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gang-member{border:2px solid var(--don-gold);border-radius:18px;padding:12px 8px 10px;background:linear-gradient(180deg,rgba(61,6,13,.97),rgba(10,4,8,.97));color:var(--don-ink);cursor:pointer;text-align:center;box-shadow:0 10px 26px rgba(0,0,0,.65)}
+.gang-member:active{transform:scale(.97)}
+.gang-portrait{width:104px;height:104px;margin:0 auto 8px;border-radius:50%;border:4px solid var(--don-yellow);outline:3px solid var(--don-red);background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f;box-shadow:0 0 0 4px rgba(245,197,66,.25),0 12px 28px rgba(0,0,0,.75)}
+.gang-member b{display:block;color:var(--don-yellow);font-size:16px;line-height:1.45}
+.gang-member small{display:block;color:#ffe9a8;line-height:1.6;font-weight:700}
+.gang-member .gang-pwr{margin-top:6px;border-top:1px solid rgba(245,197,66,.55);padding-top:6px;color:var(--don-yellow);font-weight:900}
+.gang-pager{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:13px;flex-wrap:wrap}
+.gang-arrow{min-width:58px;min-height:50px;border-radius:14px;border:2px solid var(--don-gold);background:linear-gradient(180deg,var(--don-yellow),#d9a521 55%,var(--don-red));color:#2a060b;font-size:22px;font-weight:900;cursor:pointer}
+.gang-arrow:disabled{opacity:.35;cursor:default}
+.gang-page-num{min-width:42px;min-height:42px;border-radius:50%;border:1px solid var(--don-gold);background:rgba(61,6,13,.95);color:var(--don-ink);font-weight:900;cursor:pointer}
+.gang-page-num.on{background:radial-gradient(circle at 35% 30%,#fff3d6,var(--don-yellow) 55%,var(--don-red));color:#2a060b}
+.gang-page-label{text-align:center;color:var(--don-yellow);font-weight:900;margin-top:7px}
+
+/* v3.6 — شاشة نتيجة عربية منفصلة + ضبط كل الشاشات والصور بلا ضغط أو قص */
+.overlay{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.panel{width:min(560px,100%);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;overflow:hidden}
+.panel-head{position:static;flex:none}
+.panel-scroll,#listBody{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:8px}
+.panel-actions{position:static;flex:none;margin-top:8px;padding:8px 0 2px;background:transparent}
+#loginPanel{display:block;overflow-y:auto}
+.char-row{display:grid;grid-template-columns:clamp(104px,31vw,148px) minmax(0,1fr);align-items:start;gap:12px}
+.char-face{width:100%;height:auto;min-height:0;aspect-ratio:3/4;background-size:500% auto;background-repeat:no-repeat}
+.applicant-card .char-face{width:100%}
+.chars-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.char-card .cf{height:auto;aspect-ratio:4/3;background-size:500% auto;background-repeat:no-repeat}
+.char-card span{overflow-wrap:anywhere;line-height:1.45}
+.items-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.item-card img{aspect-ratio:4/3;object-fit:cover;object-position:center}
+.dlg-hero{height:clamp(190px,30dvh,270px);min-height:0;background-size:cover;background-position:center 18%}
+.dlg-avatar{background-size:500% auto;background-repeat:no-repeat}
+.gang-portrait{width:clamp(84px,26vw,104px);height:auto;aspect-ratio:1;background-size:500% auto;background-repeat:no-repeat}
+.gang-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bubble{max-width:min(150px,42vw)}
+.decision-btn,.gold-btn,.ghost-btn{overflow-wrap:anywhere}
+#bottomBtns{max-width:calc(100vw - 12px);overflow-x:auto;padding-bottom:2px}
+#resultOverlay{z-index:80;background:rgba(3,2,6,.72)}
+#resultPanel{width:min(520px,100%);text-align:center}
+.result-reply{background:rgba(61,6,13,.94);border:1px solid rgba(245,197,66,.75);border-radius:16px;padding:14px;line-height:1.75;font-size:16px}
+.result-reply b{color:#ffd968;display:block;margin-bottom:4px}
+.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.result-metric{border:1px solid rgba(245,197,66,.7);border-radius:15px;padding:11px 6px;background:linear-gradient(180deg,rgba(143,18,32,.9),rgba(48,8,16,.96))}
+.result-metric:last-child{grid-column:1/-1}
+.result-metric span{display:block;color:#fff3d6;font-weight:800}
+.result-metric b{display:block;color:#ffd968;font-size:25px;line-height:1.35;direction:ltr}
+.result-metric small{color:#ffe9a8;font-weight:700}
+.result-note{color:#ffe9a8;line-height:1.65;margin:11px 2px 0}
+#resultOk{width:calc(100% - 8px);min-height:76px;font-size:32px}
+#resultPanel .close-x{width:50px;height:50px;flex:none;font-size:25px;font-weight:900;border:3px solid #f5c542;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+@media (max-width:420px){
+ .panel{padding:10px}.panel-head{margin:-10px -10px 8px;padding:9px 10px 5px}
+ .char-row{grid-template-columns:clamp(92px,30vw,118px) minmax(0,1fr);gap:9px}
+ .speech,.dlg-bubble{font-size:14.5px;line-height:1.6}
+ .items-grid{grid-template-columns:1fr 1fr;gap:7px}
+ .skill-options{grid-template-columns:1fr}
+ #topbar{gap:3px}.res{font-size:11px;padding:4px 7px}#logoBox{padding:2px 7px 2px 3px}
+}
+@media (max-height:620px){
+ .dlg-hero{height:150px}.char-face{aspect-ratio:1}
+ .char-card .cf{aspect-ratio:16/10}.gang-portrait{width:72px}
+}
+
+/* تعديل محمد: كتابة المباني بلا خلفية، أجواء نهارية فقط، خريطة مضيئة دائمًا */
+.b-label{background:none!important;border:0!important;border-radius:0;padding:0;color:#fff;
+ -webkit-text-stroke:.35px rgba(0,0,0,.55);
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.85),1px 0 2px rgba(0,0,0,.8),-1px 0 2px rgba(0,0,0,.8)}
+.b-label small{color:#ffd968;-webkit-text-stroke:.25px rgba(0,0,0,.5);
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.85)}
+.walker .wname{background:none;border:0;text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 6px rgba(0,0,0,.85)}
+#mapImg,#mapTiles img{filter:brightness(1.13) saturate(1.08) contrast(1.03)!important}
+#ambience{background:linear-gradient(180deg,rgba(255,244,190,.08),transparent 45%)!important}
+#vignette{background:none!important;box-shadow:none!important}
+
+#vignette{background:none;box-shadow:none}
+.b-label{background:none;border:none;box-shadow:none;text-shadow:0 1px 3px #000,0 0 7px rgba(0,0,0,.85),1px 0 0 rgba(0,0,0,.6),-1px 0 0 rgba(0,0,0,.6)}
+/* v3.7 daylight harmony with approved day map: warm cream + red + yellow */
+.panel{background:linear-gradient(180deg,rgba(255,248,225,.98),rgba(255,226,155,.98));border-color:#c8102e;color:#3a1208;box-shadow:0 14px 44px rgba(120,40,0,.35)}
+.panel h2,.panel h3{color:#8f0f22}.panel .muted{color:#6b3a1a}
+.card,.char-card,.item,.skill-card,.applicant{background:rgba(255,251,238,.96);color:#3a1208;border-color:rgba(200,16,46,.45)}
+.char-card{color:#3a1208}.dlg{background:rgba(255,248,225,.95);color:#3a1208;border-color:#c8102e}
+.result-card{background:linear-gradient(165deg,rgba(255,248,225,.99),rgba(255,216,140,.98));border-color:#c8102e;color:#3a1208}
+input,select{background:#fffdf4;color:#3a1208;border-color:#c8102e}
+#overlay,#resultOverlay{background:rgba(90,30,5,.45)}
+
+/* v3.10: لوحة حوار ونتيجة بارتفاع ثابت ومكان ثابت — لا قفزة لفوق عند إضافة رسائل */
+#scenarioOverlay .panel,#resultPanel,#listOverlay .panel.dialogue-panel{height:min(calc(100dvh - 16px),780px)}
+#scenarioOverlay .panel-scroll,#resultPanel .panel-scroll,#listOverlay .panel.dialogue-panel #listBody{flex:1 1 auto;min-height:0}
+.chat-log{min-height:54px}
+.chat-msg.out{min-height:44px}
+.dlg-bubble{min-height:88px}
+#scenarioOverlay .speech{min-height:74px}
+
+/* v3.11: كتابة حوار واضحة — نص غامق على الكريمي وأبيض دافئ على الغامق، خط أكبر وتباين عالٍ */
+.panel .info-line{color:#3a1208;font-size:15.5px;font-weight:700;line-height:1.75}
+.panel .muted{color:#4a2410;font-weight:700}
+.panel .char-name{color:#7a0c1e;font-size:19px;font-weight:900}
+.panel-head h3{color:#ffe9a8;font-size:20px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+.panel .speech,.panel .dlg-bubble,.panel .chat-msg{font-size:16.5px;line-height:1.75;font-weight:700;color:#fff8e1}
+.panel .dlg-bubble small{color:#ffd968;font-size:14px;font-weight:900}
+.panel .chat-msg b{color:#ffd968}
+.panel .decision-btn{font-size:16px;font-weight:900;color:#fff3d6;min-height:48px;line-height:1.5}
+.panel .decision-btn small{color:#ffe9a8;font-size:13px;font-weight:800}
+.panel .dlg-choose{color:#7a0c1e;font-size:16px;font-weight:900}
+.result-reply{color:#fff8e1;font-size:17px;font-weight:700}
+.result-note{color:#3a1208;font-size:15.5px;font-weight:800}
+
+/* v3.11: ألوان نتيجة القرار المعتمدة — أسود وذهبي وأحمر غامق */
+#resultPanel{background:linear-gradient(180deg,#0a0a0c,#17110a 55%,#0a0a0c);border:2px solid #f5c542;color:#fff8e1}
+#resultPanel .panel-head{background:linear-gradient(180deg,#4d0a14,#2a060b);border-bottom:2px solid #f5c542}
+#resultTitle{color:#ffd968}
+#resultPanel .result-reply{background:linear-gradient(180deg,#1c1410,#0d0d0f);border:1.5px solid #f5c542;color:#fff8e1}
+#resultPanel .result-reply b{color:#ffd968}
+#resultPanel .result-metric{background:linear-gradient(180deg,#5c0e1a,#2a060b);border:1.5px solid #f5c542;color:#fff8e1}
+#resultPanel .result-metric span{color:#fff3d6}
+#resultPanel .result-metric b{color:#ffd968}
+#resultPanel .result-metric small{color:#ffe9a8}
+#resultPanel .result-note{color:#ffe9a8}
+#resultOk{background:linear-gradient(180deg,#ffd968,#f5c542 55%,#b8860b);color:#1a0d02;border:1.5px solid #ffe9a8}
+
+/* v3.11: نموذج الحوار المعتمد — أسود وذهبي وأحمر غامق، اسم فوق و✕ وصورة كبيرة وفقاعات وأزرار صغيرة */
+#scenarioOverlay .panel,#listOverlay .panel.dialogue-panel{background:linear-gradient(180deg,#0a0a0c,#17110a 55%,#0a0a0c);border:2px solid #f5c542;color:#fff8e1}
+#scenarioOverlay .panel-head,#listOverlay .panel.dialogue-panel .panel-head{background:linear-gradient(180deg,#4d0a14,#2a060b);border-bottom:2px solid #f5c542}
+#scenarioOverlay .char-name,#listOverlay .panel.dialogue-panel .char-name{color:#ffd968}
+#scenarioOverlay .info-line,#listOverlay .panel.dialogue-panel .info-line{color:#ffe9a8}
+#scenarioOverlay .speech,#listOverlay .panel.dialogue-panel .dlg-bubble,#listOverlay .panel.dialogue-panel .chat-msg.in{background:linear-gradient(180deg,#1c1410,#0d0d0f);border:1.5px solid #f5c542;color:#fff8e1}
+#scenarioOverlay .chat-msg.out,#listOverlay .panel.dialogue-panel .chat-msg.out{background:linear-gradient(180deg,#5c0e1a,#2a060b);border:1.5px solid #f5c542;color:#fff8e1}
+#scenarioOverlay .decision-btn,#listOverlay .panel.dialogue-panel .decision-btn{background:linear-gradient(180deg,#7a1220,#4d0a14);border:1.5px solid #f5c542;color:#fff3d6;min-height:44px;font-size:15px}
+#listOverlay .panel.dialogue-panel .dlg-hero{border:2px solid #f5c542;border-radius:16px}
+#scenarioOverlay .char-face{border:2px solid #f5c542;border-radius:16px}
+#listOverlay .panel.dialogue-panel .dlg-choose{color:#ffd968}
+#listOverlay .panel.dialogue-panel .dlg-prestige{color:#ffe9a8}
+
+/* v3.13: وشوش كاملة بلا قص ولا تمديد — خلية واحدة من الشريط بنسبة أصلية */
+.char-face,.dlg-avatar,.char-card .cf,.gang-portrait{background-size:500% auto;background-repeat:no-repeat;background-position:center top}
+.dlg-hero{background-size:500% auto;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f}
+
+/* v3.13 مراجعة صور شاملة: مقتنيات مربعة كاملة، كروت وش كامل، صورة حوار أكبر */
+.item-card img{aspect-ratio:1/1;object-fit:contain;object-position:center;background:#0d0d0f}
+.char-card .cf{aspect-ratio:1/1}
+.dlg-hero{height:clamp(260px,38dvh,340px)}
+#logoBox img,#loginPanel img{object-fit:contain;background:#0d0d0f}
+
+/* v3.18 صور حوار ملائمة: بورتريه معقول الحجم في النص، وش كامل بنسبة أصلية بلا تكبير مقصوص، ومساحة للرسائل والأزرار */
+.dlg-hero{width:min(112px,30vw);height:auto;aspect-ratio:1/2;margin-inline:auto;background-size:500% auto;background-repeat:no-repeat;background-position:center top}
+@media (max-height:620px){.dlg-hero{width:min(84px,26vw);height:auto}}
+.dlg-hero .plate{top:auto;bottom:8px;padding:4px 10px}.dlg-hero .plate b{font-size:15px}
+
+/* v3.19 تباين المربعات الحمرا/الغامقة: نص كريمي واضح في كل الشاشات، لا نص غامق على أحمر غامق */
+.applicant-card,.skill-tree,.skill-option,.item-card,.char-card,.gang-member,.gang-stat,.crown-result,.result-metric{color:#fff8e1}
+.applicant-card .info-line,.skill-tree .info-line,.skill-option .info-line,.item-card .info-line{color:#ffe9a8}
+.applicant-card .char-name,.skill-tree h4,.item-card b,.char-card span,.gang-member b{color:#ffd968}
+.applicant-card .speech{background:rgba(0,0,0,.45);color:#fff8e1}
+.applicant-card small,.skill-option small,.item-card small,.gang-member small,.gang-stat small,.list-row small,.unit-row small{color:#ffe9a8}
+.applicant-actions .gold-btn{background:linear-gradient(180deg,#8f1220,#5c0a14);color:#fff3d6;border:1.5px solid #f5c542}
+.applicant-actions .ghost-btn{background:linear-gradient(180deg,#2a0d12,#14060a);color:#ffe9a8;border:1.5px solid #f5c542}
+.gold-btn{background:linear-gradient(180deg,#ffd968,#f5c542 60%,#d9a521);color:#2a060b}
+.decision-btn,.ghost-btn,.side-btn{color:#fff3d6}
+
+/* v3.19 مراجعة شاملة: فقاعة كلام المبنى غامقة بنص كريمي، وصفوف الخلفية الفاتحة بنص غامق واضح */
+.panel .speech{background:linear-gradient(180deg,rgba(61,6,13,.96),rgba(16,5,9,.96));color:#fff8e1;border:1.5px solid #f5c542}
+.list-row small,.unit-row small{color:#5a2a10;font-weight:700}
+.panel .muted{color:#4a2410}
+#settingsOverlay .info-line,#leaderboardOverlay .info-line{color:#3a1208}
+
+/* v3.20 التصميمان المعتمدان: كل شاشات المباني والحوار أسود/دهبي/أحمر غامق، كتابة كريمي واضحة، بورتريه بإطار دهبي ووش كامل */
+.panel{background:linear-gradient(180deg,#0a0a0c,#17110a 55%,#0a0a0c);border:2px solid #f5c542;color:#fff8e1;box-shadow:0 14px 44px rgba(0,0,0,.65)}
+.panel-head{background:linear-gradient(180deg,#4d0a14,#2a060b);border-bottom:2px solid #f5c542}
+.panel h2,.panel h3,.panel-head h3{color:#ffd968}
+.panel .info-line{color:#ffe9a8}
+.panel .muted{color:#f3d98b}
+.panel .char-name{color:#ffd968}
+.panel .dlg-choose{color:#ffd968}
+.list-row small,.unit-row small{color:#ffe9a8}
+.list-row,.unit-row{color:#fff8e1;border-bottom-color:rgba(245,197,66,.35)}
+input,select{background:#14060a;color:#fff8e1;border:1.5px solid #f5c542}
+.char-face,.dlg-hero{border:2px solid #f5c542;border-radius:90px 90px 16px 16px;box-shadow:0 0 0 3px rgba(143,18,32,.8),0 10px 26px rgba(0,0,0,.65)}
+.dlg-bubble,.chat-msg.in{background:linear-gradient(180deg,#1c1410,#0d0d0f);border:1.5px solid #f5c542;color:#fff8e1}
+.decision-btn.wide-choice{background:linear-gradient(180deg,#8f1220,#5c0a14 60%,#3d060d);border:1.5px solid #f5c542;color:#fff3d6}
+.gang-head h4,.gang-sub{color:#ffe9a8}
+#settingsOverlay .info-line,#leaderboardOverlay .info-line{color:#ffe9a8}
+.result-note{color:#ffe9a8}
+
+/* v3.21 ضبط شامل أخير: بورتريه مبنى/متقدم بنسبة الخلية الأصلية وش كامل، مساحات متوازنة، أزرار داخل الشاشة، تمرير بلا قص */
+.char-row{grid-template-columns:clamp(84px,26vw,104px) minmax(0,1fr);gap:11px}
+.char-face{aspect-ratio:1/2}
+.panel{width:min(560px,100%);max-height:calc(100dvh - 16px)}
+.panel-scroll,#listBody{overflow-y:auto;overflow-x:hidden;min-height:0}
+.panel-actions{flex:none}
+.decision-btn,.gold-btn,.ghost-btn{overflow-wrap:anywhere;min-height:46px}
+@media (max-width:420px){.char-row{grid-template-columns:clamp(76px,24vw,92px) minmax(0,1fr)}}
+
+/* v3.23 تحسينات مستلهمة بفكرتنا: حوار سينمائي ومهام فصل ودرجات قوات وكاميرا أقرب */
+#missionBar{position:absolute;bottom:64px;inset-inline:8px;z-index:19;display:flex;align-items:center;gap:8px;
+background:linear-gradient(180deg,rgba(20,10,8,.94),rgba(8,5,8,.94));border:1.5px solid #f5c542;border-radius:14px;
+padding:7px 10px;color:#fff8e1;font-weight:800;font-size:13.5px;box-shadow:0 8px 22px rgba(0,0,0,.65)}
+#missionBar .mb-text{flex:1;line-height:1.5;color:#fff8e1}
+#missionBar .mb-text small{display:block;color:#ffd968}
+#missionBar button{flex:none;min-height:40px}
+.quest-mark{position:absolute;z-index:9;transform:translate(-50%,-100%) scale(var(--inv,1));transform-origin:50% 100%;
+width:44px;height:44px;border-radius:50%;border:3px solid #fff3d6;pointer-events:none;
+background:radial-gradient(circle at 35% 30%,#fff3d6,#f5c542 55%,#b8860b);color:#5c0a14;
+display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900;
+box-shadow:0 0 0 5px rgba(245,197,66,.35),0 8px 20px rgba(0,0,0,.65);animation:questPulse 1.3s ease-in-out infinite}
+@keyframes questPulse{0%,100%{box-shadow:0 0 0 3px rgba(245,197,66,.45),0 8px 20px rgba(0,0,0,.65)}50%{box-shadow:0 0 0 11px rgba(245,197,66,.12),0 8px 20px rgba(0,0,0,.65)}}
+.quest-finger{position:absolute;z-index:10;transform:translate(-50%,0) scale(var(--inv,1));transform-origin:50% 0;
+font-size:34px;pointer-events:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.7));animation:fingerTap 1s ease-in-out infinite}
+@keyframes fingerTap{0%,100%{margin-top:0}50%{margin-top:10px}}
+.walker{width:22px;height:42px;margin:-21px 0 0 -11px;filter:drop-shadow(0 5px 4px rgba(0,0,0,.55))}
+.walker .head{width:11px;height:11px}.walker .body{width:15px;height:17px}.walker .legs i{width:4.5px;height:11px}
+.walker .wname{font-size:11.5px}
+.meet-bubble{position:absolute;z-index:8;transform:translate(-50%,-130%) scale(var(--inv,1));transform-origin:50% 100%;
+background:rgba(10,8,12,.92);border:1.5px solid #f5c542;border-radius:12px;padding:3px 9px;color:#fff8e1;
+font-weight:900;font-size:13px;pointer-events:none;animation:bubblePulse 1.8s ease-in-out infinite}
+.tier-head{display:flex;align-items:center;gap:8px;margin:12px 0 7px;color:#ffd968;font-weight:900;font-size:16px}
+.tier-head::after{content:"";flex:1;height:1.5px;background:linear-gradient(90deg,#f5c542,transparent)}
+.tier-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tier-card{border:1.5px solid #f5c542;border-radius:14px;padding:9px;background:linear-gradient(180deg,rgba(61,6,13,.96),rgba(12,6,10,.97));color:#fff8e1}
+.tier-card.locked{filter:grayscale(.85);opacity:.72}
+.tier-card .tc-icon{font-size:30px;line-height:1.2}
+.tier-card b{color:#ffd968;display:block;line-height:1.5}
+.tier-card small{display:block;color:#ffe9a8;line-height:1.6;font-weight:700}
+.tier-card input{width:100%;min-height:44px;margin:6px 0 0;text-align:center;font-size:17px;font-weight:900}
+.camp-line{border:1.5px solid #f5c542;border-radius:13px;padding:9px 11px;margin:8px 0;color:#fff8e1;
+background:linear-gradient(180deg,rgba(20,14,8,.96),rgba(10,6,10,.96));font-weight:800;line-height:1.65}
+.camp-line b{color:#ffd968}
+.cine-stage{position:relative;min-height:52dvh;border-radius:16px;overflow:hidden;border:2px solid #f5c542;
+background:linear-gradient(180deg,rgba(10,6,12,.25),rgba(8,5,10,.55))}
+.cine-char{position:absolute;bottom:86px;inset-inline-start:8%;width:min(190px,52vw);aspect-ratio:1/2;
+background-size:contain;background-repeat:no-repeat;background-position:center bottom;
+filter:drop-shadow(0 14px 18px rgba(0,0,0,.75));animation:cineSlide .55s ease both}
+.cine-char.boss-side{inset-inline-start:auto;inset-inline-end:8%}
+@keyframes cineSlide{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+.cine-bar{position:absolute;inset-inline:0;bottom:0;background:linear-gradient(180deg,rgba(16,12,14,.96),rgba(5,4,7,.98));
+border-top:2px solid #f5c542;padding:10px 14px 12px;color:#fff8e1;min-height:86px}
+.cine-bar .cine-name{color:#ffd968;font-weight:900;font-size:17px;text-align:center;margin-bottom:4px}
+.cine-bar .cine-text{font-size:16.5px;line-height:1.7;font-weight:700;color:#fff8e1;min-height:52px}
+.cine-next{position:absolute;bottom:8px;inset-inline-start:14px;background:none;border:0;color:#ffd968;
+font-size:24px;font-weight:900;cursor:pointer;animation:fingerTap 1s ease-in-out infinite;padding:6px}
+.cine-paper{position:absolute;inset-inline:10%;top:34%;background:linear-gradient(180deg,#fff8e1,#f3dfae);
+color:#3a2410;border:2px solid #b8860b;border-radius:8px;padding:16px;text-align:center;
+font-size:17px;font-weight:800;line-height:1.8;box-shadow:0 16px 40px rgba(0,0,0,.7);animation:cineSlide .5s ease both}
+.cine-choices{position:absolute;inset-inline:8%;top:30%;display:grid;gap:9px;z-index:5}
+#listOverlay .panel.dialogue-panel{position:relative}
+#listOverlay .panel.dialogue-panel #listActions{position:absolute;inset-inline:14px;top:44%;z-index:6;
+display:grid;gap:8px;background:transparent;padding:0;margin:0}
+#listOverlay .panel.dialogue-panel #listActions:empty{display:none}
+#listOverlay .panel.dialogue-panel #listActions .info-line{background:rgba(8,5,10,.94);border:1.5px solid #f5c542;
+border-radius:13px;padding:10px;color:#fff8e1}
+.mission-row{display:grid;grid-template-columns:auto 1fr auto;gap:9px;align-items:center;padding:10px 2px;
+border-bottom:1px solid rgba(245,197,66,.35);color:#fff8e1}
+.mission-row small{display:block;color:#ffe9a8;line-height:1.6;font-weight:700}
+.mission-row button{min-height:44px}
+@media (prefers-reduced-motion:reduce){.quest-mark,.quest-finger,.cine-char,.cine-paper,.cine-next{animation:none}}
+
+/* v3.24 إصلاح عيوب لقطات محمد: حوار سينمائي وش كامل بلا فراغ أسود،
+   طبقة الرد لا تغطي الفقاعات، أسماء كروت بتباين واضح، شريط مهمة بزر استلام */
+.cine-stage{min-height:46dvh;background-image:linear-gradient(180deg,rgba(10,6,12,.18),rgba(8,5,10,.42)),url(/img/map-v333-lo.webp?v=46);background-size:cover;background-position:center}
+.panel[data-scene="hospital"] .cine-stage{background-image:linear-gradient(180deg,rgba(4,24,24,.25),rgba(8,5,10,.45)),url(/img/hospital.webp?v=41),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="court"] .cine-stage{background-image:linear-gradient(180deg,rgba(24,16,6,.25),rgba(8,5,10,.45)),url(/img/court.webp?v=41),url(/img/map-v333-lo.webp?v=46)}
+.panel[data-scene="police"] .cine-stage{background-image:linear-gradient(180deg,rgba(4,8,24,.25),rgba(8,5,10,.45)),url(/img/police.webp?v=41),url(/img/map-v333-lo.webp?v=46)}
+.cine-char,.dlg-hero.cine-char{width:min(150px,44vw);height:min(280px,calc(46dvh - 112px));aspect-ratio:auto;bottom:90px;inset-inline-start:6%;margin:0;border:0;border-radius:0;box-shadow:none;background-color:transparent;min-height:0}
+.cine-char.boss-side{inset-inline-start:auto;inset-inline-end:6%}
+#listOverlay .panel.dialogue-panel #listActions{position:static;inset-inline:auto;top:auto;z-index:auto;margin-top:8px}
+.ok-gold-btn{grid-column:1/-1;display:block;width:calc(100% - 8px);margin:10px auto 2px;min-height:76px;border-radius:999px;border:3px solid #fff3b0;cursor:pointer;
+background:linear-gradient(180deg,#fff3a6 0%,#ffd968 28%,#f5b921 62%,#c98208 100%);color:#1a0d02;font-size:32px;font-weight:900;line-height:1.2;
+box-shadow:inset 0 3px 8px rgba(255,255,255,.85),inset 0 -8px 14px rgba(122,72,0,.45),0 10px 26px rgba(245,197,66,.38)}
+.ok-gold-btn:active{transform:scale(.985)}
+.cine-bar .ok-gold-btn{min-height:64px;font-size:28px;margin-top:8px}
+.char-card{background:linear-gradient(180deg,rgba(61,6,13,.96),rgba(16,5,9,.96))}
+.char-card span{display:block;background:linear-gradient(180deg,#5c0e1a,#2a060b);color:#fff3d6;padding:7px 3px;font-weight:900}
+.gang-member b,.item-card b,.applicant-card .char-name{color:#fff3d6}
+#missionBarBtn{min-height:44px;font-size:14.5px;padding:8px 14px}
+#missionBarBtn:disabled{opacity:.55}
+#listOverlay .panel.dialogue-panel .dlg-hero.cine-char{border:0;border-radius:0;box-shadow:none;background-color:transparent}
+/* v3.25 إصلاحات مراجعة: أرقام باتجاه LTR جوه العربي، شريط علوي صف
+   واحد مدمج، أزرار سفلية فوق منطقة الأمان، وكانفس أشخاص 3D */
+.res span,.b-label small,.mission-row small,.list-row small,.info-line b{direction:ltr;unicode-bidi:isolate}
+#topbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-top:calc(env(safe-area-inset-top) + 5px)}
+#topbar::-webkit-scrollbar{display:none}
+#topbar .res{flex:none}
+@media (max-width:520px){#logoBox b{display:none}#logoBox{padding:2px}.res{padding:4px 7px;font-size:11.5px;gap:3px}.res .res-lbl{display:none}.round-btn{width:34px;height:34px}}
+#bottomBtns{bottom:calc(env(safe-area-inset-bottom) + 6px)}
+#missionBar{bottom:calc(env(safe-area-inset-bottom) + 66px)}
+#msg{top:calc(env(safe-area-inset-top) + 58px)}
+#people3d{position:absolute;inset:0;z-index:7;pointer-events:none}
+.pname{position:absolute;z-index:7;pointer-events:none;transform:translate(-50%,-100%);font-size:11px;font-weight:800;white-space:nowrap;color:#ffe9a8;text-shadow:0 1px 3px #000,0 0 6px #000}
+.meet3d{position:absolute;z-index:8;pointer-events:none;transform:translate(-50%,-100%);background:rgba(16,10,8,.92);border:1px solid #f5c542;color:#fff3d6;border-radius:12px;padding:3px 9px;font-size:12px;font-weight:800;white-space:nowrap}
+.chars-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+
+/* v3.31 التصميم المعتمد المقتبس من الكارت الأصفر: أسود وأصفر ذهبي وكريمي،
+   إطار درع مزخرف وغار وشارة مستوى، شيك بملامح لعبة على كل الشاشات */
+:root{--y-black:#0a0906;--y-panel:#12100a;--y-gold:#f5b921;--y-yellow:#ffd23e;--y-deep:#b8860b;--y-cream:#fff6dd;--y-cream2:#f7e7bd;--y-ink:#2a1c05}
+.panel{background:linear-gradient(180deg,#17130a,#0a0906 45%,#14100a)!important;border:2.5px solid var(--y-gold)!important;border-radius:22px!important;color:var(--y-cream)!important;
+box-shadow:0 0 0 2px #000,0 0 0 4px rgba(245,185,33,.35),inset 0 0 0 1.5px rgba(255,210,62,.55),inset 0 0 42px rgba(245,185,33,.12),0 22px 60px rgba(0,0,0,.85)!important}
+.panel-head{background:linear-gradient(180deg,#1d180c,#0a0906)!important;border-bottom:2px solid var(--y-gold)!important;justify-content:center}
+.panel-head h3{color:var(--y-yellow)!important;text-align:center;font-size:22px!important;font-weight:900;letter-spacing:.5px;text-shadow:0 2px 0 #000,0 0 16px rgba(255,210,62,.55)}
+.panel-head h3::before{content:"❧ ";color:var(--y-gold)}
+.panel-head h3::after{content:" ❦";color:var(--y-gold)}
+.close-x{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 45%,var(--y-deep))!important;border:2px solid #fff3b0!important;color:#1a0d02!important;box-shadow:0 4px 14px rgba(0,0,0,.6),inset 0 2px 4px rgba(255,255,255,.8)}
+.panel .info-line{color:var(--y-cream2)!important}
+.panel .muted{color:#e8d5a0!important}
+.panel .char-name{color:var(--y-yellow)!important;font-size:20px!important}
+.char-face,.dlg-hero,.dlg-avatar{border:2.5px solid var(--y-gold)!important;box-shadow:0 0 0 2px #000,0 0 0 4px rgba(245,185,33,.4),0 12px 30px rgba(0,0,0,.75)!important}
+.speech,.dlg-bubble,.chat-msg.in,.result-reply,.cine-paper{background:linear-gradient(180deg,#fffaf0,var(--y-cream) 55%,var(--y-cream2))!important;color:var(--y-ink)!important;border:2px solid var(--y-deep)!important;box-shadow:inset 0 0 0 1.5px rgba(184,134,11,.45),0 8px 20px rgba(0,0,0,.5)!important}
+.speech b,.dlg-bubble small,.chat-msg.in b,.result-reply b{color:#8a5a00!important}
+.chat-msg.out{background:linear-gradient(180deg,#ffe27a,var(--y-gold) 60%,#d99a12)!important;color:#241503!important;border:2px solid #fff3b0!important}
+.chat-msg.out b{color:#5c3d00!important}
+.decision-btn,.ghost-btn{background:linear-gradient(180deg,#241c0e,#100d07)!important;border:2px solid var(--y-gold)!important;color:var(--y-cream)!important;box-shadow:inset 0 1px 0 rgba(255,210,62,.45),0 6px 16px rgba(0,0,0,.55)}
+.decision-btn small,.ghost-btn small{color:#e8d5a0!important}
+.decision-btn.wide-choice .ic{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 55%,var(--y-deep))!important;color:#1a0d02;border-color:#fff3b0!important}
+.gold-btn,.ok-gold-btn,#resultOk{background:linear-gradient(180deg,#fff3a6,#ffd23e 35%,#f5b921 68%,#c98208)!important;color:#1a0d02!important;border:2px solid #fff3b0!important;
+box-shadow:inset 0 3px 8px rgba(255,255,255,.85),inset 0 -8px 14px rgba(122,72,0,.45),0 10px 26px rgba(245,185,33,.4)!important}
+#listActions .gold-btn{background:linear-gradient(180deg,#fff3a6,#ffd23e 35%,#f5b921 68%,#c98208)!important;color:#1a0d02!important;border:2px solid #fff3b0!important}
+#listActions .ghost-btn{background:linear-gradient(180deg,#241c0e,#100d07)!important;color:var(--y-cream)!important;border:2px solid var(--y-gold)!important}
+.char-card,.item-card,.applicant-card,.skill-tree,.skill-option,.tier-card,.gang-member,.camp-line{background:linear-gradient(180deg,#fffaf0,var(--y-cream) 60%,var(--y-cream2))!important;color:var(--y-ink)!important;border:2px solid var(--y-deep)!important;box-shadow:inset 0 0 0 1.5px rgba(184,134,11,.4),0 10px 24px rgba(0,0,0,.55)!important}
+.char-card span{background:linear-gradient(180deg,#241c0e,#100d07)!important;color:var(--y-yellow)!important}
+.item-card b,.applicant-card .char-name,.skill-tree h4,.tier-card b,.gang-member b,.camp-line b{color:#7a5200!important}
+.item-card small,.applicant-card small,.skill-option small,.tier-card small,.gang-member small,.gang-stat small{color:#5a430f!important;font-weight:800}
+.applicant-card .info-line,.skill-tree .info-line,.skill-option .info-line,.item-card .info-line{color:#4a3608!important}
+.applicant-card .speech{background:rgba(255,255,255,.55)!important;color:var(--y-ink)!important}
+.skill-option.selected{border-color:#8a5a00!important;box-shadow:0 0 0 2px var(--y-gold) inset,0 10px 24px rgba(0,0,0,.5)!important}
+.skill-pips{color:#b8860b!important}
+.list-row,.unit-row,.mission-row{color:var(--y-cream)!important;border-bottom:1.5px solid rgba(245,185,33,.4)!important}
+.list-row small,.unit-row small,.mission-row small{color:#e8d5a0!important}
+.rank{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 55%,var(--y-deep))!important;color:#1a0d02!important;border:1.5px solid #fff3b0!important}
+input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2px solid var(--y-deep)!important;font-weight:700}
+#logoBox,.res{background:linear-gradient(180deg,rgba(20,16,8,.94),rgba(8,7,4,.94))!important;border:1.5px solid var(--y-gold)!important;color:var(--y-cream)!important;box-shadow:inset 0 1px 0 rgba(255,210,62,.4),0 6px 16px rgba(0,0,0,.55)}
+.res span{color:var(--y-yellow)!important}
+#logoBox b{background:linear-gradient(180deg,#fff3a6,var(--y-yellow) 60%,var(--y-deep))!important;-webkit-background-clip:text!important;background-clip:text!important}
+#logoBox img{border-color:var(--y-gold)!important}
+.round-btn{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 50%,var(--y-deep))!important;border:2px solid #fff3b0!important;color:#1a0d02!important}
+.side-btn{background:linear-gradient(180deg,#1d180c,#0a0906)!important;border:2px solid var(--y-gold)!important;color:var(--y-cream)!important;border-radius:14px 14px 18px 18px!important;box-shadow:inset 0 1px 0 rgba(255,210,62,.45),0 8px 20px rgba(0,0,0,.65)}
+.side-btn i{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 55%,var(--y-deep))!important;border:1.5px solid #fff3b0!important}
+.side-btn.gang-btn{background:radial-gradient(circle at 35% 28%,#fff3a6,var(--y-yellow) 45%,#d99a12 70%,var(--y-deep))!important;border:3px solid #fff3b0!important;color:#1a0d02!important;box-shadow:0 0 0 3px rgba(245,185,33,.35),0 10px 28px rgba(245,185,33,.55)}
+#missionBar{background:linear-gradient(180deg,rgba(24,19,10,.97),rgba(10,9,6,.97))!important;border:2px solid var(--y-gold)!important;box-shadow:inset 0 1px 0 rgba(255,210,62,.45),0 12px 30px rgba(0,0,0,.7)}
+#missionBar .mb-text{color:var(--y-cream)!important}#missionBar .mb-text small{color:var(--y-yellow)!important}
+#msg{background:linear-gradient(180deg,#1d180c,#0a0906)!important;border:2px solid var(--y-gold)!important;color:var(--y-yellow)!important}
+#moneyPopup{background:linear-gradient(180deg,#1d180c,#0a0906)!important;border:2.5px solid var(--y-gold)!important}
+#moneyPopup b{color:var(--y-cream)!important}#moneyPopup span{color:var(--y-yellow)!important}
+.cine-stage{border:2.5px solid var(--y-gold)!important;box-shadow:inset 0 0 0 1.5px rgba(255,210,62,.5)}
+.cine-bar{background:linear-gradient(180deg,#17130a,#0a0906)!important;border-top:2.5px solid var(--y-gold)!important}
+.cine-bar .cine-name{color:var(--y-yellow)!important}.cine-bar .cine-text{color:var(--y-cream)!important}
+.crown-result,.result-metric,.gang-stat{background:linear-gradient(180deg,#241c0e,#100d07)!important;border:2px solid var(--y-gold)!important;color:var(--y-cream)!important}
+.crown-result{color:var(--y-yellow)!important}.crown-result small{color:var(--y-cream)!important}
+.result-metric b{color:var(--y-yellow)!important}.result-metric span{color:var(--y-cream)!important}.result-metric small{color:#e8d5a0!important}
+.result-note{color:#e8d5a0!important}
+#resultPanel{background:linear-gradient(180deg,#17130a,#0a0906 55%,#14100a)!important;border:2.5px solid var(--y-gold)!important}
+#resultPanel .panel-head{background:linear-gradient(180deg,#1d180c,#0a0906)!important;border-bottom:2px solid var(--y-gold)!important}
+#resultTitle{color:var(--y-yellow)!important}
+.gang-head h4{color:var(--y-yellow)!important;text-shadow:0 2px 0 #000,0 0 16px rgba(255,210,62,.55)}
+.gang-head h4::before{content:"❧ "}.gang-head h4::after{content:" ❦"}
+.gang-sub{color:var(--y-cream2)!important}
+.gang-portrait{border:4px solid var(--y-yellow)!important;outline:3px solid #000!important;box-shadow:0 0 0 5px rgba(245,185,33,.35),0 12px 28px rgba(0,0,0,.75)!important}
+.gang-member .gang-pwr{color:#7a5200!important;border-top-color:rgba(184,134,11,.55)!important}
+.gang-arrow,.gang-page-num.on{background:linear-gradient(180deg,#fff3a6,var(--y-yellow) 55%,#d99a12)!important;color:#1a0d02!important;border:2px solid #fff3b0!important}
+.gang-page-num{background:#17130a!important;color:var(--y-cream)!important;border:1.5px solid var(--y-gold)!important}
+.gang-page-label{color:var(--y-yellow)!important}
+.dlg-choose{color:var(--y-yellow)!important}
+.dlg-loyal,.dlg-foot{color:#e8d5a0!important}
+.dlg-bar{border-color:var(--y-gold)!important}
+.dlg-bar i{background:linear-gradient(90deg,var(--y-deep),var(--y-gold),var(--y-yellow))!important}
+.dlg-hero .plate{background:linear-gradient(180deg,rgba(24,19,10,.95),rgba(10,9,6,.95))!important;border:2px solid var(--y-gold)!important}
+.dlg-hero .plate b{color:var(--y-cream)!important}.dlg-hero .plate small{color:var(--y-yellow)!important}
+.typing-dots{background:#17130a!important;border:1.5px solid var(--y-gold)!important;color:var(--y-yellow)!important}
+.typing-dots i{background:var(--y-yellow)!important}
+.tier-head{color:var(--y-yellow)!important}
+.tier-head::after{background:linear-gradient(90deg,var(--y-gold),transparent)!important}
+.train-total{color:var(--y-yellow)!important}
+#loginPanel img{border:2.5px solid var(--y-gold)!important;box-shadow:0 0 0 3px rgba(245,185,33,.35),0 14px 36px rgba(0,0,0,.75)!important}
+#loginPanel h2{background:linear-gradient(180deg,#fff3a6,var(--y-yellow) 60%,var(--y-deep))!important;-webkit-background-clip:text!important;background-clip:text!important}
+.bubble{background:linear-gradient(180deg,#fffaf0,var(--y-cream))!important;color:var(--y-ink)!important;border-color:var(--y-deep)!important}
+.bubble::after{border-top-color:var(--y-deep)!important}
+.meet3d{background:rgba(16,13,7,.94)!important;border-color:var(--y-gold)!important;color:var(--y-cream)!important}
+.quest-mark{background:radial-gradient(circle at 35% 30%,#fff3a6,var(--y-yellow) 55%,var(--y-deep))!important;color:#1a0d02!important;border-color:#fff3b0!important}
+
+
+/* v3.32 إصلاح لقطات موبايل محمد: صور كاملة واضحة بلا خلفية مدينة،
+   نص لا يُقص، تباين مهارات، فقاعات وأسماء لا تتداخل، شريط مهمة مدمج */
+.panel[data-scene]{background:linear-gradient(180deg,#17130a,#0a0906 55%,#14100a)!important;animation:none!important}
+.cine-stage{display:flex;flex-direction:column;min-height:min(62dvh,560px);background:radial-gradient(120% 90% at 50% 0%,#3a2c10 0%,#17130a 55%,#0a0906 100%)!important}
+.cine-figure{position:relative;flex:1 1 auto;min-height:300px;overflow:hidden}
+.cine-char,.dlg-hero.cine-char{position:absolute;bottom:0;inset-inline-start:50%;transform:translateX(50%);width:min(200px,54vw);height:auto;aspect-ratio:48/76;background-size:contain;background-repeat:no-repeat;background-position:center bottom;background-color:transparent;border:0;box-shadow:none}
+[dir="ltr"] .cine-char{transform:translateX(-50%)}
+.cine-char.boss-side{inset-inline-start:50%;inset-inline-end:auto}
+.cine-choices{top:12px;inset-inline:6%}
+.cine-paper{top:16%}
+.cine-bar{position:static;flex:none}
+.cine-bar .cine-text{min-height:0;overflow-wrap:anywhere}
+.char-row{grid-template-columns:clamp(112px,34vw,152px) minmax(0,1fr)}
+.char-face{aspect-ratio:48/76;background-size:contain!important;background-position:center!important;background-color:#0d0d0f}
+.applicant-card .char-face{background-size:500% auto!important;background-position:center top!important}
+.char-card .cf{aspect-ratio:4/5;background-size:contain!important;background-position:center!important;background-color:#0d0d0f}
+.dlg-hero{width:min(152px,42vw);aspect-ratio:48/76;background-size:contain!important;background-position:center!important}
+.dlg-avatar{width:64px;height:64px;background-size:contain!important;background-position:center!important}
+.skill-option b{color:#6b4500!important;font-size:16px}
+.skill-option small{color:#4a3608!important}
+.skill-tree h4{color:#6b4500!important}
+.b-label{background:rgba(10,9,6,.78)!important;border:1.5px solid rgba(245,185,33,.85)!important;border-radius:999px!important;padding:2px 9px!important;color:#fff6dd!important;font-size:clamp(11px,3vw,15px)}
+.b-label small{color:#ffd23e!important}
+.pname{background:rgba(10,9,6,.72);border:1px solid rgba(245,185,33,.7);border-radius:999px;padding:1px 7px;font-size:10.5px;color:#fff6dd}
+.bubble{max-width:min(175px,46vw);font-size:12.5px}
+#missionBar{bottom:calc(env(safe-area-inset-bottom) + 72px);padding:6px 8px;font-size:13px}
+#missionBar .mb-text{line-height:1.4;min-width:0;overflow-wrap:anywhere}
+#bottomBtns{z-index:21}
+#msg{top:auto;bottom:calc(env(safe-area-inset-bottom) + 158px)}
+.mission-banner{border:2px solid var(--y-gold);border-radius:14px;padding:9px 11px;margin:8px 0;background:linear-gradient(180deg,#241c0e,#100d07);color:var(--y-cream);font-weight:800;line-height:1.65}
+.mission-banner b{color:var(--y-yellow)}
+@media (max-height:620px){.cine-figure{min-height:230px}.char-face{aspect-ratio:48/76}}
+
+/* v3.32 ضبط لقطات: توسيط الشخصية، أسماء خريطة أصغر، شريط علوي ومهمة مدمجان */
+.cine-char,.dlg-hero.cine-char{left:50%!important;right:auto!important;inset-inline-start:auto!important;transform:translateX(-50%)!important}
+.b-label{font-size:clamp(10px,2.7vw,13.5px);padding:1px 7px!important;line-height:1.3}
+.b-label small{display:inline;margin-inline-start:4px;font-size:.85em}
+#missionBar{font-size:12.5px;padding:5px 7px}
+#missionBarBtn{min-height:40px;font-size:13px;padding:6px 10px}
+@media (max-width:520px){#topbar .res:nth-child(7){display:none}.res{font-size:10.5px;padding:3px 6px;gap:2px}#logoBox img{width:28px;height:28px}.round-btn{width:32px;height:32px}}
+
+/* v3.33 خلفيات كل الشاشات من نفس المدينة الجوية الليلية الذهبية */
+.overlay{background-image:linear-gradient(180deg,rgba(3,2,6,.58),rgba(3,2,6,.72)),url(/img/map-v333-lo.webp?v=46)!important;background-size:cover!important;background-position:center!important}
+.panel{background-image:linear-gradient(180deg,rgba(23,19,10,.84),rgba(10,9,6,.92) 55%,rgba(20,16,10,.95)),url(/img/map-v333-lo.webp?v=46)!important;background-size:cover,230% auto!important;background-position:center,var(--bgx,50%) var(--bgy,34%)!important}
+#loginOverlay .panel{--bgx:50%;--bgy:30%}
+#scenarioOverlay .panel{--bgx:50%;--bgy:42%}
+#cineOverlay .panel{--bgx:18%;--bgy:91%}
+#resultOverlay .panel{--bgx:50%;--bgy:42%}
+#settingsPanel .panel{--bgx:80%;--bgy:65%}
+#listOverlay .panel{--bgx:18%;--bgy:31%}
+.cine-stage{background-image:linear-gradient(180deg,rgba(10,6,12,.20),rgba(8,5,10,.48)),url(/img/map-v333-lo.webp?v=46)!important;background-size:cover!important;background-position:50% 30%!important}
+.b-label.locked{border-color:rgba(255,210,62,.95)!important;background:rgba(20,14,4,.88)!important}
+#mapBackdrop{display:block!important;position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(3,2,6,.45),rgba(3,2,6,.62)),url(/img/map-v333-lo.webp?v=46);background-size:cover;background-position:center;filter:saturate(1.05)}
+.b-label{font-size:clamp(9px,2.45vw,11.5px)!important;padding:1px 6px!important}
+.bubble{max-width:min(138px,38vw)!important;font-size:11.5px!important}
+.quest-mark{width:30px!important;height:30px!important;font-size:19px!important}
+.quest-finger{font-size:24px!important}
+.locked-note{border:2px solid var(--y-gold);border-radius:16px;padding:14px;background:linear-gradient(180deg,#241c0e,#100d07);color:var(--y-cream);font-weight:900;line-height:1.8;text-align:center}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="mapWrap">
+    <div id="mapBackdrop"></div>
+    <div id="mapWorld">
+      <img id="mapImg" src="/img/map-v333-lo.webp?v=46" alt="خريطة قاعدة DONDARO" draggable="false"><div id="mapTiles"></div>
+      <div id="mapCity"><div id="hotspots"></div>
+      <div id="actors"></div><div id="envoyLayer"></div></div>
+    </div>
+    <canvas id="people3d" aria-hidden="true"></canvas><div id="peopleNames"></div><div id="ambience"></div><div id="vignette"></div>
+  </div>
+  <div id="zoomBtns">
+    <button class="round-btn" type="button" title="تكبير الخريطة" aria-label="تكبير الخريطة" onclick="zoomStep(1)">＋</button>
+    <button class="round-btn" type="button" title="تصغير الخريطة" aria-label="تصغير الخريطة" onclick="zoomStep(-1)">－</button>
+    <button class="round-btn" type="button" title="إعادة ضبط الخريطة" aria-label="إعادة ضبط الخريطة" onclick="resetMap()">⌂</button>
+  </div>
+  <div id="rotateHint">📱 لف الموبايل بالطول عشان تلعب براحتك</div>
+
+  <div id="topbar">
+    <div id="logoBox"><img src="/img/icon.webp?v=28" alt="DONDARO"><div><b>DONDARO</b><small id="playerLine">Rise of the Don</small></div></div>
+    <div class="res">💵 <span id="money">-</span></div>
+    <div class="res" title="جواهر نادرة: تتكسب من الحوارات الصح والتحديات والمستويات">💎 <span id="gems">-</span></div>
+    <div class="res">👑 <span id="prestige">-</span></div>
+    <div class="res" title="قوة الزعيم">💪 <span class="res-lbl">القوة</span> <span id="power">-</span></div>
+    <div class="res" title="حرارة الشرطة">🔥 <span class="res-lbl">حرارة الشرطة</span> <span id="heat">-</span></div>
+    <div class="res">⭐ <span id="level">-</span></div>
+    <div class="res" id="incomePill" title="الدخل المتراكم">💰 <span class="res-lbl">الدخل</span> <span id="income">0</span></div>
+    <div id="topSpacer"></div>
+    <button class="round-btn" type="button" title="البريد" onclick="openScenario()">✉️</button>
+    <button class="round-btn" type="button" title="الإعدادات" onclick="openPanel('settingsPanel')">⚙️</button>
+  </div>
+
+  <div id="sideBtns">
+    <button class="side-btn" type="button" onclick="openChapter()"><i>📜</i>المهام</button>
+    <button class="side-btn gang-btn" type="button" onclick="openFamily(0)" aria-label="العصابة"><i>👥</i>العصابة</button>
+    <button class="side-btn" type="button" onclick="openEvents()"><i>🎯</i>الأحداث</button>
+    <button class="side-btn" type="button" onclick="openShop()"><i>🛒</i>المتجر</button>
+    <button class="side-btn" type="button" onclick="openBoard()"><i>🏆</i>الصدارة</button>
+  </div>
+  <div id="bottomBtns">
+    <button class="side-btn" type="button" onclick="closePanels()"><i>🗺️</i>الخريطة</button>
+    <button class="side-btn" type="button" id="musicBtn" onclick="toggleMusic()"><i>🎵</i><span id="musicLbl">الموسيقى</span></button>
+    <button class="side-btn" type="button" onclick="openChat()"><i>💬</i>الدردشة</button>
+    <button class="side-btn" type="button" onclick="openPossessions()"><i>💎</i>مقتنياتي</button>
+  </div>
+  <div id="missionBar" class="hidden"><div class="mb-text" id="missionBarText"></div>
+    <button class="gold-btn" type="button" id="missionBarBtn" onclick="goCurrentMission()">اذهب ‹</button></div>
+  <p id="msg" aria-live="polite"></p>
+  <div id="moneyPopup" role="alert" aria-live="assertive">
+    <b>💵 الفلوس مش كفاية يا زعيم</b>
+    <span id="moneyPopupText"></span>
+    <div class="money-actions">
+      <button class="gold-btn" type="button" onclick="collectFromPopup()">💰 اجمع الدخل</button>
+      <button class="ghost-btn" type="button" onclick="shopFromPopup()">🛒 روح للمتجر</button>
+    </div>
+  </div>
+
+  <!-- تسجيل الدخول -->
+  <div class="overlay" id="loginOverlay">
+    <div class="panel" id="loginPanel">
+      <img src="/img/icon.webp?v=28" alt="الزعيم وفيفيان">
+      <h2>DONDARO</h2>
+      <p class="info-line">من الصفر لعرش الدون — ابدأ يا زعيم</p>
+      <input id="name" placeholder="اسم الزعيم" maxlength="30" autocomplete="off">
+      <select id="city"></select>
+      <label class="info-line" for="regLang">🌐 اللغة / Language</label>
+      <select id="regLang"><option value="ar">العربية</option><option value="en">English</option></select>
+      <button class="gold-btn" type="button" style="width:100%" onclick="register()">👑 ابدأ اللعب</button>
+    </div>
+  </div>
+
+  <!-- لوحة مبنى -->
+  <div class="overlay" id="buildingOverlay">
+    <div class="panel">
+      <div class="panel-head"><h3 id="bTitle"></h3><button class="close-x" type="button" onclick="closePanels()">✕</button></div>
+      <div class="panel-scroll">
+      <div class="char-row">
+        <div class="char-face" id="bFace"></div>
+        <div class="char-say">
+          <div class="char-name" id="bChar"></div>
+          <div class="speech" id="bSpeech"></div>
+          <div class="info-line" id="bInfo"></div>
+        </div>
+      </div>
+      <div id="bChars"></div>
+      <div id="bApplicants"></div>
+      <div id="bTrainBox"><div id="unitRows"></div><div class="train-total" id="trainTotal"></div></div>
+      </div>
+      <div class="panel-actions">
+        <button class="gold-btn" type="button" id="bUpgrade"></button>
+        <button class="ghost-btn" type="button" id="bUpgradeGems"></button>
+        <button class="gold-btn" type="button" id="bTrain"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- سيناريو / مهمة -->
+  <div class="overlay" id="scenarioOverlay">
+    <div class="panel" style="width:min(470px,92vw)">
+      <div class="panel-head"><h3 id="scTitle">مهمة جديدة</h3><button class="close-x" type="button" aria-label="إغلاق الحوار" onclick="closeDialogue()">✕</button></div>
+      <div class="panel-scroll">
+      <div class="char-row">
+        <div class="char-face" id="scFace"></div>
+        <div class="char-say">
+          <div class="char-name" id="scFrom"></div>
+          <div class="speech" id="scText"></div>
+          <div class="info-line">النتيجة مش باينة قبل القرار يا زعيم.. اختار واتحمل عواقب اختيارك.</div>
+        </div>
+      </div>
+      <div class="chat-log" id="scenarioLog"></div>
+      </div>
+      <div class="panel-actions" id="scChoices"></div>
+    </div>
+  </div>
+
+  <!-- لوحة عامة -->
+  <div class="overlay" id="listOverlay">
+    <div class="panel" style="width:min(460px,92vw)">
+      <div class="panel-head"><h3 id="listTitle"></h3><button class="close-x" type="button" aria-label="إغلاق" onclick="closeDialogue()">✕</button></div>
+      <div id="listBody"></div>
+      <div class="panel-actions" id="listActions"></div>
+    </div>
+  </div>
+
+
+  <!-- حوار سينمائي: شخصية واقفة بجسمها الكامل وشريط حوار تحت -->
+  <div class="overlay" id="cineOverlay">
+    <div class="panel dialogue-panel" id="cinePanel">
+      <div class="panel-head"><h3 id="cineTitle">حوار</h3><button class="close-x" type="button" aria-label="إغلاق" onclick="closeCine()">✕</button></div>
+      <div class="panel-scroll"><div class="cine-stage" id="cineStage"></div>
+      <div class="chat-log" id="cineLog"></div></div>
+    </div>
+  </div>
+
+  <!-- نتيجة القرار: شاشة عربية منفصلة تظهر فور إغلاق الحوار -->
+  <div class="overlay" id="resultOverlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="panel" id="resultPanel">
+      <div class="panel-head"><h3 id="resultTitle">👑 نتيجة القرار</h3><button class="close-x" type="button" onclick="closeResult()">✕</button></div>
+      <div class="panel-scroll">
+        <div class="result-reply" id="resultReply"></div>
+        <div class="result-grid" id="resultGrid"></div>
+        <p class="result-note" id="resultNote"></p>
+      </div>
+      <div class="panel-actions"><button class="ok-gold-btn" id="resultOk" type="button" onclick="closeResult()">موافق</button></div>
+    </div>
+  </div>
+
+  <!-- إعدادات -->
+  <div class="overlay" id="settingsPanel">
+    <div class="panel" style="width:min(460px,92vw)">
+      <div class="panel-head"><h3>⚙️ الإعدادات</h3><button class="close-x" type="button" onclick="closePanels()">✕</button></div>
+      <div class="info-line" id="settingsInfo"></div>
+      <div class="panel-actions">
+        <button class="ghost-btn" type="button" onclick="toggleMusic()">🎵 تشغيل/كتم الموسيقى</button>
+        <button class="ghost-btn" type="button" onclick="setLang('ar')">🌐 العربية</button>
+        <button class="ghost-btn" type="button" onclick="setLang('en')">🌐 English</button>
+        <button class="ghost-btn" type="button" onclick="logout()">🚪 تسجيل خروج / زعيم جديد</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script>
+var cities=["نابولي","باليرمو","ريدجو كالابريا","ساو باولو","ريو دي جانيرو","مكسيكو سيتي","نيويورك","شيكاغو"];
+/* مواضع المباني على الخريطة المتصلة (٪) + مسؤول كل مبنى وحواره */
+var SPOTS={
+ palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/char-don-v330.webp?v=330",char:"الزعيم دون أدريان",
+  say:["القصر ده قلب العيلة يا زعيم. الحراس بيقدموا على وظيفة هنا، وانت تقبل أو ترفض.",
+       "القصر كبر وبقى يخوّف المنافسين. طلبات توظيف الحراس بتجيلك كل فترة.",
+       "ده عرشك الحقيقي. اختار حراسك بنفسك من المتقدمين، ومفيش حد يقرب من السور."]},
+ training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/char-don-v330.webp?v=330",char:"الزعيم دون أدريان",
+  say:["منزل العائلة بيجمع الشخصيات الفريدة كلها يا زعيم، كروت بس ومفيش تجنيد هنا.",
+       "دوس على صورة أي شخصية وافتح كارتها: مكافأة وترقية ومهمة خاصة وحوار.",
+       "العيلة كلها تحت سقف واحد. التجنيد بأعداد للدراجين والمرتزقة بس."]},
+ bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/char-roco-v330.webp?v=330",char:"روكو — زعيم الدراجين",
+  say:["الموتوسيكلات جاهزة والدراجين مستنيين إشارتك يا زعيم. نتحرك إمتى؟",
+       "الدراجين بقوا أسطورة الشوارع. أي حد يشوفنا يوسّع الطريق.",
+       "أسطول دراجين كامل تحت أمرك. المدينة كلها سامعة صوتنا."]},
+ mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/char-victor-v330.webp?v=330",char:"فيكتور الذئب — قائد المرتزقة",
+  say:["المرتزقة ما يعرفوش غير الفلوس والتنفيذ يا زعيم. ادفع وننفذ.",
+       "عقودنا زادت وسمعتنا سبقتنا. اختار العدد وسيب الباقي علينا.",
+       "جيش خاص كامل في خدمتك. الأوامر بس يا زعيم."]},
+ hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/char-sofia-v330.webp?v=330",char:"الدكتورة صوفيا",
+  say:["المستشفى جاهزة تستقبل رجالتك يا زعيم، وأنا وكلارا شخصيات فريدة بكروتنا.",
+       "طوّرنا الأقسام وبقى عندنا فريق إنقاذ سريع. رجالتك في أمان هنا.",
+       "ده مستشفى ميداني متكامل. مهما حصل في الشارع، إحنا نرجّع رجالتك واقفين."]},
+ garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/char-cairo-v330.webp?v=330",char:"كايرو — سائق الهروب",
+  say:["العربيات متظبطة والمحركات سخنة يا زعيم. أنا سائق الهروب الوحيد، مفيش تجنيد سائقين.",
+       "المرآب بقى ورشة وحوش. مفيش عربية شرطة تقدر تلحقنا.",
+       "خرائط سرية لكل أزقة المدينة. اختفاء في ثواني يا زعيم."]},
+ range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/char-anastasia-v330.webp?v=330",char:"أناستازيا — مدربة القناصة",
+  say:["القناصة بيقدموا على وظيفة هنا يا زعيم، وانت تقبل أو ترفض كل متقدم.",
+       "ميدان الرماية اتوسع. المتقدم الجديد بييجي كل فترة، اختار الأقوى.",
+       "فريق قناصة أسطوري بيتبنى باختيارك. أي هدف في المدينة تحت عينينا."]},
+ tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/char-zero-v330.webp?v=330",char:"زيرو — الهاكر، برج الاتصالات",
+  say:["أنا سامع كل حاجة في المدينة يا زعيم. مشغلو الاتصالات والهاكر بيقدموا على وظيفة هنا.",
+       "البرج بقى أقوى والإشارة واصلة لكل حي. اقبل المتقدمين الأكفاء بس.",
+       "إحنا عين المدينة اللي ما بتنامش. كل سر عندنا قبل ما يحصل."]},
+ casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/char-valeria-v330.webp?v=330",char:"فاليريا — مديرة الكازينو",
+  say:["الكازينو بيكسب كل ليلة يا زعيم، والزباين بيحبوا المكان. الدخل بينضاف تلقائيًا لعداد الدخل.",
+       "ليالي الكازينو بقت حديث المدينة. طوّر المكان والدخل هيتضاعف.",
+       "ده قصر قمار يليق باسمك. الفلوس بتجري هنا زي النهر."]},
+ bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/char-marco-v330.webp?v=330",char:"ماركو — مدير البنك",
+  say:["خزنة البنك في أمان يا زعيم، والدخل بينضاف تلقائيًا لعداد الدخل.",
+       "البنك كبر وبقى واجهة محترمة لفلوس العيلة. محدش يسأل ومحدش يعرف.",
+       "إمبراطورية مالية كاملة تحت إيدك. الأرقام بتتكلم لوحدها."]} ,
+ port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/char-fini-v330.webp?v=330",char:"فيني — مسؤول الميناء",
+  say:["الميناء على البحر يا زعيم، وحراس الميناء بيقدموا على وظيفة هنا.",
+       "حركة الميناء زادت. اقبل حراس أرصفة يقظين وطوّر الميناء والدخل هيعلى.",
+       "ميناء كامل بأرصفة وسفن شحن. البحر بقى طريقنا السري للثروة."]},
+ police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/char-diego-v330.webp?v=330",char:"الضابط دييجو — قسم الشرطة",
+  say:["أنا عيني على حرارة الشرطة يا زعيم. هدّي اللعب والحرارة تنزل.",
+       "الحرارة عليت والقيادة مركزة معاك. هدّي اللعب واختفى كام يوم.",
+       "المدينة هادية تحت عيني. كمّل شغلك من غير صوت، وأنا أغطي عليك."]},
+ court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/char-volkov-v330.webp?v=330",char:"القاضي فولكوف — المحكمة",
+  say:["ملفات رجالتك على مكتبي يا زعيم. العبها قانوني تكسب.",
+       "قضية جديدة ضد العيلة. المحامي جاهز ولا نوصل لاتفاق بره القاعة؟",
+       "أحكامي عادلة لمن يحترم المحكمة. هيبتك هنا تساوي ذهبًا."]},
+ training_center:{x:7,y:6.8,w:23.5,h:7.2,lx:18.7,ly:9.2,label:"مركز التدريب",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 مركز التدريب",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ residence:{x:7,y:15.5,w:23.5,h:8.3,lx:18.7,ly:17.9,label:"المسكن",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 المسكن",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ heliport:{x:68.5,y:15.5,w:23.5,h:8.3,lx:80.3,ly:17.9,label:"مهبط الطائرات",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 مهبط الطائرات",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ market:{x:7,y:25,w:23.5,h:11.5,lx:18.7,ly:27.6,label:"السوق",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 السوق",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ workshop:{x:33.5,y:48.8,w:32,h:10.2,lx:49.5,ly:51.2,label:"ورشة السيارات",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 ورشة السيارات",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ fuel:{x:68.5,y:48.8,w:23.5,h:10.2,lx:80.3,ly:51.2,label:"محطة الوقود",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 محطة الوقود",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ safehouse:{x:7,y:60.3,w:23.5,h:10.7,lx:18.7,ly:62.7,label:"البيت الآمن",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 البيت الآمن",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ weapons:{x:33.5,y:60.3,w:32,h:10.7,lx:49.5,ly:62.7,label:"مخزن السلاح",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 مخزن السلاح",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ prison:{x:33.5,y:72.3,w:32,h:11.7,lx:49.5,ly:74.7,label:"السجن",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 السجن",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ power:{x:68.5,y:72.3,w:23.5,h:11.7,lx:80.3,ly:74.7,label:"محطة الكهرباء",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 محطة الكهرباء",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+ station:{x:33.5,y:85.5,w:32,h:10.2,lx:49.5,ly:87.9,label:"محطة القطار",face:[1,0],faceImg:"/img/icon.webp?v=28",char:"🔒 محطة القطار",
+  say:["المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.","المبنى ده مقفول بمستوى يا زعيم، ووظائفه هتتفعّل في تحديث قادم."]},
+
+};
+var tok=localStorage.getItem('dondaro_token');
+var bubbleTurn=0;
+var player=null,currentBuilding=null,currentQty=10;
+function el(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(ch){
+ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+var msgTimer=null;
+/* v3.11: الحوار يفضل مفتوح بعد الرد، و✕ تنقل لنتيجة القرار ثم للشاشة اللي وراها */
+var pendingResult=null,dialogueBusy=false,dialogueChosen=false;
+/* v3.17 اختيار واحد بس: أول ضغطة تخفي كل أزرار القرارات فورًا وتمنع أي قرار تاني في نفس الحوار */
+function lockDialogueChoices(actionsId){
+ if(dialogueChosen)return false;
+ dialogueChosen=true;
+ var actions=el(actionsId);if(actions)actions.innerHTML='';
+ document.querySelectorAll('.dlg-choose').forEach(function(n){n.style.display='none'});
+ return true;
+}
+function resetDialogueChoice(){dialogueChosen=false}
+dialogueReturn={type:'map'},resultReturn={type:'map'},charCardReturn={type:'map'};
+function hideMsg(){var m=el('msg');if(m){m.classList.remove('show');m.textContent=''}if(msgTimer){clearTimeout(msgTimer);msgTimer=null}}
+function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}var m=el('msg');if(msgTimer)clearTimeout(msgTimer);m.textContent=t||'';m.className=(err?'err ':'')+(t?'show':'');if(t)msgTimer=setTimeout(hideMsg,5000)}
+async function api(p,m,b){
+ var r=await fetch(p,{method:m||'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(tok||'')},
+  body:b?JSON.stringify(b):undefined});
+ var j=await r.json().catch(function(){return {error:'رد غير مفهوم من السيرفر'}});
+ if(!r.ok)throw j;
+ return j;
+}
+function faceStyle(face){
+ return 'background-image:url(/img/faces'+face[0]+'.webp);background-size:500% auto;background-repeat:no-repeat;background-position:'+(face[1]*25)+'% 0%';
+}
+function buildingById(id){
+ for(var i=0;i<player.buildings.length;i++)if(player.buildings[i].id===id)return player.buildings[i];
+ return null;
+}
+var hotspotSig='';
+function renderHotspots(){
+ var cur=player.chapter&&player.chapter.missions?player.chapter.missions.find(function(m){return m.id===player.chapter.current}):null;
+ var sig=player.level+'|'+player.buildings.map(function(b){return b.id+b.level+(b.locked?'L':'')}).join(',')+'|'+(cur?cur.id+cur.done+cur.claimed:'');
+ if(sig===hotspotSig)return;
+ hotspotSig=sig;
+ var html='';
+ player.buildings.forEach(function(b){
+  var s=SPOTS[b.id];if(!s)return;
+  html+='<button type="button" class="hotspot" data-building="'+b.id+'" aria-label="'+esc(b.name)+'"'
+   +' style="left:'+s.x+'%;top:'+s.y+'%;width:'+s.w+'%;height:'+s.h+'%"'
+   +' onclick="openBuilding(\\''+b.id+'\\')"></button>'
+   +'<div class="b-label'+(b.locked?' locked':'')+'" style="left:'+s.lx+'%;top:'+s.ly+'%">'+esc(s.label||b.name)+'<small>'+(b.locked?'🔒'+b.locked_until:'★'+b.level)+'</small></div>'
+   +(cur&&cur.building===b.id&&cur.dest!=='shop'&&!cur.claimed?'<div class="quest-mark" style="left:'+s.lx+'%;top:'+(s.ly+2.4)+'%">!</div>'
+     +(!localStorage.getItem('dondaro_finger_seen')?'<div class="quest-finger" style="left:'+s.lx+'%;top:'+(s.ly+4.4)+'%">👆</div>':''):'');
+ });
+ el('hotspots').innerHTML=html;
+}
+/* عدّاد الدخل: فوق الشاشة الرئيسية بس، بيزيد كل شوية مع تراكم الدخل،
+   ومش موجود في أي شاشة تانية (يختفي أول ما أي لوحة تفتح). */
+var incomeBase=0,incomeRate=0,incomeCap=0,incomeAt=0;
+function renderIncome(){
+ if(!player)return;
+ var pending=Math.min(incomeCap,incomeBase+((Date.now()-incomeAt)/1000)*(incomeRate/3600));
+ el('income').textContent=Math.floor(pending).toLocaleString('en-US');
+}
+setInterval(function(){
+ if(document.hidden||document.querySelector('.overlay.open'))return;
+ renderIncome();
+},1000);
+function show(p){
+ player=p;
+ incomeBase=p.income_pending||0;incomeRate=p.income_per_hour||0;
+ incomeCap=p.income_cap||0;incomeAt=Date.now();renderIncome();
+ if(p.lang&&p.lang!==LANG)applyLang(p.lang,false);
+ el('loginOverlay').classList.remove('open');
+ el('playerLine').textContent='الزعيم '+p.name+' — '+p.city;
+ el('money').textContent=p.money.toLocaleString('en-US');el('gems').textContent=(p.gems==null?0:p.gems).toLocaleString('en-US');
+ el('prestige').textContent=p.prestige+' / 100';el('power').textContent=(p.power==null?10:p.power)+' / 100';updateChallengeBubble();
+ el('heat').textContent=p.heat;
+ el('level').textContent=p.level+' / '+p.max_level;
+ el('settingsInfo').innerHTML='الزعيم <b>'+esc(p.name)+'</b> — '+esc(p.city)+'<br>مستوى '+p.level+' من '+p.max_level
+  +' • ⭐ خبرة '+(p.xp||0)+(p.xp_next?' / '+p.xp_next:' (أعلى مستوى)')+' • 👑 هيبة '+p.prestige+' / 100 • 💪 قوة '+(p.power==null?10:p.power)+' / 100<br>التحالفات '+(p.alliances_unlocked?'مفتوحة':'مقفولة لحد مستوى 35')+'<br>تقدم السيناريوهات محفوظ على السيرفر.';
+ renderHotspots();updateBubble();renderMissionBar();syncPaused();
+ if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
+}
+async function register(){
+ if(!el('name').value.trim()){setMsg('اكتب اسم الزعيم الأول يا بطل',true);el('name').focus();return}
+ sfx('click');
+ try{
+  var j=await api('/api/register','POST',{name:el('name').value,city:el('city').value,lang:el('regLang').value});
+  applyLang(el('regLang').value,false);
+  tok=j.token;localStorage.setItem('dondaro_token',tok);
+  show(j.player);setMsg('أهلًا بيك يا زعيم، المدينة بقت بتاعتك 👑');
+ }catch(e){sfx('error');alert(e.error||'حصلت مشكلة في التسجيل')}
+}
+var busy=false,lastActError='';
+async function act(p,b,sound){
+ if(busy){lastActError='استنى لحظة يا زعيم، القرار اللي قبله لسه بيتنفذ';setMsg(lastActError,true);return null}
+ busy=true;lastActError='';
+ try{
+  var j=await api(p,'POST',b);
+  sfx(sound||'click');show(j.player);setMsg(j.message||'تمام يا زعيم');
+  return j;
+ }catch(e){lastActError=(e&&e.error)||'حصلت مشكلة في الاتصال، جرّب تاني';sfx('error');if(e&&(e.code==='insufficient_money'||e.need))showMoneyPopup(e.need,e.error);setMsg(lastActError,true);return null}
+ finally{busy=false}
+}
+/* تمرير داخلي ناعم داخل اللوحة فقط عند الحاجة، من غير قفزة بالشاشة كلها */
+function scrollLogInside(log){
+ if(!log)return;
+ var box=log.closest? (log.closest('.panel-scroll')||log.closest('#listBody')) : null;
+ if(!box||box.scrollHeight<=box.clientHeight+4)return;
+ setTimeout(function(){box.scrollTo({top:box.scrollHeight,behavior:'smooth'})},30);
+}
+/* نتيجة موحدة لكل حوار: تظهر دائمًا حتى لو كل التأثيرات صفر،
+   وبالمؤشرات الخمسة كلها وقيم الزعيم الحالية بعد الحفظ. */
+function appendResult(logId,effects,message){
+ var log=el(logId);if(!log)return;
+ var e=effects||{};
+ function part(label,v,money){
+  v=Number(v||0);
+  return label+' '+(v>0?'+':'')+(money?v.toLocaleString('en-US'):v);
+ }
+ var res=document.createElement('div');
+ res.className='crown-result '+(((e.prestige||0)<0||(e.power||0)<0)?'shake':'glow');
+ res.setAttribute('role','status');
+ res.innerHTML='👑 النتيجة: '+esc([part('هيبة',e.prestige),part('قوة',e.power),part('دخل',e.money,true),part('حرارة الشرطة',e.heat),part('ولاء العيلة',e.loyalty)].join(' • '))
+  +'<small>'+esc(message||'اتحفظ القرار يا زعيم')+'<br>هيبتك دلوقتي '+(player?player.prestige:0)+' / 100 • قوتك '+(player&&player.power!=null?player.power:10)+' / 100 • فلوسك '+(player?player.money.toLocaleString('en-US'):0)+' 💵 • حرارة الشرطة '+(player?player.heat:0)+' • ولاء العيلة '+(player?player.loyalty:0)+'</small>';
+ log.appendChild(res);scrollLogInside(log);
+}
+function appendDialogueError(logId){
+ appendReply(logId,'النتيجة','⚠️ '+(lastActError||'القرار ما اتنفذش، جرّب تاني يا زعيم'));
+}
+
+/* v3.9: شاشة نتيجة القرار لا تختفي تلقائيًا أبدًا؛ اللاعب يقفلها بنفسه بـ ✕ */
+function clearResultTimer(){}
+function returnFromResult(){
+ var r=resultReturn||{type:'map'};resultReturn={type:'map'};
+ if(r.type==='building'&&r.id&&buildingById(r.id)){openBuilding(r.id);return}
+ if(r.type==='events'){openEvents();return}
+ if(r.type==='chapter'){openChapter();return}
+ syncPaused();
+}
+function closeResult(){el('resultOverlay').classList.remove('open');sfx('click');returnFromResult()}
+function captureDialogueReturn(fallback){
+ if(el('buildingOverlay')&&el('buildingOverlay').classList.contains('open')&&currentBuilding)return {type:'building',id:currentBuilding};
+ if(el('listOverlay')&&el('listOverlay').classList.contains('open')&&(el('listTitle').textContent||'').indexOf('الأحداث')>=0)return {type:'events'};
+ return fallback||{type:'map'};
+}
+function queueResult(logId,actionsId,from,reply,effects,message){
+ appendReply(logId,from||'الرد',reply||message||'اتحفظ القرار يا زعيم');
+ pendingResult={from:from,reply:reply,effects:effects,message:message,returnTo:dialogueReturn||{type:'map'}};
+ var actions=el(actionsId);
+ if(actions)actions.innerHTML='<button class="ok-gold-btn" type="button" onclick="closeDialogue()">موافق</button>';
+ hideMsg();syncPaused();
+}
+function closeDialogue(){
+ if(dialogueBusy)return;
+ if(pendingResult){
+  var p=pendingResult;pendingResult=null;
+  showResultScreen(p.from,p.reply,p.effects,p.message,p.returnTo);
+  return;
+ }
+ closePanels();
+}
+function showResultScreen(from,reply,effects,message,returnTo){
+ resultReturn=returnTo||{type:'map'};
+ el('resultOk').textContent='موافق';el('resultOk').setAttribute('aria-label',resultReturn.type==='building'?'موافق، ارجع للمبنى':resultReturn.type==='events'?'موافق، ارجع للأحداث':resultReturn.type==='chapter'?'موافق، ارجع للمهام':'موافق، ارجع للخريطة');
+ var e=effects||{};
+ function signed(v,money){v=Number(v||0);return (v>0?'+':'')+(money?v.toLocaleString('en-US'):v)}
+ var metrics=[
+  ['👑 الهيبة',signed(e.prestige),'دلوقتي '+player.prestige+' / 100'],
+  ['💵 الدخل',signed(e.money,true),'فلوسك '+player.money.toLocaleString('en-US')],
+  ['🔥 حرارة الشرطة',signed(e.heat),'دلوقتي '+player.heat],
+  ['❤️ الولاء',signed(e.loyalty),'دلوقتي '+player.loyalty+' / 100'],
+  ['💪 القوة',signed(e.power),'دلوقتي '+(player.power==null?10:player.power)+' / 100'],
+  ['💎 الجواهر',signed(e.gems),'رصيدك '+(player.gems==null?0:player.gems)+' جوهرة']
+ ];
+ el('resultReply').innerHTML='<b>'+esc(from||'النتيجة')+'</b>'+esc(reply||message||'اتحفظ القرار يا زعيم');
+ el('resultGrid').innerHTML=metrics.map(function(m){
+  return '<div class="result-metric"><span>'+m[0]+'</span><b>'+esc(m[1])+'</b><small>'+esc(m[2])+'</small></div>';
+ }).join('');
+ el('resultNote').textContent=message||'اتحفظ القرار يا زعيم';
+ closePanelsSilent();hideMsg();
+ el('resultOverlay').classList.add('open');syncPaused();sfx('collect');
+}
+
+/* رسالة نقص الفلوس داخل نفس الشاشة لمدة 3 ثوانٍ بالظبط ثم تختفي */
+var moneyPopupTimer=null,lastCharCard=null;
+function showMoneyPopup(need,text){
+ var pop=el('moneyPopup');if(!pop)return;
+ var have=player?player.money:0;
+ el('moneyPopupText').textContent=(text||'الفلوس مش كفاية')+(need?' — محتاج '+Number(need).toLocaleString('en-US')+' 💵 ومعاك '+have.toLocaleString('en-US')+' 💵':'');
+ pop.classList.add('show');sfx('error');
+ if(moneyPopupTimer)clearTimeout(moneyPopupTimer);
+ moneyPopupTimer=setTimeout(hideMoneyPopup,3000);
+}
+function hideMoneyPopup(){
+ var pop=el('moneyPopup');if(pop)pop.classList.remove('show');
+ if(moneyPopupTimer){clearTimeout(moneyPopupTimer);moneyPopupTimer=null}
+}
+function moneyCheck(cost,label){
+ if(player&&player.money<cost){showMoneyPopup(cost,'الفلوس مش كفاية لـ'+label);return false}
+ return true;
+}
+async function collectFromPopup(){
+ hideMoneyPopup();
+ var j=await act('/api/collect',{},'collect');
+ if(j){
+  if(currentBuilding&&el('buildingOverlay').classList.contains('open'))fillBuilding(currentBuilding);
+  else if(lastCharCard&&el('listOverlay').classList.contains('open'))openCharCard(lastCharCard);
+ }
+}
+function shopFromPopup(){hideMoneyPopup();openShop()}
+async function upgradeBuildingGems(id){
+ var b=buildingById(id);if(!b)return;
+ var cost=(b.level||1)*3;
+ if(player&&(player.gems||0)<cost){showMoneyPopup(0,'الجواهر مش كفاية لتسريع التطوير — محتاج '+cost+' 💎 ومعاك '+(player.gems||0));return}
+ var j=await act('/api/upgrade',{building:id,pay:'gems'},'upgrade');
+ if(j)fillBuilding(id);
+}
+async function upgradeBuilding(id){
+ var b=buildingById(id);if(!b)return;
+ if(!moneyCheck(b.upgrade_cost,'تطوير '+b.name))return;
+ var j=await act('/api/upgrade',{building:id},'upgrade');
+ if(j)fillBuilding(id);
+}
+/* الدخل بينضاف تلقائيًا: مزامنة صامتة كل دقيقة تضيف دخل المباني
+   لفلوس الزعيم، وعداد الدخل فوق الشاشة الرئيسية بس وبيزيد كل ثانية. */
+async function autoIncome(){
+ if(busy||!player)return;
+ try{var j=await api('/api/collect','POST',{});show(j.player)}catch(e){}
+}
+setInterval(autoIncome,60000);
+function syncPaused(){
+ var open=document.querySelector('.overlay.open');
+ document.body.classList.toggle('paused',!!open||document.hidden);
+ document.body.classList.toggle('panel-open',!!open);
+}
+function closePanels(){
+  document.querySelectorAll('.overlay').forEach(function(o){if(o.id!=='loginOverlay')o.classList.remove('open')});
+ syncPaused();sfx('click');
+}
+function openPanel(id){closePanelsSilent();el(id).classList.add('open');syncPaused();sfx('click')}
+function closePanelsSilent(){
+ document.querySelectorAll('.overlay').forEach(function(o){if(o.id!=='loginOverlay')o.classList.remove('open')});
+}
+function openBuilding(id){
+ if(!player)return;
+ localStorage.setItem('dondaro_finger_seen','1');flyToBuilding(id,2.0);
+  currentBuilding=id;currentQty=10;
+ fillBuilding(id);
+ closePanelsSilent();el('buildingOverlay').classList.add('open');syncPaused();sfx('click');
+}
+function fillBuilding(id){
+ var b=buildingById(id),s=SPOTS[id];if(!b||!s)return;
+ var bp=document.querySelector('#buildingOverlay .panel');if(bp){bp.style.setProperty('--bgx',s.lx+'%');bp.style.setProperty('--bgy',s.ly+'%')}
+ el('bTitle').textContent=(s.label||b.name)+(b.future?' — 🔒 مستوى '+b.locked_until:' — مستوى '+b.level);
+ el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f'):faceStyle(s.face));
+ el('bChar').textContent=s.char;
+ el('bSpeech').textContent=s.say[Math.min(2,Math.floor((b.level-1)/3))];
+ if(b.future){
+  el('bChar').textContent='🔒 '+(s.label||b.name);
+  el('bSpeech').textContent=b.locked?('المبنى ده يتفتح عند مستوى '+b.locked_until+' يا زعيم، وانت مستوى '+player.level+'. وظائفه هتتفعّل في تحديث قادم.'):'وصلت لمستوى فتح المبنى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.';
+  el('bInfo').innerHTML='👑 هيبة <b>'+player.prestige+' / 100</b> • ⭐ مستواك <b>'+player.level+'</b>';
+  el('bChars').innerHTML='';el('bApplicants').innerHTML='<div class="locked-note">🔒 مقفول لحد مستوى '+b.locked_until+'<br>مفيش دخل أو تطوير أو تدريب هنا دلوقتي، وتقدمك ودخلك زي ما هما.<br>وظائف المبنى هتتفعّل في تحديث قادم.</div>';
+  el('bUpgrade').classList.add('hidden');el('bUpgradeGems').classList.add('hidden');
+  el('bTrainBox').classList.add('hidden');el('bTrain').classList.add('hidden');return;
+ }
+ el('bUpgrade').classList.remove('hidden');el('bUpgradeGems').classList.remove('hidden');
+ el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+player.prestige+' / 100</b> • 💪 قوة <b>'+(player.power==null?10:player.power)+' / 100</b><br>🌳 مهارات لحد رتبة <b>'+(b.skill_max_rank||1)+' / 5</b> — دوس شخصية لتطويرها.';
+ el('bUpgrade').textContent='⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+b.upgrade_cost.toLocaleString('en-US')+' 💵';
+ el('bUpgrade').onclick=function(){upgradeBuilding(id)};
+ el('bUpgradeGems').textContent='💎 سرّع التطوير بـ '+((b.level||1)*3)+' جوهرة (معاك '+(player.gems||0)+')';
+ el('bUpgradeGems').onclick=function(){upgradeBuildingGems(id)};
+ renderFamilyChars(id);
+ renderApplicants(b);
+ var cm=currentMission();
+ if(cm&&missionDest(cm)===id&&!cm.done&&cm.type!=='takeover'&&cm.type!=='decision'){
+  var hint=cm.type==='building'?'طوّر المبنى من زر التطوير تحت.':cm.type==='troops'?'اكتب العدد قدام النوع ودوس بدء التدريب.':cm.type==='hired'?'اقبل طلبات التوظيف اللي تحت.':cm.type==='dialogues'?'دوس صورة أي شخصية وافتح حوارها.':'نفّذ المطلوب من الشاشة دي.';
+  el('bApplicants').innerHTML='<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+cm.progress+' / '+cm.target+')<br>'+hint+'</div>'+el('bApplicants').innerHTML;
+ }
+ if(cm&&cm.building===id&&!cm.done&&(cm.type==='takeover'||cm.type==='decision')){
+  el('bApplicants').innerHTML='<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="'+(cm.type==='takeover'?'startTakeover()':'startDecisionMission(\\''+cm.id+'\\')')+'">'+(cm.type==='takeover'?'⚔️ ابدأ الاستيلاء على مجمع الدراجين':'🎬 ابدأ مهمة: '+esc(cm.title))+'</button>'+el('bApplicants').innerHTML;
+ }
+ if(cm&&cm.building===id&&cm.done&&!cm.claimed){
+  el('bApplicants').innerHTML='<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="claimMission(\\''+cm.id+'\\',true)">🎁 استلم مكافأة: '+esc(cm.title)+'</button>'+el('bApplicants').innerHTML;
+ }
+ if(id==='police'){
+  el('bApplicants').innerHTML+='<div class="info-line">🔥 حرارة الشرطة دلوقتي <b>'+player.heat+'</b> — الرشوة بتنزلها 10 نقاط بـ 1,500 💵</div>'
+   +'<button class="gold-btn" type="button" style="width:100%" onclick="payBribe()">💸 ادفع رشوة 1,500 💵</button>';
+ }
+ var trainable=!!(b.units&&b.units.length);
+ el('bTrainBox').classList.toggle('hidden',!trainable);
+ el('bTrain').classList.toggle('hidden',!trainable);
+ var campHtml=trainable?'<div class="camp-line">🏕️ سعة المعسكر: <b>'+(player.camp_used||0)+' / '+(player.camp_capacity||500)+'</b> — طوّر نادي الدراجين ومجمع المرتزقة لتوسيع السعة وفتح درجات قوات أعلى</div>':'';
+ el('unitRows').innerHTML=campHtml+[1,2,3,4].map(function(tier){
+  var cards=(b.units||[]).filter(function(u){return (u.tier||1)===tier});
+  if(!cards.length)return '';
+  return '<div class="tier-head">الأعضاء T'+tier+'</div><div class="tier-grid">'+cards.map(function(u){
+   var locked=u.unlocked===false;
+   return '<div class="tier-card'+(locked?' locked':'')+'"><div class="tc-icon">'+(locked?'🔒':esc(u.icon||'🪖'))+'</div>'
+    +'<b>'+esc(u.name)+'</b><small>العدد عندك '+u.owned+' • قوة الفرد '+(u.power||1)+'<br>الفرد بـ '+u.cost.toLocaleString('en-US')+' 💵'
+    +(locked?'<br>🔒 تتفتح عند مستوى مبنى '+u.req:'')+'</small>'
+    +'<label>العدد <input type="number" inputmode="numeric" min="0" max="100" step="1" value="0" '+(locked?'disabled ':'')
+    +'data-unit="'+esc(u.name)+'" data-cost="'+u.cost+'" oninput="updateTrainTotal()" aria-label="عدد '+esc(u.name)+'"></label></div>';
+  }).join('')+'</div>';
+ }).join('');
+ el('bTrain').textContent='▶️ بدء التدريب';
+ el('bTrain').onclick=startTraining;
+ updateTrainTotal();
+}
+async function payBribe(){
+ if(!moneyCheck(1500,'الرشوة'))return;
+ var j=await act('/api/bribe',{},'collect');
+ if(j)fillBuilding('police');
+}
+function trainSelection(){
+ var units={},total=0,count=0;
+ document.querySelectorAll('#unitRows input').forEach(function(inp){
+  var n=Math.max(0,Math.min(100,Math.floor(+inp.value||0)));
+  if(n>0){units[inp.getAttribute('data-unit')]=n;total+=n*(+inp.getAttribute('data-cost'));count+=n}
+ });
+ return {units:units,total:total,count:count};
+}
+function updateTrainTotal(){
+ var sel=trainSelection();
+ el('trainTotal').textContent=sel.count
+  ? 'الإجمالي: '+sel.count+' فرد بتكلفة '+sel.total.toLocaleString('en-US')+' 💵 (فلوسك '+player.money.toLocaleString('en-US')+')'
+  : 'اكتب العدد قدام كل نوع عاوز تدربه، وبعدين دوس بدء التدريب مرة واحدة';
+ el('bTrain').disabled=!sel.count;
+ el('bTrain').textContent=sel.count?'▶️ بدء التدريب بـ '+sel.total.toLocaleString('en-US')+' 💵':'▶️ بدء التدريب';
+}
+async function startTraining(){
+ var sel=trainSelection();
+ if(!sel.count){setMsg('اكتب عدد واحد على الأقل قدام أي نوع',true);return}
+ if(!moneyCheck(sel.total,'التدريب'))return;
+ var j=await act('/api/train',{building:currentBuilding,units:sel.units},'train');
+ if(j)fillBuilding(currentBuilding);
+}
+/* طلبات التوظيف: متقدم جديد كل فترة، كارت بالاسم والجنسية والصفات،
+   وقرار قبول/رفض محفوظ على السيرفر وله نتيجة في الهيبة والولاء. */
+function renderApplicants(b){
+ var box=el('bApplicants');if(!box)return;
+ var apps=b.applicants||[];
+ if(!apps.length){box.innerHTML='';return}
+ box.innerHTML='<div class="info-line"><b>📝 طلبات التوظيف</b> — متقدم جديد كل فترة، والقرار قرارك يا زعيم</div>'
+  +apps.map(function(a){
+   if(!a.pending){
+    return '<div class="applicant-card"><div class="info-line">وظيفة <b>'+esc(a.title)+'</b> — عندك '+a.hired+' من '+esc(a.label)
+     +'<br>المتقدم اللي بعده بعد '+Math.max(1,Math.ceil(a.next_in_seconds/60))+' دقيقة.</div></div>';
+   }
+   var p=a.pending;
+   return '<div class="applicant-card"><div class="char-row">'
+    +'<div class="char-face" style="'+faceStyle(p.face)+'"></div>'
+    +'<div class="char-say"><div class="char-name">'+esc(p.name)+' <small>'+esc(p.nationality)+'</small></div>'
+    +'<div class="speech">مقدم على وظيفة <b>'+esc(a.title)+'</b></div>'
+    +'<div class="info-line">المهارة '+p.skill+' • الولاء '+p.loyalty+' • مرتب التعيين '+p.cost.toLocaleString('en-US')+' 💵 • عندك '+a.hired+' من '+esc(a.label)+'</div>'
+    +'</div></div>'
+    +'<div class="applicant-actions">'
+    +'<button class="gold-btn" type="button" onclick="decideApplicant(\\''+a.role+'\\',\\''+p.id+'\\',\\'accept\\')">✅ قبول</button>'
+    +'<button class="ghost-btn" type="button" onclick="decideApplicant(\\''+a.role+'\\',\\''+p.id+'\\',\\'reject\\')">❌ رفض</button>'
+    +'</div></div>';
+  }).join('');
+}
+async function decideApplicant(role,applicantId,decision){
+ var j=await act('/api/applicant',{role:role,applicant_id:applicantId,decision:decision},decision==='accept'?'collect':'scenario');
+ if(j&&currentBuilding)fillBuilding(currentBuilding);
+}
+/* سيناريوهات */
+var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia'};
+/* مكان صورة الحكيم الجديدة جاهز: محمد يختار من نماذج رجل كبير شيك
+   خفيف الدقن، وبعد اعتماده تتحط هنا '/img/wise.webp?v=30' وتترفع. */
+var WISE_FACE_IMG='/img/char-wise-v330.webp?v=330';
+function openScenario(){
+ if(!player)return;
+ pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
+  var sc=player.scenario;
+ el('scTitle').textContent='📜 '+(sc.title||'مهمة جديدة');
+ el('scFace').setAttribute('style','background-image:url(/img/char-'+(SC_FACES[sc.from]||'don')+'-v330.webp?v=330);background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f');
+ el('scFrom').textContent='رسالة من '+sc.from;
+ el('scText').textContent=sc.text;el('scenarioLog').innerHTML='';
+ el('scChoices').innerHTML=sc.choices.map(function(c,i){
+  return '<button type="button" class="decision-btn'+(sc.choices.length%2&&i===sc.choices.length-1?' wide':'')+'" onclick="chooseScenario('+i+')">'+esc(c)+'</button>';
+ }).join('');
+ closePanelsSilent();el('scenarioOverlay').classList.add('open');syncPaused();sfx('scenario');
+}
+async function chooseScenario(i){
+ if(dialogueBusy||pendingResult||dialogueChosen)return;
+ var sc=player.scenario;var text=sc.choices[i];if(!lockDialogueChoices('scChoices'))return;dialogueBusy=true;hideMsg();
+ var bossMsg=await typeSend('scenarioLog',text);
+ var j=await act('/api/scenario',{choice:i},'scenario');
+ if(j){
+  var d=j.dialogue||{};
+  /* رسالة الزعيم الكاملة تتكتب وتتبعت تلقائيًا لو مختلفة عن نص الزر */
+  if(d.boss&&d.boss!==text)await retypeSend(bossMsg,d.boss);
+  dialogueBusy=false;queueResult('scenarioLog','scChoices',d.from||sc.from,d.reply||j.message,d.effects,j.message);
+ }else{
+  dialogueBusy=false;appendDialogueError('scenarioLog');
+ }
+}
+/* لوحات جانبية */
+function setListBg(x,y){var p=document.querySelector('#listOverlay .panel');if(p){p.style.setProperty('--bgx',x+'%');p.style.setProperty('--bgy',y+'%')}}
+function openList(title,body,actions,scene){
+  var panel=document.querySelector('#listOverlay .panel');
+ panel.style.width='';
+ panel.classList.toggle('dialogue-panel',/chat-log|dlg-hero/.test(body||''));
+ if(scene)panel.setAttribute('data-scene',scene);else panel.removeAttribute('data-scene');
+ el('listTitle').textContent=title;
+ el('listBody').innerHTML=body;
+ el('listActions').innerHTML=actions||'';
+ closePanelsSilent();el('listOverlay').classList.add('open');syncPaused();sfx('click');
+}
+
+/* منزل العائلة: كل الشخصيات بأسمائها الفعلية وصورها، والضغط على الصورة
+   يفتح كارت الشخصية بصفاتها وزر منح مكافأة فعّال. */
+var FAMILY=[
+ {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/char-don-v330.webp?v=330'},
+ {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/char-roco-v330.webp?v=330'},
+ {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/char-victor-v330.webp?v=330'},
+ {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/char-sofia-v330.webp?v=330'},
+ {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/char-cairo-v330.webp?v=330'},
+ {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/char-anastasia-v330.webp?v=330'},
+ {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/char-zero-v330.webp?v=330'},
+ {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/char-valeria-v330.webp?v=330'},
+ {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/char-marco-v330.webp?v=330'},
+ {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/char-vivian-v330.webp?v=330'},
+ {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/char-clara-v330.webp?v=330'},
+ {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/char-fini-v330.webp?v=330'},
+ {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/char-bruno-v330.webp?v=330'},
+ {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/char-chef-v330.webp?v=330'},
+ {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/char-diego-v330.webp?v=330'},
+ {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/char-volkov-v330.webp?v=330'},
+ {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/char-lawyer-v330.webp?v=330'},
+ {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/char-giuseppe-v330.webp?v=330'},
+ {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/char-silvano-v330.webp?v=330'},
+ {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/char-renata-v330.webp?v=330'},
+ {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/char-wise-v330.webp?v=330'}
+];
+/* شخصيات كل مبنى الخاصة به، ومنزل العائلة يجمع الكل */
+var BUILDING_CHARS={
+ palace:['don','vivian','wise','silvano'],training:null,bikers:['roco'],mercenaries:['victor'],
+ hospital:['sofia','clara'],garage:['cairo'],range:['anastasia'],tower:['zero'],
+ casino:['valeria','chef','renata'],bank:['marco','giuseppe'],port:['fini','bruno'],police:['diego'],court:['volkov','lawyer']
+};
+function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f'):faceStyle(c.face)}
+function renderFamilyChars(buildingId){
+ var ids=BUILDING_CHARS[buildingId];
+ var list=ids?FAMILY.filter(function(c){return ids.indexOf(c.id)>=0}):(buildingId==='training'?FAMILY:[]);
+ el('bChars').innerHTML='<div class="chars-grid">'+list.map(function(c){
+   var n=(player.rewards&&player.rewards[c.id])||0;
+   var sk=(player.char_skills&&player.char_skills[c.id])||{};
+   return '<button type="button" class="char-card" onclick="openCharCard(\\''+c.id+'\\')" aria-label="'+esc(c.name)+'">'
+    +'<div class="cf" style="'+charFaceStyle(c)+'"></div><span>'+esc(c.name)+(n?' 🎁×'+n:'')+(sk.rank?' 🌳'+sk.rank:'')+'</span></button>';
+  }).join('')+'</div>';
+}
+function openCharCard(id){
+ if(el('buildingOverlay')&&el('buildingOverlay').classList.contains('open')&&currentBuilding)charCardReturn={type:'building',id:currentBuilding};
+ else if(el('listOverlay')&&el('listOverlay').classList.contains('open')&&(el('listTitle').textContent||'').indexOf('العصابة')>=0)charCardReturn={type:'map'};
+ lastCharCard=id;
+ var c=null;FAMILY.forEach(function(x){if(x.id===id)c=x});if(!c)return;
+ var n=(player.rewards&&player.rewards[c.id])||0;
+ var lvl=(player.char_levels&&player.char_levels[c.id])||1;
+ var body='<div class="char-row"><div class="char-face" style="'+charFaceStyle(c)+'"></div>'
+  +'<div class="char-say"><div class="char-name">'+esc(c.name)+' <small>مستوى '+lvl+' / 10</small></div>'
+  +(c.id==='don'
+    ? '<div class="info-line">دخل الزعيم بيزيد تلقائيًا في عداد الدخل فوق الشاشة الرئيسية</div>'
+    : '<div class="info-line">مكافآت سابقة: <b>'+n+'</b></div>')
+  +'<div class="info-line">👑 هيبة <b>'+player.prestige+' / 100</b> • مساهمة <b>+'+((player.char_prestige&&player.char_prestige[c.id])||0)+'</b></div>'
+  +'</div></div>'+skillTreeHtml(c);
+ openList('👑 كارت '+c.name,body,
+  (c.id==='don'?'':'<button class="decision-btn" type="button" onclick="grantReward(\\''+c.id+'\\')">🎁 منح مكافأة بـ 500 💵</button>')
+  +'<button class="decision-btn" type="button" onclick="promoteChar(\\''+c.id+'\\')">⬆️ ترقية بـ '+(1000*lvl).toLocaleString('en-US')+' 💵</button>'
+  +'<button class="decision-btn" type="button" onclick="charMission(\\''+c.id+'\\')">🎯 مهمة خاصة</button>'
+  +'<button class="decision-btn" type="button" onclick="charDialogue(\\''+c.id+'\\')">💬 حوار</button>');
+}
+
+function skillTreeHtml(c){
+ var sk=(player.char_skills&&player.char_skills[c.id])||null;
+ if(!sk||!sk.options)return '';
+ var pips='';for(var i=1;i<=5;i++)pips+=(i<=sk.rank?'★':'☆');
+ var head='<div class="skill-tree"><h4>🌳 شجرة مهارات '+esc(c.name)+' <span class="skill-pips">'+pips+'</span></h4>'
+  +'<div class="info-line">اختار مهارة واحدة. مفتوحة لحد رتبة '+sk.max_rank_by_building+' / 5 مع تطوير المبنى.</div>'
+  +'<div class="skill-options">';
+ var opts=sk.options.map(function(o){
+  var selected=sk.branch===o.branch;
+  var otherLocked=sk.branch!==null&&!selected;
+  var maxed=sk.rank>=5;
+  var btn;
+  if(otherLocked)btn='<button class="ghost-btn" type="button" disabled>🔒 الأسلوب التاني اتثبت</button>';
+  else if(maxed)btn='<button class="ghost-btn" type="button" disabled>👑 أعلى رتبة مهارة</button>';
+  else if(!sk.unlocked)btn='<button class="ghost-btn" type="button" disabled>🔒 تتفتح عند مستوى مبنى '+sk.required_building_level+'</button>';
+  else btn='<button class="gold-btn" type="button" onclick="upgradeSkill(\\''+c.id+'\\','+o.branch+')">'
+    +(selected?'⬆️ طوّر لرتبة '+sk.next_rank:'✅ اختار وطوّر لرتبة '+sk.next_rank)
+    +' بـ '+sk.next_cost.toLocaleString('en-US')+' 💵</button>'
+    +'<button class="ghost-btn" type="button" onclick="upgradeSkillGems(\\''+c.id+'\\','+o.branch+')">💎 أو بـ '+(sk.next_rank*5)+' جوهرة</button>';
+  return '<div class="skill-option'+(selected?' selected':'')+(otherLocked?' locked':'')+'"><b>'+esc(o.name)
+   +(selected?' — أسلوبك الحالي رتبة '+sk.rank:'')+'</b><small>'+esc(o.desc)+'</small>'+btn+'</div>';
+ }).join('');
+ return head+opts+'</div></div>';
+}
+async function upgradeSkillGems(id,branch){
+ var sk=(player.char_skills&&player.char_skills[id])||{};
+ var cost=(sk.next_rank||1)*5;
+ if((player.gems||0)<cost){showMoneyPopup(0,'الجواهر مش كفاية للمهارة — محتاج '+cost+' 💎 ومعاك '+(player.gems||0));return}
+ var j=await act('/api/upgrade-skill',{character:id,branch:branch,pay:'gems'},'upgrade');
+ if(j)openCharCard(id);
+}
+async function upgradeSkill(id,branch){
+ var sk=(player.char_skills&&player.char_skills[id])||{};
+ if(sk.next_cost&&!moneyCheck(sk.next_cost,'تطوير المهارة'))return;
+ var j=await act('/api/upgrade-skill',{character:id,branch:branch},'upgrade');
+ if(j)openCharCard(id);
+}
+async function promoteChar(id){
+ var lvl=(player.char_levels&&player.char_levels[id])||1;
+ if(!moneyCheck(1000*lvl,'ترقية الشخصية'))return;
+ var j=await act('/api/promote',{character:id},'upgrade');
+ if(j)openCharCard(id);
+}
+async function charMission(id){
+ var j=await act('/api/char-mission',{character:id},'collect');
+ if(j)openCharCard(id);
+}
+var CHOICE_ICONS=['🤝','👁️','🪶'];
+var CHOICE_TAGS=['هيبة وولاء','حكمة وسرية','دبلوماسية ومخاطر'];
+
+function openLevelDialogue(){
+ var d=player.level_dialogue;if(!d||d.completed)return;
+ pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'events'});
+ var c=null;FAMILY.forEach(function(x){if(x.id===d.character)c=x});if(!c)c={id:d.character,name:d.from,face:[1,0]};
+ openList('⭐ '+esc(d.title)+' — '+esc(d.from),dialogueScreen(c,d),
+  d.choices.map(function(t,i){
+   return '<button class="decision-btn wide-choice" style="animation-delay:'+(i*0.13)+'s" type="button" onclick="levelDialogueChoice('+i+')"><span class="ic">'+CHOICE_ICONS[i%3]+'</span><span>'+esc(t)+'<small>'+CHOICE_TAGS[i%3]+'</small></span><span class="arr">‹</span></button>';
+  }).join(''),d.scene||sceneForChar(c.id));
+ typeInto('dlgText',d.text);
+}
+async function levelDialogueChoice(choice){
+ if(dialogueBusy||pendingResult||dialogueChosen)return;
+ var d=player.level_dialogue;if(!d)return;
+ var text=(d.choices&&d.choices[choice])||'';
+ if(!lockDialogueChoices('listActions'))return;dialogueBusy=true;hideMsg();
+ var bossMsg=await typeSend('charLog',text);
+ var j=await act('/api/level-dialogue',{level:d.level,id:d.id,choice:choice},'scenario');
+ if(j){
+  var dlg=j.dialogue||{};
+  if(dlg.boss&&dlg.boss!==text)await retypeSend(bossMsg,dlg.boss);
+  dialogueBusy=false;queueResult('charLog','listActions',dlg.from||d.from,dlg.reply||j.message,dlg.effects,j.message);
+ }else{
+  dialogueBusy=false;appendDialogueError('charLog');
+ }
+}
+function dialogueScreen(c,d){
+ var pct=Math.max(0,Math.min(100,player.prestige));
+ var heroStyle=c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center bottom'):charFaceStyle(c);
+ return '<div class="info-line">فيرونا نوار • مستوى '+player.level+' • حوار '+(d.step||1)+' من '+(d.total||6)+'</div>'
+  +'<div class="dlg-prestige"><span class="crown">👑</span><div class="dlg-bar"><i style="width:'+pct+'%"></i></div><b>'+player.prestige+' / 100</b></div>'
+  +'<div class="cine-stage"><div class="dlg-hero cine-char" style="'+heroStyle+'"></div>'
+  +'<div class="dlg-scene-emoji">'+(SCENE_EMOJI[d.scene||sceneForChar(c.id)]||'')+'</div>'
+  +'<div class="cine-bar"><div class="cine-name">'+esc(d.from||c.name)+'</div>'
+  +'<div class="cine-text"><span id="dlgText"></span></div>'
+  +'<div class="typing-dots" id="dlgTyping">يكتب الآن <i></i><i></i><i></i></div></div></div>'
+  +'<div class="chat-log" id="charLog"></div>'
+  +'<div class="dlg-choose">اختر ردّك</div>';
+}
+function typeInto(id,text,done){
+ var elx=el(id);if(!elx){done&&done();return}
+ var i=0;var timer=setInterval(function(){i++;elx.textContent=text.slice(0,i);
+  if(i>=text.length){clearInterval(timer);var t=el('dlgTyping');if(t)t.style.display='none';done&&done()}},18);
+}
+function charDialogue(id){
+ pendingResult=null;resetDialogueChoice();dialogueReturn=charCardReturn||{type:'map'};
+ var c=null;FAMILY.forEach(function(x){if(x.id===id)c=x});if(!c)return;
+ var d=(player.dialogues&&player.dialogues[id])||{title:'حوار',from:c.name,text:'يا زعيم، الأجواء بتتغير في المدينة.. تأمرني بإيه النهاردة؟',choices:['خليك حاسم وجاهز','دلني على مكسب سريع','هدّي الأجواء حوالينا'],step:1,total:6};
+ openList('💬 '+esc(d.title||'حوار')+' — '+esc(c.name),dialogueScreen(c,d),
+  d.choices.map(function(t,i){
+   return '<button class="decision-btn wide-choice" style="animation-delay:'+(i*0.13)+'s" type="button" onclick="charDialogueChoice(\\''+c.id+'\\','+i+')"><span class="ic">'+CHOICE_ICONS[i%3]+'</span><span>'+esc(t)+'<small>'+CHOICE_TAGS[i%3]+'</small></span><span class="arr">‹</span></button>';
+  }).join(''),d.scene||sceneForChar(c.id));
+ typeInto('dlgText',d.text);
+}
+async function charDialogueChoice(id,choice){
+ if(dialogueBusy||pendingResult||dialogueChosen)return;
+ var c=null;FAMILY.forEach(function(x){if(x.id===id)c=x});if(!c)return;
+ var d=(player.dialogues&&player.dialogues[id])||{choices:[]};
+ var text=(d.choices&&d.choices[choice])||'';
+ if(!lockDialogueChoices('listActions'))return;dialogueBusy=true;hideMsg();
+ var bossMsg=await typeSend('charLog',text);
+ var j=await act('/api/char-dialogue',{character:id,choice:choice,dialogue_id:d.id},'scenario');
+ if(j){
+  var dlg=j.dialogue||{};
+  if(dlg.boss&&dlg.boss!==text)await retypeSend(bossMsg,dlg.boss);
+  dialogueBusy=false;queueResult('charLog','listActions',dlg.from||c.name,dlg.reply||j.message,dlg.effects,j.message);
+ }else{
+  dialogueBusy=false;appendDialogueError('charLog');
+ }
+}
+async function grantReward(id){
+ if(!moneyCheck(500,'منح المكافأة'))return;
+ var j=await act('/api/reward',{character:id},'collect');
+ if(j)openCharCard(id);
+}
+var gangPage=0;
+function gangMembers(){
+ if(player.gang_members&&player.gang_members.length)return player.gang_members;
+ return FAMILY.map(function(c){return {id:c.id,name:c.name,type:'character',level:(player.char_levels&&player.char_levels[c.id])||1,skill_rank:0,prestige_contribution:(player.char_prestige&&player.char_prestige[c.id])||0}});
+}
+function gangMemberFace(m){
+ var c=null;FAMILY.forEach(function(x){if(x.id===m.id)c=x});
+ if(c)return charFaceStyle(c);
+ if(m.face)return faceStyle(m.face);
+ return faceStyle([1,0]);
+}
+function openFamily(page){
+ if(!player)return;
+ var members=gangMembers();
+ var perPage=6,pages=Math.max(1,Math.ceil(members.length/perPage));
+ gangPage=Math.max(0,Math.min(pages-1,page||0));
+ var slice=members.slice(gangPage*perPage,gangPage*perPage+perPage);
+ var body='<div class="gang-head"><h4>👥 أفراد العصابة</h4><div class="gang-sub">كل الأعضاء '+members.length+' — العضو الجديد ينضم هنا تلقائيًا</div></div>'
+  +'<div class="gang-stats"><div class="gang-stat">💪 '+((player.power==null?10:player.power))+' / 100<small>قوة الزعيم</small></div>'
+  +'<div class="gang-stat">👑 '+player.prestige+' / 100<small>هيبة الزعيم</small></div>'
+  +'<div class="gang-stat">❤️ '+player.loyalty+'<small>ولاء العيلة</small></div></div>'
+  +'<div class="gang-grid">'+slice.map(function(m){
+    var click=m.type==='character'?'openCharCard(\\''+m.id+'\\')':'openGangMember(\\''+m.id+'\\')';
+    return '<button type="button" class="gang-member" onclick="'+click+'" aria-label="'+esc(m.name)+'">'
+     +'<div class="gang-portrait" style="'+gangMemberFace(m)+'"></div><b>'+esc(m.name)+'</b>'
+     +'<small>'+(m.role?esc(m.role)+' • ':'')+'مستوى '+(m.level||1)+(m.count?' • العدد '+m.count:'')+'</small>'
+     +'<small>'+(m.skill_name?'🌳 '+esc(m.skill_name)+' رتبة '+m.skill_rank:(m.building_name?esc(m.building_name):'عضو في العصابة'))+'</small>'
+     +'<div class="gang-pwr">👑 مساهمة الهيبة +'+(m.prestige_contribution||0)+'</div></button>';
+  }).join('')+'</div>'
+  +'<div class="gang-pager"><button class="gang-arrow" type="button" aria-label="الصفحة اللي قبلها" onclick="openFamily('+(gangPage-1)+')" '+(gangPage===0?'disabled':'')+'>‹</button>'
+  +Array.from({length:pages},function(_,i){return '<button class="gang-page-num'+(i===gangPage?' on':'')+'" type="button" onclick="openFamily('+i+')">'+(i+1)+'</button>'}).join('')
+  +'<button class="gang-arrow" type="button" aria-label="الصفحة اللي بعدها" onclick="openFamily('+(gangPage+1)+')" '+(gangPage>=pages-1?'disabled':'')+'>›</button></div>'
+  +'<div class="gang-page-label">صفحة '+(gangPage+1)+' من '+pages+'</div>';
+ var pending=(player.applicants||[]).filter(function(a){return a.pending});
+ if(pending.length){
+  body+='<div class="info-line" style="margin-top:10px"><b>📝 طلبات توظيف مستنية قرارك:</b> '
+   +pending.map(function(a){return esc(a.pending.name)+' ('+esc(a.title)+')'}).join(' • ')
+   +' — اقبل من مبناه وهينضم هنا تلقائيًا.</div>';
+ }
+ body+='<div class="list-row"><div class="rank">🤝</div><div><b>التحالفات</b><small>'+(player.alliances_unlocked?'مفتوحة، كوّن تحالفك':'مقفولة لحد مستوى 35 — إنت مستوى '+player.level)+'</small></div><b>'+(player.alliances_unlocked?'✅':'🔒')+'</b></div>';
+ openList('👥 العصابة',body,'<button class="gold-btn wide" type="button" onclick="closePanels()">🗺️ ارجع للخريطة</button>');
+ setListBg(18.7,40.2);
+ document.querySelector('#listOverlay .panel').style.width='min(560px,94vw)';
+}
+function openGangMember(id){
+ var m=null;gangMembers().forEach(function(x){if(x.id===id)m=x});if(!m)return;
+ var body='<div class="gang-head"><div class="gang-portrait" style="'+gangMemberFace(m)+'"></div><h4>'+esc(m.name)+'</h4>'
+  +'<div class="gang-sub">'+esc(m.role||'عضو عصابة')+(m.nationality?' • '+esc(m.nationality):'')+'</div></div>'
+  +'<div class="info-line">مستوى '+(m.level||1)+(m.skill?' • مهارة '+m.skill:'')+(m.loyalty?' • ولاء '+m.loyalty:'')
+  +(m.count?' • العدد '+m.count:'')+'<br>انضم لقائمة العصابة تلقائيًا بعد قبوله.</div>';
+ openList('👥 '+esc(m.name),body,'<button class="gold-btn wide" type="button" onclick="openFamily(gangPage)">👥 ارجع لأفراد العصابة</button>');
+}
+function openEvents(){
+ if(!player)return;
+ var sc=player.scenario;
+ var body='<div class="list-row"><div class="rank">📜</div><div><b>'+esc(sc.title||'مهمة جديدة')+'</b><small>رسالة من '+esc(sc.from)+' مستنية قرارك</small></div><b>جديد</b></div>'
+  +(player.challenge&&player.challenge.available?'<div class="list-row"><div class="rank">⚔️</div><div><b>تحدي: '+esc(player.challenge.title)+'</b><small>'+esc(player.challenge.from)+' مستني قرارك — هيبتك '+player.prestige+' / 100</small></div><b>جديد</b></div>':'')
+  +(player.level_dialogue&&!player.level_dialogue.completed?'<div class="list-row"><div class="rank">⭐</div><div><b>'+esc(player.level_dialogue.title)+'</b><small>'+esc(player.level_dialogue.from)+' مستني قرارك — حوار واحد لكل مستوى</small></div><b>جديد</b></div>':'')
+  +'<div class="list-row"><div class="rank">🔥</div><div><b>حرارة الشرطة</b><small>'+(player.heat>=60?'الشرطة مركزة معاك، هدّي اللعب كام يوم':player.heat>=30?'الشرطة بدأت تلاحظك':'الوضع هادي والشرطة مش واخدة بالها')+'</small></div><b>'+player.heat+'</b></div>'
+  +'<div class="list-row"><div class="rank">🤝</div><div><b>التحالفات</b><small>'+(player.alliances_unlocked?'مفتوحة، كوّن تحالفك':'تتفتح عند مستوى 35')+'</small></div><b>'+player.level+'/35</b></div>'
+  +((player.applicants||[]).filter(function(a){return a.pending}).map(function(a){
+     return '<div class="list-row"><div class="rank">📝</div><div><b>طلب توظيف: '+esc(a.pending.name)+'</b><small>مقدم على وظيفة '+esc(a.title)+' — افتح مبناه واقبل أو ارفض</small></div><b>جديد</b></div>';
+    }).join(''));
+ openList('🎯 الأحداث',body,(player.level_dialogue&&!player.level_dialogue.completed?'<button class="decision-btn wide" type="button" onclick="openLevelDialogue()">⭐ افتح حوار المستوى '+player.level_dialogue.level+'</button>':'')+'<button class="gold-btn wide" type="button" onclick="openScenario()">📜 افتح المهمة الحالية</button>');
+ setListBg(80.3,87.9);
+}
+function openShop(){
+ if(!player)return;
+ var cm=currentMission();
+ var body=(cm&&missionDest(cm)==='shop'&&!cm.done?'<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+cm.progress+' / '+cm.target+')<br>اشتري مقتنى من اللي تحت وتخلص المهمة.</div>':'')
+  +'<div class="list-row"><div class="rank">📝</div><div><b>توظيف الحراس والقوات</b><small>الحراس والقناصة وحراس الميناء ومشغلو الاتصالات والهاكر بيقدموا على وظيفة في مبانيهم، والدراجون والمرتزقة بيتجندوا بأعداد</small></div><b>قبول/رفض</b></div>'
+;
+ var actions='<button class="ghost-btn wide" type="button" onclick="closePanels()">🗺️ ارجع للخريطة</button>';
+ body+='<div class="info-line" style="margin-top:10px"><b>💎 رصيد جواهرك: '+(player.gems||0)+' جوهرة نادرة</b> — تتكسب من الحوارات الصح والتحديات والمستويات، وتتصرف في المقتنيات النادرة والمهارات وتسريع التطوير</div>'
+  +'<div class="info-line"><b>مقتنيات الزعيم للشراء</b> — اشتريها من هنا وتنزل في مقتنياتك مستوى 1</div>'
+  +'<div class="items-grid">'+player.items.map(function(it){
+   return '<div class="item-card"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
+    +'<div class="it-body"><b>'+esc(it.name)+'</b><small>'+esc(it.desc)+'</small>'
+    +'<small>التمن '+it.price.toLocaleString('en-US')+' 💵 • هيبة +'+it.prestige+'</small>'
+    +(it.owned
+      ? '<button class="ghost-btn" type="button" onclick="openPossessions()">👑 في مقتنياتك مستوى '+it.level+'</button>'
+      : '<button class="gold-btn" type="button" onclick="buyItem(\\''+it.id+'\\')">اشتري بـ '+it.price.toLocaleString('en-US')+' 💵</button>'
+      +(it.gem_price?'<button class="ghost-btn" type="button" onclick="buyItemGems(\\''+it.id+'\\')">💎 نادر: اشتري بـ '+it.gem_price+' جوهرة</button>':''))
+    +'</div></div>';
+  }).join('')+'</div>';
+ openList('🛒 المتجر — فلوسك '+player.money.toLocaleString('en-US')+' • جواهرك 💎 '+(player.gems||0),body,actions);
+ setListBg(18.7,27.6);
+ document.querySelector('#listOverlay .panel').style.width='min(620px,94vw)';
+}
+async function openBoard(){
+ try{
+  var rows=await api('/api/leaderboard');
+  var body=rows.length?rows.map(function(r,i){
+    return '<div class="list-row"><div class="rank">'+(i+1)+'</div><div><b>'+esc(r.name)+'</b><small>'+esc(r.city)+' • مستوى '+r.level+'</small></div><b>👑 '+r.prestige+'</b></div>';
+   }).join(''):'<p class="info-line">لسه مفيش زعماء على اللوحة.</p>';
+  openList('🏆 لوحة الصدارة',body,'<button class="ghost-btn wide" type="button" onclick="openBoard()">🔄 حدّث اللوحة</button>');
+ setListBg(80.3,27.6);
+ }catch(e){sfx('error');setMsg(e.error||'لوحة الصدارة مش متاحة',true)}
+}
+function openChat(){
+ if(!player)return;
+ var msgs=[
+  ['فيني','البوابة آمنة يا زعيم، والسور تحت عينينا.'],
+  ['فيفيان كروس','اجتماعات الليلة جاهزة، وملفات الصفقات على مكتبك.'],
+  ['الدكتورة صوفيا','المستشفى جاهزة لأي طارئ، ما تقلقش على رجالتك.'],
+  ['روكو','الدراجين جاهزين وبيستنوا إشارتك يا زعيم.']
+ ];
+ var body=msgs.map(function(m){
+  return '<div class="list-row"><div class="rank">💬</div><div><b>'+esc(m[0])+'</b><small>'+esc(m[1])+'</small></div><b></b></div>';
+ }).join('');
+ openList('💬 دردشة العيلة',body,'<button class="gold-btn wide" type="button" onclick="openScenario()">✉️ افتح رسالة المهمة</button>');
+ setListBg(80.3,62.7);
+}
+function openPossessions(){
+ if(!player)return;
+ var owned=player.items.filter(function(it){return it.owned});
+ var body;
+ if(!owned.length){
+  body='<p class="info-line" style="text-align:center;padding:18px 6px">💎 مقتنياتك فاضية لسه يا زعيم.<br>اشتري أول مقتنى من المتجر، وهينزل هنا مستوى 1 وتطوّره بعد كده بالهيبة بس.</p>';
+ }else{
+  body='<div class="items-grid">'+owned.map(function(it){
+   return '<div class="item-card"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
+    +'<div class="it-body"><b>'+esc(it.name)+'</b> <small>مستوى '+it.level+' / 10</small><small>'+esc(it.desc)+'</small>'
+    +(it.upgrade_cost
+      ? '<small>التطوير لمستوى '+(it.level+1)+' بـ '+it.upgrade_cost.toLocaleString('en-US')+' 💵 • هيبة +'+it.upgrade_prestige+' بس</small>'
+        +'<button class="gold-btn" type="button" onclick="upgradeItem(\\''+it.id+'\\')">⬆️ طوّر بـ '+it.upgrade_cost.toLocaleString('en-US')+'</button>'
+      : '<button class="ghost-btn" type="button" disabled>👑 أعلى مستوى</button>')
+    +'</div></div>';
+  }).join('')+'</div>';
+ }
+ openList('💎 مقتنيات الزعيم — فلوسك '+player.money.toLocaleString('en-US')+' • جواهرك '+(player.gems||0),body,
+  '<button class="gold-btn wide" type="button" onclick="openShop()">🛒 اشتري من المتجر</button>');
+ setListBg(18.7,27.6);
+ document.querySelector('#listOverlay .panel').style.width='min(620px,94vw)';
+}
+async function upgradeItem(id){
+ var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
+ if(it&&it.upgrade_cost&&!moneyCheck(it.upgrade_cost,'تطوير '+it.name))return;
+ var j=await act('/api/upgrade-item',{item:id},'upgrade');
+ if(j)openPossessions();
+}
+async function buyItemGems(id){
+ var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
+ if(it&&it.gem_price&&(player.gems||0)<it.gem_price){showMoneyPopup(0,'الجواهر مش كفاية لـ'+it.name+' — محتاج '+it.gem_price+' 💎 ومعاك '+(player.gems||0));return}
+ var j=await act('/api/buy-item',{item:id,pay:'gems'},'collect');
+ if(j)openShop();
+}
+async function buyItem(id){
+ var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
+ if(it&&!moneyCheck(it.price,'شراء '+it.name))return;
+ var j=await act('/api/buy-item',{item:id},'collect');
+ if(j)openShop();
+}
+
+/* v3.23 فصل المقدمة والمهام + حوار سينمائي + كاميرا تطير */
+function currentMission(){
+ if(!player||!player.chapter||!player.chapter.missions)return null;
+ return player.chapter.missions.find(function(m){return m.id===player.chapter.current})||null;
+}
+function missionDest(m){
+ if(!m)return null;
+ if(m.dest)return m.dest;
+ if(m.type==='items')return 'shop';
+ if(m.type==='dialogues')return 'training';
+ return m.building;
+}
+function missionGoLabel(m){
+ var d=missionDest(m);
+ if(d==='shop')return '🛒 روح للمتجر';
+ if(d==='training')return '🏠 افتح منزل العائلة';
+ return 'اذهب للمبنى ‹';
+}
+function goMissionDest(m){
+ if(!m)return;
+ var d=missionDest(m);
+ if(d==='shop'){openShop();return}
+ closePanelsSilent();flyToBuilding(d,2.25);sfx('click');
+ setTimeout(function(){openBuilding(d)},950);
+}
+function renderMissionBar(){
+ var bar=el('missionBar');if(!bar)return;
+ var m=currentMission();
+ if(!m){bar.classList.add('hidden');return}
+ bar.classList.remove('hidden');
+ el('missionBarText').innerHTML='<small>📜 '+esc(m.chapter_title||player.chapter.title)+' — مرحلة '+m.stage+' • '+esc(m.char||'')+'</small>'
+  +esc(m.title)+' ('+m.progress+' / '+m.target+')'+(m.done&&!m.claimed?' — خلصت! 🎁':'');
+ var btn=el('missionBarBtn');
+ if(btn){
+  if(m.done&&!m.claimed){btn.textContent='🎁 استلم المكافأة';btn.onclick=function(){claimMission(m.id,true)}}
+  else{btn.textContent=missionGoLabel(m);btn.onclick=function(){goCurrentMission()}}
+ }
+}
+function flyToBuilding(id,scale){
+ var s=SPOTS[id];if(!s)return;
+ var r=mapRect(),target=Math.min(4.5,Math.max(mapMinScale,scale||2.2));
+ var cx=(CITY_X+s.lx/100*CITY_W)*mapWorldW,cy=(CITY_Y+(s.y+s.h/2)/100*CITY_H)*mapWorldH;
+ var start={scale:mapScale,tx:mapTX,ty:mapTY},t0=performance.now();
+ function frame(t){
+  var k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);
+  mapScale=start.scale+(target-start.scale)*e;
+  mapTX=start.tx+((r.width/2-cx*target)-start.tx)*e;
+  mapTY=start.ty+((r.height/2-cy*target)-start.ty)*e;
+  clampMap();applyMap();
+  if(k<1)requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+function goCurrentMission(){
+ var m=currentMission();if(!m)return;
+ if(m.done&&!m.claimed){claimMission(m.id,true);return}
+ goMissionDest(m);
+}
+function openChapter(){
+ if(!player||!player.chapter)return;
+ var ch=player.chapter;
+ var lastChapter=0;
+ var body=ch.missions.map(function(m){
+   var head='';
+   if(m.chapter!==lastChapter){lastChapter=m.chapter;
+    head='<div class="info-line"><b>📜 '+esc(m.chapter_title)+'</b><br>🎯 '+esc(m.chapter_goal)+'</div>';}
+   var isCurrent=ch.current===m.id;
+   var btn=m.claimed?'<b>✅ اتاخدت</b>'
+    :m.locked?'<b>🔒 بعد اللي قبلها</b>'
+    :m.done?'<button class="gold-btn" type="button" onclick="claimMission(\\''+m.id+'\\')">🎁 استلم المكافأة</button>'
+    :'<button class="gold-btn" type="button" onclick="goMissionById(\\''+m.id+'\\')">'+missionGoLabel(m)+'</button>';
+   return head+'<div class="mission-row"><div class="rank">'+(m.main?'👑':m.claimed?'✅':'📜')+'</div><div><b>'+esc(m.title)+'</b>'
+    +'<small>'+esc(m.desc||'')+'</small>'
+    +'<small>مرحلة '+m.stage+' — '+esc(m.difficulty)+' • '+esc(m.char||'')+' • التقدم '+m.progress+' / '+m.target+' • المكافأة '+m.reward.money.toLocaleString('en-US')+' 💵 + '+m.reward.gems+' 💎 + هيبة '+m.reward.prestige+' 👑</small></div>'+btn+'</div>';
+  }).join('')
+  +'<div class="list-row"><div class="rank">📩</div><div><b>'+esc(player.scenario.title||'رسالة مهمة')+'</b><small>رسالة من '+esc(player.scenario.from)+' مستنية قرارك</small></div><b>جديد</b></div>';
+ openList('📜 مهام الفصول',body,
+  '<button class="decision-btn wide" type="button" onclick="openScenario()">📩 افتح رسالة المهمة</button>'
+  +'<button class="gold-btn wide" type="button" onclick="closePanels()">🗺️ ارجع للخريطة</button>');
+ setListBg(49.5,27.6);
+}
+function goMission(buildingId){
+ closePanelsSilent();flyToBuilding(buildingId,2.25);sfx('click');
+ setTimeout(function(){openBuilding(buildingId)},950);
+}
+function goMissionById(id){
+ var m=player&&player.chapter?player.chapter.missions.find(function(x){return x.id===id}):null;
+ if(m)goMissionDest(m);
+}
+var claimingMission=false;
+async function claimMission(id,fromBar){
+ if(claimingMission)return;claimingMission=true;
+ var btn=el('missionBarBtn');if(btn)btn.disabled=true;
+ var j=await act('/api/chapter-mission',{id:id,action:'claim'},'collect');
+ claimingMission=false;if(btn)btn.disabled=false;
+ if(j&&!fromBar)openChapter();
+ if(j&&fromBar){closePanelsSilent();renderMissionBar()}
+}
+var cineSteps=[],cineIdx=0,cineDone=null,cineTyping=null;
+function cineChar(id){
+ var c=null;FAMILY.forEach(function(x){if(x.id===id)c=x});
+ return c||{id:id,name:id,face:[1,0]};
+}
+function playCinematic(title,steps,done){
+ cineSteps=steps;cineIdx=0;cineDone=done||null;
+ el('cineTitle').textContent=title;el('cineLog').innerHTML='';
+ closePanelsSilent();el('cineOverlay').classList.add('open');syncPaused();sfx('scenario');
+ renderCineStep();
+}
+function closeCine(){
+ if(cineTyping){clearInterval(cineTyping);cineTyping=null}
+ el('cineOverlay').classList.remove('open');syncPaused();sfx('click');
+}
+function renderCineStep(){
+ var step=cineSteps[cineIdx];var stage=el('cineStage');
+ if(!step){closeCine();if(cineDone)cineDone();return}
+ if(step.narration){
+  stage.innerHTML='<div class="cine-figure"><div class="cine-paper">'+esc(step.narration)+'</div></div>'
+   +'<div class="cine-bar"><div class="cine-name">المدينة</div><div class="cine-text">'+esc(step.narration)+'</div>'
+   +'<button class="ok-gold-btn" type="button" onclick="nextCine()">موافق</button></div>';
+  return;
+ }
+ var isBoss=step.who==='boss';
+ var c=cineChar(isBoss?'don':step.who);
+ var style=c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center bottom'):charFaceStyle(c);
+ stage.innerHTML='<div class="cine-figure"><div class="cine-char'+(isBoss?' boss-side':'')+'" style="'+style+'"></div>'
+  +(step.choices?'<div class="cine-choices">'+step.choices.map(function(t,i){
+     return '<button class="decision-btn wide-choice" type="button" onclick="chooseCine('+i+')"><span class="ic">'+CHOICE_ICONS[i%3]+'</span><span>'+esc(t)+'</span><span class="arr">‹</span></button>';
+    }).join('')+'</div>':'')+'</div>'
+  +'<div class="cine-bar"><div class="cine-name">'+esc(isBoss?'أنا':c.name)+'</div>'
+  +'<div class="cine-text"><span id="cineText"></span></div>'
+  +(step.choices?'':'<button class="ok-gold-btn" type="button" onclick="nextCine()">موافق</button>')+'</div>';
+ var target=el('cineText'),text=step.text||'',i=0;
+ if(cineTyping)clearInterval(cineTyping);
+ cineTyping=setInterval(function(){i++;if(target)target.textContent=text.slice(0,i);
+  if(i>=text.length){clearInterval(cineTyping);cineTyping=null}},20);
+}
+function nextCine(){cineIdx++;renderCineStep()}
+function chooseCine(i){
+ var step=cineSteps[cineIdx];
+ /* اختيار واحد بس: كل الاختيارات تختفي فورًا ويبقى اختيار الزعيم */
+ var box=document.querySelector('.cine-choices');if(box)box.innerHTML='';
+ if(step&&step.onChoice)step.onChoice(i);
+}
+function startTakeover(){
+ if(!player||player.chapter.takeover_done){setMsg('مجمع الدراجين بقى بتاعك خلاص يا زعيم');return}
+ flyToBuilding('bikers',2.4);
+ playCinematic('⚔️ الاستيلاء على مجمع الدراجين',[
+  {who:'vivian',text:'يا زعيم، مجمع الدراجين هو مفتاح الشوارع. لو بقى تحت إيدك، المدينة كلها هتعرف إن الزعيم الجديد وصل.'},
+  {who:'boss',text:'جهزي الرجالة يا فيفيان.. أنا رايح لروكو بنفسي.'},
+  {narration:'تتحرك سيارة الزعيم نحو مجمع الدراجين، والمحركات تسكت واحدًا بعد الآخر عند وصوله.'},
+  {who:'roco',text:'المدينة بتتكلم عنك يا زعيم.. جاي تزورنا ولا جاي تاخد المجمع؟'},
+  {who:'boss',text:'أنا جاي آخد مكاني الطبيعي.. وانت تختار تكون معايا ولا ضدي.',
+   choices:['نتفاوض: المجمع تحت حمايتي','أهدد: المجمع بتاعي من النهاردة','أشتري المجمع بسعر يرضيكم'],
+   onChoice:function(i){finishTakeover(i)}}
+ ],null);
+}
+async function finishTakeover(i){
+ var j=await act('/api/chapter-mission',{action:'takeover',choice:i},'scenario');
+ if(j){
+  var d=j.dialogue||{};
+  cineSteps=[{who:'boss',text:d.boss||''},{who:'roco',text:d.reply||j.message}];
+  cineIdx=0;cineDone=function(){showResultScreen(d.from||'روكو',d.reply||j.message,d.effects,j.message,{type:'chapter'})};
+  renderCineStep();
+ }else{
+  cineSteps=[{narration:lastActError||'القرار ما اتنفذش، جرّب تاني يا زعيم'}];
+  cineIdx=0;cineDone=function(){openChapter()};renderCineStep();
+ }
+}
+/* v3.26 مهام قرار سينمائية: مجلس العائلة وصفقة الميناء */
+var DECISION_CINE={
+ council1:{title:'👑 مجلس العائلة الأول',building:'palace',steps:[
+  {who:'wise',text:'جمعت كبار العائلة يا ابني.. المدينة بقت تحت إيدك، والقرار الليلة هيحدد شكل حكمك.'},
+  {who:'vivian',text:'الأحياء مستنية تعرف: هتحكم بالعدل، ولا بالقبضة، ولا بالكرم؟'},
+  {narration:'تسكت القاعة كلها وكل العيون على الزعيم.'},
+  {who:'boss',text:'اسمعوني كويس.. قراري الليلة قانون المدينة من بكرة.',
+   choices:['حكم عادل بين الأحياء','قبضة حديد وإتاوة أعلى','مكافآت للرجالة الأول']} ]},
+ port_deal:{title:'⚓ صفقة الميناء الكبرى',building:'port',steps:[
+  {who:'fini',text:'الشحنة وصلت يا زعيم، وأصحابها مستنيين كلمتك على الرصيف.'},
+  {who:'bruno',text:'البوابة مقفولة والحراسة جاهزة.. القرار قرارك يا زعيم.'},
+  {narration:'تقف الشاحنات في صمت تحت أضواء الميناء.'},
+  {who:'boss',text:'الميناء ده بتاعي.. والشحنة دي هتمشي بشروطي أنا.',
+   choices:['شراكة بالنص مع أصحابها','سيطرة كاملة على الشحنة','تمرير هادي بلا أثر']} ]}
+};
+function startDecisionMission(id){
+ var cine=DECISION_CINE[id];if(!cine||!player)return;
+ var m=player.chapter.missions.find(function(x){return x.id===id});
+ if(m&&m.done){setMsg('المهمة خلصت يا زعيم، استلم مكافأتها من الشريط تحت 🎁');return}
+ flyToBuilding(cine.building,2.4);
+ var steps=cine.steps.map(function(st){
+  if(st.choices)return {who:st.who,text:st.text,choices:st.choices,
+   onChoice:function(i){finishDecisionMission(id,i)}};
+  return st;});
+ playCinematic(cine.title,steps,null);
+}
+async function finishDecisionMission(id,i){
+ var j=await act('/api/chapter-mission',{id:id,action:'decision',choice:i},'scenario');
+ if(j){
+  var d=j.dialogue||{};
+  var fromId=id==='council1'?'wise':'fini';
+  cineSteps=[{who:'boss',text:d.boss||''},{who:fromId,text:d.reply||j.message}];
+  cineIdx=0;cineDone=function(){renderMissionBar();showResultScreen(d.from||(fromId==='wise'?'الحكيم':'فيني'),d.reply||j.message,d.effects,j.message,{type:'chapter'})};
+  renderCineStep();
+ }else{
+  cineSteps=[{narration:lastActError||'القرار ما اتنفذش، جرّب تاني يا زعيم'}];
+  cineIdx=0;cineDone=function(){openChapter()};renderCineStep();
+ }
+}
+function logout(){
+ localStorage.removeItem('dondaro_token');tok=null;player=null;
+ closePanelsSilent();el('loginOverlay').classList.add('open');syncPaused();sfx('click');
+}
+/* v3.25 أشخاص 3D حقيقيون بـThree.js: نموذج GLB واحد (رجل بدلة من
+   Quaternius، ترخيص CC0) بحركتي Walk/Idle، يُستنسخ 7 مرات بألوان
+   مختلفة ويمشون في مسارات شوارع محددة بين المباني والبوابة والميناء
+   والسوق، ذهابًا وعودة، ويلتقون فتظهر فقاعة كلام ويقفون لحظة.
+   الكانفس فوق الخريطة ومواضعهم تُحسب من نفس تحويل الزوم والسحب،
+   فحجمهم وموضعهم مربوطان بالخريطة دائمًا. بلا دوائر وبلا قفز. */
+/* [navigation-graph + walk-mask v3.27] طبقة مشي صريحة: عقد وحواف
+   على الشوارع والأرصفة وحلقة ساحة النافورة فقط. الأهداف العشوائية
+   تُختار من جيران العقدة الحالية، فلا عبور لمبنى أو نافورة أو سور. */
+var WALK_NODES={
+ r0c0:[5,5.8],
+ r0c1:[31.8,5.8],
+ r0c2:[66.8,5.8],
+ r0c3:[94,5.8],
+ r1c0:[5,14.8],
+ r1c1:[31.8,14.8],
+ r1c2:[66.8,14.8],
+ r1c3:[94,14.8],
+ r2c0:[5,24.5],
+ r2c1:[31.8,24.5],
+ r2c2:[66.8,24.5],
+ r2c3:[94,24.5],
+ r3c0:[5,37],
+ r3c1:[31.8,37],
+ r3c2:[66.8,37],
+ r3c3:[94,37],
+ r4c0:[5,48.2],
+ r4c1:[31.8,48.2],
+ r4c2:[66.8,48.2],
+ r4c3:[94,48.2],
+ r5c0:[5,59.6],
+ r5c1:[31.8,59.6],
+ r5c2:[66.8,59.6],
+ r5c3:[94,59.6],
+ r6c0:[5,71.6],
+ r6c1:[31.8,71.6],
+ r6c2:[66.8,71.6],
+ r6c3:[94,71.6],
+ r7c0:[5,84.7],
+ r7c1:[31.8,84.7],
+ r7c2:[66.8,84.7],
+ r7c3:[94,84.7],
+ r8c0:[5,96.8],
+ r8c1:[31.8,96.8],
+ r8c2:[66.8,96.8],
+ r8c3:[94,96.8]
+};
+var WALK_EDGES=[
+ ['r0c0','r0c1'],['r0c0','r1c0'],['r0c1','r0c2'],['r0c1','r1c1'],['r0c2','r0c3'],['r0c2','r1c2'],['r0c3','r1c3'],['r1c0','r1c1'],['r1c0','r2c0'],['r1c1','r1c2'],['r1c1','r2c1'],['r1c2','r1c3'],['r1c2','r2c2'],['r1c3','r2c3'],['r2c0','r2c1'],['r2c0','r3c0'],['r2c1','r2c2'],['r2c1','r3c1'],['r2c2','r2c3'],['r2c2','r3c2'],['r2c3','r3c3'],['r3c0','r3c1'],['r3c0','r4c0'],['r3c1','r3c2'],['r3c1','r4c1'],['r3c2','r3c3'],['r3c2','r4c2'],['r3c3','r4c3'],['r4c0','r4c1'],['r4c0','r5c0'],['r4c1','r4c2'],['r4c1','r5c1'],['r4c2','r4c3'],['r4c2','r5c2'],['r4c3','r5c3'],['r5c0','r5c1'],['r5c0','r6c0'],['r5c1','r5c2'],['r5c1','r6c1'],['r5c2','r5c3'],['r5c2','r6c2'],['r5c3','r6c3'],['r6c0','r6c1'],['r6c0','r7c0'],['r6c1','r6c2'],['r6c1','r7c1'],['r6c2','r6c3'],['r6c2','r7c2'],['r6c3','r7c3'],['r7c0','r7c1'],['r7c0','r8c0'],['r7c1','r7c2'],['r7c1','r8c1'],['r7c2','r7c3'],['r7c2','r8c2'],['r7c3','r8c3'],['r8c0','r8c1'],['r8c1','r8c2'],['r8c2','r8c3']
+];
+var WALK_ADJ={};
+Object.keys(WALK_NODES).forEach(function(id){WALK_ADJ[id]=[]});
+WALK_EDGES.forEach(function(e){WALK_ADJ[e[0]].push(e[1]);WALK_ADJ[e[1]].push(e[0])});
+/* [collision-system] بصمات مبانٍ ونافورة للتحقق من طبقة المشي */
+var WALK_OBSTACLES=[{x:7,y:6.8,w:23.5,h:7.2},{x:33.5,y:6.8,w:32,h:7.2},{x:68.5,y:6.8,w:23.5,h:7.2},{x:7,y:15.5,w:23.5,h:8.3},{x:33.5,y:15.5,w:32,h:8.3},{x:68.5,y:15.5,w:23.5,h:8.3},{x:7,y:25,w:23.5,h:11.5},{x:33.5,y:25,w:32,h:11.5},{x:68.5,y:25,w:23.5,h:11.5},{x:7,y:37.8,w:23.5,h:9.7},{x:33.5,y:37.8,w:32,h:9.7},{x:68.5,y:37.8,w:23.5,h:9.7},{x:7,y:48.8,w:23.5,h:10.2},{x:33.5,y:48.8,w:32,h:10.2},{x:68.5,y:48.8,w:23.5,h:10.2},{x:7,y:60.3,w:23.5,h:10.7},{x:33.5,y:60.3,w:32,h:10.7},{x:68.5,y:60.3,w:23.5,h:10.7},{x:7,y:72.3,w:23.5,h:11.7},{x:33.5,y:72.3,w:32,h:11.7},{x:68.5,y:72.3,w:23.5,h:11.7},{x:7,y:85.5,w:23.5,h:10.2},{x:33.5,y:85.5,w:32,h:10.2},{x:68.5,y:85.5,w:23.5,h:10.2}];
+function pointInWalkMask(x,y){
+ if(x<3||x>97||y<3||y>98)return false;
+ for(var i=0;i<WALK_OBSTACLES.length;i++){var b=WALK_OBSTACLES[i];
+  if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return false;}
+ return WALK_EDGES.some(function(e){
+  var a=WALK_NODES[e[0]],c=WALK_NODES[e[1]];
+  var vx=c[0]-a[0],vy=(c[1]-a[1])*1.78,wx=x-a[0],wy=(y-a[1])*1.78;
+  var t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/(vx*vx+vy*vy)));
+  var dx=wx-vx*t,dy=wy-vy*t;return dx*dx+dy*dy<=1.7*1.7;});
+}
+function peoplePathsClear(){
+ return WALK_EDGES.every(function(e){
+  var a=WALK_NODES[e[0]],b=WALK_NODES[e[1]];
+  for(var i=0;i<=20;i++){var t=i/20;
+   if(!pointInWalkMask(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false;}
+  return true;});
+}
+var PEOPLE=[
+ {name:'فيني',tint:0x2a3a5f,start:'r8c0',speed:30},
+ {name:'برونو كوستا',tint:0x1a1a22,start:'r4c1',speed:28},
+ {name:'كلارا مينديز',tint:0xe8ecf2,start:'r2c1',speed:27},
+ {name:'فيكتور الذئب',tint:0x3a4030,start:'r1c2',speed:29},
+ {name:'روكو',tint:0x4a1414,start:'r1c1',speed:31},
+ {name:'فيفيان كروس',tint:0x6b1220,start:'r3c1',speed:27},
+ {name:'الشيف',tint:0xf2ead8,start:'r3c2',speed:26}
+];
+var peopleState={ready:false,error:null,walkers:[]};
+window.__people3d=peopleState;
+function buildActors(){
+ el('actors').innerHTML='';
+ el('envoyLayer').innerHTML='<button type="button" class="bubble" id="gateBubble" '
+  +'style="left:31.8%;top:24.8%" onclick="openScenario()"></button>'
+  +'<button type="button" class="bubble" id="challengeBubble" '
+  +'style="left:66.8%;top:24.8%" onclick="openChallenge()"></button>';
+ updateBubble();updateChallengeBubble();
+ if(window.requestIdleCallback)requestIdleCallback(function(){initPeople3D()},{timeout:900});
+ else setTimeout(initPeople3D,250);
+}
+/* [main + character-manager] تحميل النموذج واستنساخ الشخصيات */
+async function initPeople3D(){
+ if(peopleState.started)return;peopleState.started=true;
+ try{
+  var THREE=await import('three');
+  var gltfMod=await import('three/addons/loaders/GLTFLoader.js');
+  var skelMod=await import('three/addons/utils/SkeletonUtils.js');
+  var canvas=el('people3d');
+  var renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  var scene=new THREE.Scene();
+  var camera=new THREE.OrthographicCamera(0,1,0,-1,-100,100);
+  camera.position.z=50;
+  scene.add(new THREE.HemisphereLight(0xfff2d8,0x2a1a12,1.9));
+  var sun=new THREE.DirectionalLight(0xffd9a0,2.4);sun.position.set(30,60,80);scene.add(sun);
+  var loader=new gltfMod.GLTFLoader();
+  try{var meshopt=await import('three/addons/libs/meshopt_decoder.module.js');
+   loader.setMeshoptDecoder(meshopt.MeshoptDecoder);}catch(e){}
+  var gltf=await loader.loadAsync('/models/citizen-male.glb?v=1');
+  /* ارتفاع النموذج من عظام الرأس والقدم فعليًا، لأن Box3 على الشبكة
+     المجلّدة بيدي أبعاد ربط مش الارتفاع المرئي */
+  gltf.scene.updateMatrixWorld(true);
+  var headBone=null,footBone=null;
+  gltf.scene.traverse(function(n){
+   if(/head/i.test(n.name)&&!headBone)headBone=n;
+   if(/foot/i.test(n.name)&&!footBone)footBone=n;});
+  var modelH=1.8;
+  if(headBone&&footBone){
+   var hp=new THREE.Vector3(),fp=new THREE.Vector3();
+   headBone.getWorldPosition(hp);footBone.getWorldPosition(fp);
+   modelH=Math.max(0.1,Math.abs(hp.y-fp.y)*1.18);
+  }
+  var box={min:new THREE.Vector3(),max:new THREE.Vector3(0,modelH,0)};
+  var walkClip=gltf.animations.find(function(a){return /walk/i.test(a.name)})||gltf.animations[0];
+  var idleClip=gltf.animations.find(function(a){return /idle/i.test(a.name)})||walkClip;
+  var shadowGeo=new THREE.CircleGeometry(0.32,20);
+  var shadowMat=new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.35,depthWrite:false});
+  var namesEl=el('peopleNames');
+  namesEl.innerHTML=PEOPLE.map(function(p){return '<div class="pname">'+esc(p.name)+'</div>'}).join('')
+   +'<div class="meet3d" id="meetBubble" style="display:none">💬</div>';
+  var nameEls=namesEl.querySelectorAll('.pname');
+  var meetEl=el('meetBubble');
+  peopleState.collisionOk=peoplePathsClear();
+  var walkers=PEOPLE.map(function(p,i){
+   var obj=skelMod.clone(gltf.scene);
+   obj.traverse(function(n){
+    if(n.isMesh){n.frustumCulled=false;
+     if(n.material&&n.material.color){n.material=n.material.clone();
+      /* تلوين خفيف يميز كل شخصية من غير ما يبوظ الخامة */
+      n.material.color.lerp(new THREE.Color(p.tint),0.32);if(n.material.emissive)n.material.emissive=new THREE.Color(0x1a1208);}}
+   });
+   var shadow=new THREE.Mesh(shadowGeo,shadowMat);shadow.scale.y=0.35;shadow.position.z=-2;
+   var group=new THREE.Group();group.add(shadow);group.add(obj);scene.add(group);
+   /* [character-animation] Walk/Idle بـAnimationMixer وdelta */
+   var mixer=new THREE.AnimationMixer(obj);
+   var walk=mixer.clipAction(walkClip);walk.play();
+   var idle=mixer.clipAction(idleClip);idle.enabled=true;idle.setEffectiveWeight(0);idle.play();
+   var startNode=p.start,nextOpts=WALK_ADJ[startNode];
+   var targetNode=nextOpts[Math.floor(Math.random()*nextOpts.length)];
+   return {def:p,obj:obj,group:group,mixer:mixer,walk:walk,idle:idle,
+    from:startNode,to:targetNode,prev:null,t:Math.random()*0.55,
+    speedNow:p.speed*(0.82+Math.random()*0.36),phase:Math.random()*6.28,
+    x:WALK_NODES[startNode][0],y:WALK_NODES[startNode][1],pause:0,nameEl:nameEls[i]};
+  });
+  peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
+  peopleState.positions=function(){return walkers.map(function(w){return {name:w.def.name,x:+w.x.toFixed(2),y:+w.y.toFixed(2),pause:false}}) };
+  var clock=new THREE.Clock();
+  var meetCooldown=0,meetUntil=0;
+  function frame(){
+   requestAnimationFrame(frame);
+   var dt=Math.min(0.05,clock.getDelta());
+   var r=mapRect();
+   if(canvas.width!==Math.round(r.width*renderer.getPixelRatio())||canvas.height!==Math.round(r.height*renderer.getPixelRatio())){
+    renderer.setSize(r.width,r.height,false);
+    camera.left=0;camera.right=r.width;camera.top=0;camera.bottom=-r.height;camera.updateProjectionMatrix();
+   }
+   var paused=document.hidden||!!document.querySelector('.overlay.open');
+   var personH=mapWorldH*CITY_H*mapScale*0.021 /* v3.29 حجم مناسب لشوارع المدينة داخل خريطة خارج السور */;
+   var scale=personH/modelH;
+   /* [crowd-ai + dialogue-system] لقاءات: اتنين قريبين يقفوا لحظة وفقاعة كلام فوقهم */
+   meetCooldown-=dt;
+   var meeting=null;
+   if(!paused&&meetCooldown<=0){
+    for(var i=0;i<walkers.length&&!meeting;i++)for(var j=i+1;j<walkers.length;j++){
+     var a=walkers[i],b=walkers[j];
+     var dx=(a.x-b.x)/100*mapWorldW*CITY_W,dy=(a.y-b.y)/100*mapWorldH*CITY_H;
+     if(dx*dx+dy*dy<38*38){meeting=[a,b];break}
+    }
+    if(meeting){meetCooldown=9;meetUntil=performance.now()+2400;
+     meetEl.textContent='💬 '+meeting[0].def.name+' و'+meeting[1].def.name;
+     meetEl.dataset.x=(meeting[0].x+meeting[1].x)/2;meetEl.dataset.y=Math.min(meeting[0].y,meeting[1].y);
+     meetEl.style.display='';}
+   }
+   if(meetEl.style.display!=='none'&&performance.now()>meetUntil)meetEl.style.display='none';
+   walkers.forEach(function(w){
+    var moving=false;
+    if(!paused){
+      var from=WALK_NODES[w.from],to=WALK_NODES[w.to];
+      var segPx=Math.hypot((to[0]-from[0])/100*mapWorldW*CITY_W,(to[1]-from[1])/100*mapWorldH*CITY_H);
+      var speed=w.speedNow*(1+0.10*Math.sin(performance.now()/900+w.phase));
+      w.t+=dt*speed/Math.max(1,segPx);
+      while(w.t>=1){
+       w.t-=1;w.prev=w.from;w.from=w.to;
+       var opts=WALK_ADJ[w.from].filter(function(id){return id!==w.prev});
+       if(!opts.length)opts=WALK_ADJ[w.from];
+       w.to=opts[Math.floor(Math.random()*opts.length)];
+       w.speedNow=w.def.speed*(0.82+Math.random()*0.36);
+       from=WALK_NODES[w.from];to=WALK_NODES[w.to];
+       segPx=Math.hypot((to[0]-from[0])/100*mapWorldW*CITY_W,(to[1]-from[1])/100*mapWorldH*CITY_H);
+      }
+      w.x=from[0]+(to[0]-from[0])*w.t;
+      w.y=from[1]+(to[1]-from[1])*w.t;
+      var dirX=(to[0]-from[0])/100*mapWorldW*CITY_W,dirY=(to[1]-from[1])/100*mapWorldH*CITY_H;
+      w.obj.rotation.y=Math.atan2(dirX,-dirY);
+      moving=true;
+     w.walk.setEffectiveWeight(1);
+     w.idle.setEffectiveWeight(0);
+     w.walk.timeScale=0.95+speed/90;
+     w.mixer.update(dt);
+    }
+    /* [map-camera] نفس تحويل الخريطة بالضبط: لا زوم مستقل للكانفس */
+    var sx=mapTX+(CITY_X+w.x/100*CITY_W)*mapWorldW*mapScale;
+    var sy=mapTY+(CITY_Y+w.y/100*CITY_H)*mapWorldH*mapScale;
+    w.group.position.set(sx,-sy,0);
+    w.group.scale.setScalar(scale);
+    w.group.visible=sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
+    if(w.nameEl){w.nameEl.style.left=sx+'px';w.nameEl.style.top=(sy-personH-2)+'px';
+     w.nameEl.style.display=w.group.visible?'':'none';}
+   });
+   if(meetEl.style.display!=='none'){
+    meetEl.style.left=(mapTX+(CITY_X+(+meetEl.dataset.x)/100*CITY_W)*mapWorldW*mapScale)+'px';
+    meetEl.style.top=(mapTY+(CITY_Y+(+meetEl.dataset.y)/100*CITY_H)*mapWorldH*mapScale-personH-22)+'px';
+   }
+   renderer.render(scene,camera);
+  }
+  frame();
+ }catch(e){
+  peopleState.error=String(e&&e.message||e);
+  /* بديل هادي: الخريطة تشتغل من غير أشخاص لو WebGL أو التحميل فشل */
+ }
+}
+
+function updateChallengeBubble(){
+ var b=el('challengeBubble');if(!b)return;
+ if(!player||!player.challenge||!player.challenge.available||bubbleTurn%2===0){b.style.display='none';return}
+ b.style.display='';
+ var ch=player.challenge;
+ b.textContent='⚔️ '+ch.from+': '+ch.title+'.. دوس هنا';
+}
+
+function sceneForChallenge(ch){
+ if(/شرطة|دييجو/.test(ch.from+ch.title))return 'police';
+ if(/محكمة|قاضي|محامي/.test(ch.from+ch.title))return 'court';
+ if(/سوق|محل|إتاوة|جوزيبي/.test(ch.from+ch.title+ch.text))return 'market';
+ return 'office';
+}
+var SCENE_OF={wise:'office',vivian:'office',roco:'bikers',victor:'mercenary',sofia:'hospital',clara:'hospital',cairo:'garage',anastasia:'range',zero:'screens',valeria:'casino',chef:'kitchen',marco:'bank',fini:'port',bruno:'port',diego:'police',volkov:'court',lawyer:'court',giuseppe:'market',silvano:'rival',renata:'casino',don:'office'};
+var SCENE_EMOJI={office:'🪟',bikers:'🏍️',mercenary:'🪖',hospital:'🛏️',garage:'🚗',range:'🎯',screens:'💻',casino:'🎰',kitchen:'🍳',bank:'🏦',port:'⚓',police:'🚓',court:'⚖️',market:'🏪',rival:'♟️'};
+function sceneForChar(id){return SCENE_OF[id]||'office'}
+function typeSend(logId,text){
+ return new Promise(function(resolve){
+  var log=el(logId);if(!log){resolve(null);return}
+  var msg=document.createElement('div');msg.className='chat-msg out';
+  msg.style.minHeight=Math.min(150,44+Math.max(0,Math.ceil(String(text).length/30)-1)*24)+'px';
+  msg.innerHTML='<b>أنا:</b> <span class="typing"></span>';
+  log.appendChild(msg);scrollLogInside(log);
+  var span=msg.querySelector('.typing');var i=0;
+  var timer=setInterval(function(){
+   i++;span.textContent=text.slice(0,i);
+   if(i>=text.length){clearInterval(timer);span.classList.remove('typing');scrollLogInside(log);resolve(msg)}
+  },28);
+ });
+}
+/* رسالة الزعيم مرة واحدة: النص الكامل يحل محل نص الزر القصير في نفس الفقاعة، لا فقاعة تانية */
+function retypeSend(msg,text){
+ return new Promise(function(resolve){
+  if(!msg){resolve();return}
+  msg.style.minHeight=Math.min(150,44+Math.max(0,Math.ceil(String(text).length/30)-1)*24)+'px';
+  var span=msg.querySelector('span');if(!span){resolve();return}
+  span.className='typing';span.textContent='';var i=0;
+  var timer=setInterval(function(){
+   i++;span.textContent=text.slice(0,i);
+   if(i>=text.length){clearInterval(timer);span.classList.remove('typing');resolve()}
+  },28);
+ });
+}
+function appendReply(logId,from,text){
+ var log=el(logId);if(!log)return;
+ var msg=document.createElement('div');msg.className='chat-msg in';
+ msg.innerHTML='<b>'+esc(from)+':</b> '+esc(text);
+ log.appendChild(msg);scrollLogInside(log);
+}
+function openChallenge(){
+ if(!player||!player.challenge)return;
+ pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
+ var ch=player.challenge;
+ if(!ch.available){setMsg('التحدي الجاي بعد '+Math.ceil(ch.next_in_seconds/60)+' دقيقة يا زعيم');return}
+ var body='<div class="info-line">👑 هيبة الزعيم: <b>'+player.prestige+' / 100</b> (الحد الأدنى 10) — القرار الصح يرفعها والخطأ ينزلها بنسب صغيرة</div>'
+  +'<div class="chat-log" id="challengeLog"><div class="chat-msg in"><b>'+esc(ch.from)+':</b> '+esc(ch.text)+'</div></div>';
+ openList('⚔️ تحدي: '+ch.title,body,
+  ch.choices.map(function(c,i){
+   return '<button class="decision-btn'+(ch.choices.length%2&&i===ch.choices.length-1?' wide':'')+'" type="button" onclick="chooseChallenge('+i+')">'+esc(c)+'</button>';
+  }).join(''),sceneForChallenge(ch));
+}
+async function chooseChallenge(i){
+ if(dialogueBusy||pendingResult||dialogueChosen)return;
+ var ch=player.challenge;var text=ch.choices[i];if(!lockDialogueChoices('listActions'))return;dialogueBusy=true;hideMsg();
+ var bossMsg=await typeSend('challengeLog',text);
+ var j=await act('/api/challenge',{challenge_id:ch.id,choice:i},'scenario');
+ if(j){
+  var dlg=j.dialogue||{};
+  if(dlg.boss&&dlg.boss!==text)await retypeSend(bossMsg,dlg.boss);
+  dialogueBusy=false;queueResult('challengeLog','listActions',dlg.from||ch.from,dlg.reply||j.message,dlg.effects,j.message);updateChallengeBubble();
+ }else{
+  dialogueBusy=false;appendDialogueError('challengeLog');
+ }
+}
+function updateBubble(){
+ var b=el('gateBubble');if(!b)return;
+ if(!player||(player.challenge&&player.challenge.available&&bubbleTurn%2===1)){b.style.display='none';return}
+ b.style.display='';
+ var sc=player.scenario;
+ b.textContent=bubbleTurn%2===0
+  ? '💬 فيني: رسالة من '+sc.from+'.. دوس هنا'
+  : '💬 برونو كوستا: قرارك في «'+(sc.title||'المهمة')+'»';
+}
+setInterval(function(){
+ if(document.hidden||document.querySelector('.overlay.open'))return;
+ bubbleTurn++;updateBubble();updateChallengeBubble();
+},6000);
+document.addEventListener('visibilitychange',syncPaused);
+/* موسيقى ومؤثرات WebAudio أصلية */
+var audioCtx=null,masterGain=null,musicGain=null,musicOn=false,muted=false;
+var bgMusic=null;
+var STEP_SECONDS=0.42;
+var CHORDS=[
+ {bass:55.00,notes:[220.00,261.63,329.63,440.00]},
+ {bass:43.65,notes:[174.61,220.00,261.63,349.23]},
+ {bass:36.71,notes:[146.83,174.61,220.00,293.66]},
+ {bass:41.20,notes:[164.81,207.65,246.94,329.63]}
+];
+var ARP=[0,1,2,3,2,1,2,3,0,1,2,3,2,3,2,1];
+function ensureAudio(){
+ if(audioCtx){if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+ var AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)return null;
+ audioCtx=new AC();
+ masterGain=audioCtx.createGain();masterGain.gain.value=0.55;masterGain.connect(audioCtx.destination);
+ musicGain=audioCtx.createGain();musicGain.gain.value=0.16;musicGain.connect(masterGain);
+ return audioCtx;
+}
+function tone(freq,start,dur,type,vol,dest,slideTo){
+ if(!audioCtx)return;
+ var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type||'sine';o.frequency.setValueAtTime(freq,start);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,start+dur);
+ g.gain.setValueAtTime(0.0001,start);
+ g.gain.exponentialRampToValueAtTime(vol,start+0.015);
+ g.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+ o.connect(g);g.connect(dest||masterGain);
+ o.start(start);o.stop(start+dur+0.05);
+}
+function pad(freq,start,dur){
+ if(!audioCtx)return;
+ var o=audioCtx.createOscillator(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+ o.type='sawtooth';o.frequency.value=freq;
+ f.type='lowpass';f.frequency.value=720;
+ g.gain.setValueAtTime(0.0001,start);
+ g.gain.linearRampToValueAtTime(0.045,start+dur*0.35);
+ g.gain.linearRampToValueAtTime(0.0001,start+dur);
+ o.connect(f);f.connect(g);g.connect(musicGain);
+ o.start(start);o.stop(start+dur+0.05);
+}
+function noiseHit(start,dur,vol,highpass){
+ if(!audioCtx)return;
+ var len=Math.max(1,Math.floor(audioCtx.sampleRate*dur));
+ var buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+ var data=buf.getChannelData(0);
+ for(var i=0;i<len;i++)data[i]=(Math.random()*2-1)*(1-i/len);
+ var src=audioCtx.createBufferSource();src.buffer=buf;
+ var f=audioCtx.createBiquadFilter();f.type=highpass?'highpass':'lowpass';f.frequency.value=highpass?6000:900;
+ var g=audioCtx.createGain();g.gain.value=vol;
+ src.connect(f);f.connect(g);g.connect(musicGain);
+ src.start(start);
+}
+function toggleMusic(){
+ if(!bgMusic){bgMusic=new Audio('/audio/horror-gunfire.mp3?v=28');bgMusic.loop=true;bgMusic.volume=0.35;bgMusic.preload='none'}
+ if(musicOn){
+  musicOn=false;muted=true;bgMusic.pause();
+  el('musicLbl').textContent='الموسيقى';
+ }else{
+  musicOn=true;muted=false;
+  var pr=bgMusic.play();
+  if(pr&&pr.catch)pr.catch(function(){musicOn=false;el('musicLbl').textContent='الموسيقى';setMsg('دوس تشغيل الموسيقى تاني يا زعيم',true)});
+  el('musicLbl').textContent='كتم';
+ }
+}
+function sfx(kind){
+ if(muted||!ensureAudio())return;
+ var t=audioCtx.currentTime+0.01;
+ if(kind==='upgrade'){[392,523.25,659.25,783.99].forEach(function(f,i){tone(f,t+i*0.09,0.35,'triangle',0.22)})}
+ else if(kind==='train'){for(var i=0;i<4;i++)tone(110,t+i*0.13,0.14,'sine',0.45,masterGain,45);tone(880,t+0.55,0.18,'square',0.06)}
+ else if(kind==='scenario'){tone(220,t,0.7,'sawtooth',0.08,masterGain,207.65);tone(261.63,t+0.08,0.7,'triangle',0.18)}
+ else if(kind==='collect'){[987.77,1318.51,1567.98].forEach(function(f,i){tone(f,t+i*0.07,0.25,'sine',0.18)})}
+ else if(kind==='error'){tone(160,t,0.28,'square',0.1,masterGain,110)}
+ else{tone(660,t,0.09,'triangle',0.14)}
+}
+
+/* زوم وسحب الخريطة: Pointer Events (توثيق MDN) — لمس بإصبع للسحب،
+   إصبعين للقرص والتكبير، عجلة فأرة، أزرار +/−، ونقر مزدوج.
+   كلها محلية بلا أي طلب سيرفر، وبحدود لا تخرج الخريطة عن الشاشة. */
+var mapScale=1,mapTX=0,mapTY=0,mapWorldW=0,mapWorldH=0,mapMoved=0,mapDragEndAt=0,mapMinScale=0.78,mapMaxScale=4.5;
+/* v3.28: الخريطة موسعة 1.5x حوالين المدينة (1728x3072) والمدينة المسورة في الثلثين الأوسطين،
+   فالسحب في كل الاتجاهات يبين السور وما وراءه من محيط المدينة بلا فراغ. */
+var CITY_X=0,CITY_Y=0,CITY_W=1,CITY_H=1;
+function mapRect(){return el('mapWrap').getBoundingClientRect()}
+function layoutMap(center){
+ var r=mapRect();
+ /* v3.12: الخريطة تغطي الشاشة كاملة (cover) بلا فراغ أسود، والسحب يوصل لحواف السور الأربعة */
+ /* v3.22: الخريطة موسعة 1.12x وتغطي الشاشة كاملة، وامتداد محيطي من نفس الأجواء حوالين السور يملأ الأطراف عند السحب بلا فراغ بني */
+ mapWorldW=Math.max(r.width,r.height*1152/2048);mapWorldH=mapWorldW*2048/1152;
+ mapMinScale=(r.width/mapWorldW)*0.995; /* الخريطة الطولية كاملة العرض، وخلفية المدينة تملأ فوق وتحت بلا فراغ */
+ var w=el('mapWorld');w.style.width=mapWorldW+'px';w.style.height=mapWorldH+'px';
+ if(center){mapScale=mapMinScale;mapTX=r.width/2-0.50*mapWorldW*mapScale;mapTY=(r.height-mapWorldH*mapScale)/2}
+ clampMap();applyMap();
+}
+function clampMap(){
+ var r=mapRect(),sw=mapWorldW*mapScale,sh=mapWorldH*mapScale;
+ /* v3.15: الخروج خارج السور بمسافة بسيطة (14% من عرض الشاشة) في كل الاتجاهات والزوايا لاستعراض المدينة من جميع الجوانب، وخلفية محيطية مموّهة بدل فراغ أسود */
+ var mx=0,my=0; /* حدود السحب عند حافة الامتداد حول السور: لا فراغ أسود أو بني */
+ mapTX=sw<=r.width?(r.width-sw)/2:Math.min(mx,Math.max(r.width-sw-mx,mapTX));
+ mapTY=sh<=r.height?(r.height-sh)/2:Math.min(my,Math.max(r.height-sh-my,mapTY));
+}
+var tilesLoaded=false;
+function ensureTiles(){
+ if(tilesLoaded)return;tilesLoaded=true;
+ var html='';
+ for(var i=0;i<8;i++)html+='<img alt="" draggable="false" src="/img/map-v333-t'+i+'.webp?v=46" style="left:'+(i%2*50)+'%;top:'+(Math.floor(i/2)*25)+'%">'
+ el('mapTiles').innerHTML=html;
+}
+function applyMap(){
+ if(mapScale>1.7){ensureTiles();el('mapTiles').classList.add('on')}
+ else el('mapTiles').classList.remove('on');
+ el('mapWorld').style.setProperty('--inv',(1/mapScale).toFixed(3));
+ el('mapWorld').style.transform='translate('+mapTX+'px,'+mapTY+'px) scale('+mapScale+')';
+ window.__mapState={scale:mapScale,tx:mapTX,ty:mapTY,worldW:mapWorldW,worldH:mapWorldH,minScale:mapMinScale,maxScale:mapMaxScale,panRangeX:Math.max(0,mapWorldW*mapScale-mapRect().width),panRangeY:Math.max(0,mapWorldH*mapScale-mapRect().height),cityX:CITY_X,cityY:CITY_Y,cityW:CITY_W,cityH:CITY_H};
+}
+function zoomAt(cx,cy,factor){
+ var next=Math.min(mapMaxScale,Math.max(mapMinScale,mapScale*factor));
+ if(next===mapScale)return;
+ var k=next/mapScale;
+ mapTX=cx-(cx-mapTX)*k;mapTY=cy-(cy-mapTY)*k;mapScale=next;
+ clampMap();applyMap();
+}
+function zoomStep(dir){
+ var r=mapRect();
+ zoomAt(r.width/2,r.height/2,dir>0?1.5:1/1.5);sfx('click');
+}
+function resetMap(){layoutMap(true);sfx('click')}
+(function(){
+ var wrap=el('mapWrap'),pointers=new Map(),lastPinch=0,lastX=0,lastY=0;
+ wrap.addEventListener('pointerdown',function(e){
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  lastX=e.clientX;lastY=e.clientY;mapMoved=0;
+  if(pointers.size===2){
+   var pts=Array.from(pointers.values());
+   lastPinch=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+  }
+ });
+ window.addEventListener('pointermove',function(e){
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  var r=mapRect();
+  if(pointers.size===2){
+   var pts=Array.from(pointers.values());
+   var d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+   if(lastPinch>0&&d>0){
+    zoomAt((pts[0].x+pts[1].x)/2-r.left,(pts[0].y+pts[1].y)/2-r.top,d/lastPinch);
+    mapMoved+=Math.abs(d-lastPinch);
+   }
+   lastPinch=d;
+  }else if(pointers.size===1){
+   var dx=e.clientX-lastX,dy=e.clientY-lastY;
+   mapMoved+=Math.abs(dx)+Math.abs(dy);
+   if(mapMoved>4){mapTX+=dx;mapTY+=dy;clampMap();applyMap()}
+   lastX=e.clientX;lastY=e.clientY;
+  }
+ },{passive:true});
+ function endPointer(e){pointers.delete(e.pointerId);if(pointers.size<2)lastPinch=0;if(mapMoved>10)mapDragEndAt=Date.now()}
+ wrap.addEventListener('pointerup',function(e){
+  var b=e.target&&e.target.closest?e.target.closest('[data-building]'):null;
+  if(b&&mapMoved<=10)openBuilding(b.getAttribute('data-building'));
+ });
+ window.addEventListener('pointerup',endPointer);
+ window.addEventListener('pointercancel',endPointer);
+ /* السحب لا يفتح مبنى بالغلط: منع النقرة بعد حركة واضحة */
+ wrap.addEventListener('click',function(e){
+  if(mapMoved>10&&Date.now()-mapDragEndAt<150){e.stopPropagation();e.preventDefault()} mapMoved=0;
+ },true);
+ wrap.addEventListener('wheel',function(e){
+  e.preventDefault();
+  var r=mapRect();
+  zoomAt(e.clientX-r.left,e.clientY-r.top,e.deltaY<0?1.15:1/1.15);
+ },{passive:false});
+ wrap.addEventListener('dblclick',function(e){
+  var r=mapRect();
+  if(mapScale>1.4)resetMap();else zoomAt(e.clientX-r.left,e.clientY-r.top,2.4);
+ });
+ window.addEventListener('resize',function(){layoutMap(false)});
+ window.addEventListener('orientationchange',function(){setTimeout(function(){layoutMap(false)},80)});
+})();
+
+/* لغة كل لاعب: عربي افتراضيًا، وEnglish باختياره عند التسجيل أو من
+   الإعدادات، محفوظة على السيرفر وفي الجهاز، مع RTL/LTR صحيح. */
+var LANG=localStorage.getItem('dondaro_lang')||'ar';
+var I18N={
+'المهام':'Missions','العصابة':'The Gang','الأحداث':'Events','المتجر':'Shop','الصدارة':'Leaderboard',
+'الخريطة':'Map','الموسيقى':'Music','كتم':'Mute','الدردشة':'Chat','مقتنياتي':'My Items',
+'البريد':'Mail','الإعدادات':'Settings',
+'لف الموبايل بالطول عشان تلعب براحتك':'Rotate your phone to portrait to play comfortably',
+'من الصفر لعرش الدون — ابدأ يا زعيم':'From zero to the Don\\'s throne — start, Boss',
+'اسم الزعيم':'Boss name','ابدأ اللعب':'Start Playing','اللغة':'Language',
+'مهمة جديدة':'New Mission','النتيجة مش باينة قبل القرار يا زعيم.. اختار واتحمل عواقب اختيارك.':'The outcome is hidden before you decide, Boss.. choose and face the consequences.',
+'تشغيل/كتم الموسيقى':'Play / mute music','تسجيل خروج / زعيم جديد':'Log out / new boss',
+'قصر زعيم المافيا':'Mafia Boss Palace','منزل العائلة':'Family Home','نادي الدراجين':'Bikers Club',
+'مجمع المرتزقة':'Mercenaries Compound','المستشفى':'Hospital','المرآب':'Garage','ميدان الرماية':'Shooting Range',
+'برج الاتصالات':'Comms Tower','الكازينو':'Casino','البنك':'Bank','الميناء':'Port','قسم الشرطة':'Police Station','المحكمة':'Courthouse','القاضي فولكوف':'Judge Volkov','قاضي المحكمة':'Court Judge','الضابط دييجو':'Officer Diego','ضابط قسم الشرطة':'Police Station Officer',
+'مستوى':'Level','الزعيم':'Boss','المسؤولون':'Staff','دخل المبنى':'Building income','في الساعة لكل مستوى':'per hour per level',
+'الدخل بيتراكم لحد 120 دقيقة':'Income accumulates up to 120 minutes',
+'طوّر لمستوى':'Upgrade to level','بدء التدريب':'Start Training',
+'عندك':'You have','الفرد بـ':'each','العدد':'Count','الإجمالي':'Total','فرد بتكلفة':'men for','فلوسك':'your money',
+'اكتب العدد قدام كل نوع عاوز تدربه، وبعدين دوس بدء التدريب مرة واحدة':'Enter a count for each type you want to train, then press Start Training once',
+
+'منح مكافأة':'Grant Reward','مكافآت سابقة':'Previous rewards','الولاء والهيبة يزيدان مع كل مكافأة':'Loyalty and prestige grow with every reward',
+'كارت':'Card','ارجع للخريطة':'Back to Map',
+'رسالة من':'Message from','دوس هنا':'tap here','قرارك في':'Your decision on',
+'العصابة والفرق':'Gang & Squads','جاهزين في مبناهم':'ready in their building','التحالفات':'Alliances',
+'مفتوحة':'unlocked','مقفولة لحد مستوى 35':'locked until level 35','إنت مستوى':'you are level',
+
+'مستنية قرارك':'awaiting your decision','حرارة الشرطة':'Police heat',
+'الشرطة مركزة معاك، هدّي اللعب كام يوم':'Police are focused on you; lay low or pay a bribe in the shop',
+'الشرطة بدأت تلاحظك':'Police are starting to notice you','الوضع هادي والشرطة مش واخدة بالها':'All quiet; police have not noticed you',
+'تتفتح عند مستوى 35':'unlocks at level 35','مفتوحة، كوّن تحالفك':'unlocked, form your alliance',
+'افتح المهمة الحالية':'Open current mission',
+
+
+'لوحة الصدارة':'Leaderboard','لسه مفيش زعماء على اللوحة.':'No bosses on the board yet.','حدّث اللوحة':'Refresh board',
+'دردشة العيلة':'Family Chat','افتح رسالة المهمة':'Open mission message',
+'البوابة آمنة يا زعيم، والسور تحت عينينا.':'The gate is safe, Boss, and the wall is under our eyes.',
+'اجتماعات الليلة جاهزة، وملفات الصفقات على مكتبك.':'Tonight\\'s meetings are ready, and the deal files are on your desk.',
+'المستشفى جاهزة لأي طارئ، ما تقلقش على رجالتك.':'The hospital is ready for any emergency; do not worry about your men.',
+
+'مقتنيات الزعيم':'Boss Possessions','التمن':'Price','هيبة':'prestige','القوة':'Power','الفلوس مش كفاية يا زعيم':'Not enough money, Boss','اجمع الدخل':'Collect income','روح للمتجر':'Go to shop','شجرة مهارات':'Skill tree','اختار مهارة واحدة من الاتنين، والاختيار يثبت أسلوب الشخصية ويغير حواراتها ونتائجها.':'Choose one of two skills; the choice locks the character style and changes dialogue and results.','مملوك':'Owned','اشتري بـ':'Buy for',
+'ساعة الدهب':'Gold Watch','ساعة دهب خالص على معصم الزعيم، الوقت نفسه بيحترمه':'A solid gold watch on the Boss\\'s wrist; time itself respects him',
+'المسدس الذهبي وخاتم العيلة':'Golden Pistol & Family Ring','مسدس مطلي بالدهب وخاتم العيلة، رمز السلطة والولاء':'A gold-plated pistol and the family ring, symbol of power and loyalty',
+'الحصان العربي الأصيل':'Purebred Arabian Horse','حصان عربي أسود أصيل بسرج مدهّب في ساحة القصر':'A black purebred Arabian horse with a gilded saddle in the palace yard',
+'أسد القصر':'Palace Lion','أسد مهيب رابض قدام القصر، محدش يقرب من البوابة':'A majestic lion crouched before the palace; nobody nears the gate',
+'السيارة المصفحة':'Armored Car','سيارة فاخرة مصفحة ضد الرصاص، موكب الزعيم الرسمي':'A luxury bulletproof car, the Boss\\'s official motorcade',
+'الهليكوبتر':'Helicopter','هليكوبتر خاصة للتنقل فوق المدينة والهروب السريع':'A private helicopter to move over the city and escape fast',
+'اليخت الخاص':'Private Yacht','يخت فاخر لاجتماعات البحر بعيد عن عيون الشرطة':'A luxury yacht for sea meetings away from police eyes',
+'الطيارة الخاصة':'Private Plane','طيارة خاصة بشعار العيلة، الزعيم يسافر كملك':'A private plane with the family crest; the Boss travels like a king',
+'الحراس':'Guards',
+'دراجون هجوميون':'Attack Bikers','الدراجين':'Bikers','قناصة مرتزقة':'Mercenary Snipers','المرتزقة':'Mercenaries',
+
+'القناصة':'Snipers','حراس الميناء':'Port Guards','مشغلو الاتصالات':'Comms Operators','هاكر مساعد':'Assistant Hacker',
+
+
+'الزعيم دون أدريان':'Don Adrian','روكو':'Roco','فيكتور الذئب':'Victor the Wolf',
+'الدكتورة صوفيا':'Dr. Sofia','كايرو':'Cairo','أناستازيا':'Anastasia','زيرو':'Zero','فاليريا':'Valeria',
+'ماركو':'Marco','فيفيان كروس':'Vivian Cross','كلارا مينديز':'Clara Mendez','فيني':'Vinny','برونو كوستا':'Bruno Costa','الشيف':'The Chef',
+'الحكيم':'The Wise Man','ميا':'Mia','المحامي':'The Lawyer',
+'زعيم العائلة':'Family Boss','زعيم الدراجين':'Bikers Leader',
+'قائد المرتزقة':'Mercenaries Commander','طبيبة المستشفى':'Hospital Doctor','سائق الهروب':'Getaway Driver',
+'مدربة القناصة':'Sniper Trainer','الهاكر':'The Hacker','مديرة الكازينو':'Casino Manager','مدير البنك':'Bank Manager',
+'سكرتيرة الزعيم':'Boss Secretary','الممرضة':'The Nurse','مسؤول الميناء والبوابة':'Port & Gate Officer',
+'حارس البوابة':'Gate Guard','شيف صالة الطعام':'Dining Hall Chef','مسؤول الميناء':'Port Officer',
+'حازم وهادئ، كلمته قانون في المدينة.':'Firm and calm; his word is law in the city.',
+
+'جريء ومندفع، صوت موتوسيكلاته يسبقه.':'Bold and impulsive; his motorcycles\\' roar arrives before him.',
+'بارد ودقيق، لا يعرف غير التنفيذ.':'Cold and precise; knows only execution.',
+'هادئة وحاسمة، تنقذ الرجالة تحت النار.':'Calm and decisive; saves the men under fire.',
+'سريع وذكي، يعرف كل أزقة المدينة.':'Fast and smart; knows every alley in the city.',
+'صبورة وقاتلة الدقة، لا تخطئ هدفها.':'Patient and deadly accurate; never misses her target.',
+'غامض وعبقري، يسمع كل أسرار المدينة.':'Mysterious genius; hears every secret in the city.',
+'أنيقة وحادة، تقرأ الزباين كالكتاب.':'Elegant and sharp; reads clients like a book.',
+'هادئ ودقيق، يحفظ فلوس العائلة كسرّه.':'Calm and precise; guards the family money like his own secret.',
+'ذكية ومنظمة، تدير اجتماعات وصفقات العائلة.':'Smart and organized; runs the family meetings and deals.',
+'حنونة وسريعة، ترعى رجالة العائلة في المستشفى.':'Kind and quick; cares for the family men in hospital.',
+'يقظ ومخلص، عينه على السور والميناء دائمًا.':'Alert and loyal; his eyes are always on the wall and port.',
+'قوي وصامت، لا يمر أحد من البوابة دون إذنه.':'Strong and silent; nobody passes the gate without his permission.',
+'فنان في مطبخه، مائدته تجمع العائلة والضيوف.':'An artist in his kitchen; his table gathers family and guests.',
+'الزقاق الأول':'The First Alley','اجتماع الليلة':'Tonight\\'s Meeting','الحكيم وسط الحرب':'The Wise Man in War',
+'خيانة من الداخل':'Betrayal from Within','تفاوض على الميزان':'Negotiation on the Scale','هجوم على القصر':'Attack on the Palace',
+'إنقاذ من المستشفى':'Rescue from the Hospital','صفقة الكازينو':'The Casino Deal','محاكمة القاضي':'The Judge\\'s Trial',
+'يا زعيم، لقينا زقاق فاضي ينفع بداية. نبدأ منه ولا ندور على مكان أقوى؟':'Boss, we found an empty alley to start from. Begin there or look for a stronger place?',
+'عندك اجتماع مع تاجر مهم الليلة. أجهز الحراسة ولا أخليها سرية؟':'You have a meeting with an important dealer tonight. Prepare guards or keep it secret?',
+'الحرب بتكبر يا زعيم. اسمع نصيحتي قبل ما تتحرك.':'The war is growing, Boss. Hear my advice before you move.',
+'يا زعيم، فيه واحد من رجالتنا بيقابل عيلة منافسة في السر. أواجهه بالدليل ولا نراقبه بصمت؟':'Boss, one of our men is secretly meeting a rival family. Confront him with proof or watch him silently?',
+'العيلة المنافسة عاوزة تقعد على الترابيزة وتقسم الأحياء. نتفاوض من قوة ولا نفرض شروطنا؟':'The rival family wants to sit at the table and split the districts. Negotiate from strength or impose our terms?',
+'يا زعيم، عربيات غريبة بتلف حوالين السور. نهاجمهم بره ولا نستناهم جوه ونعملهم كمين؟':'Boss, strange cars are circling the wall. Attack them outside or wait inside and ambush them?',
+'واحد من رجالتنا محجوز في مستشفى المدينة والشرطة حاطة عينها عليه. نهرّبه الليلة ولا نسيبه لحد ما يخف؟':'One of our men is held in the city hospital under police watch. Smuggle him out tonight or leave him until he heals?',
+'رجل أعمال عاوز يشتري حصة في الكازينو بمبلغ كبير. نبيع حصة ولا نرفض ونفضل أصحاب المكان كله؟':'A businessman wants to buy a share in the casino for a large sum. Sell a share or refuse and keep it all?',
+'القاضي الجديد بيجهز ملف ضدنا يا زعيم. نوصل له برسالة ولا نلعبها قانوني ونكسب القضية؟':'The new judge is preparing a case against us, Boss. Send him a message or play it legal and win?',
+'يا زعيم، اللي جايين على القصر دول أهل الحكيم طالبين الثأر. نهاجمهم بره ولا نعملهم كمين جوه؟':'Boss, those coming for the palace are the Wise Man\\'s family seeking revenge. Attack outside or ambush inside?',
+'العيلة المنافسة سمعت إنك سامحت رجالتك، وجاية تتفاوض باحترام. نتفاوض من قوة ولا نفرض شروطنا؟':'The rival family heard you forgave your men and comes to negotiate with respect. Negotiate from strength or impose our terms?',
+'نبدأ من الزقاق':'Start from the alley','ندور على الأقوى':'Look for stronger','جهزي الحراسة':'Prepare guards','خليها سرية':'Keep it secret',
+'أقبل النصيحة':'Accept advice','أرفض النصيحة':'Refuse advice','أقتله':'Kill him',
+'واجهه بالدليل':'Confront with proof','راقبه بصمت':'Watch silently','سامحه وادفع نصيبه':'Forgive and pay his share',
+'نتفاوض من قوة':'Negotiate from strength','نفرض شروطنا':'Impose our terms','نرفض القعدة':'Refuse the meeting',
+'نهاجمهم بره':'Attack outside','كمين جوه السور':'Ambush inside the wall','نهرّبه الليلة':'Smuggle him tonight','نسيبه يخف':'Leave him to heal',
+'نبيع حصة':'Sell a share','نرفض ونكبر لوحدنا':'Refuse and grow alone','نوصل له برسالة':'Send him a message','نلعبها قانوني':'Play it legal',
+'نابولي':'Naples','باليرمو':'Palermo','ريدجو كالابريا':'Reggio Calabria','ساو باولو':'Sao Paulo','ريو دي جانيرو':'Rio de Janeiro',
+'مكسيكو سيتي':'Mexico City','نيويورك':'New York','شيكاغو':'Chicago',
+'أهلًا بيك يا زعيم، المدينة بقت بتاعتك':'Welcome, Boss, the city is yours','تمام يا زعيم':'Done, Boss',
+'حصلت مشكلة':'Something went wrong','الفلوس مش كفاية':'Not enough money','دخل متراكم':'Accumulated income',
+'بقى مستوى':'reached level','اتحفظت اللغة: العربية':'Language saved: Arabic',
+'تكبير الخريطة':'Zoom in','تصغير الخريطة':'Zoom out','إعادة ضبط الخريطة':'Reset map',
+'دوس تشغيل الموسيقى تاني يا زعيم':'Press play music again, Boss',
+'مقتنياتك فاضية لسه يا زعيم.':'Your possessions are empty yet, Boss.',
+'اشتري أول مقتنى من المتجر، وهينزل هنا مستوى 1 وتطوّره بعد كده بالهيبة بس.':'Buy your first item from the shop; it will appear here at level 1 and you upgrade it later for prestige only.',
+'مقتنيات الزعيم للشراء':'Boss possessions for sale','اشتريها من هنا وتنزل في مقتنياتك مستوى 1':'Buy here and it lands in your possessions at level 1',
+'في مقتنياتك مستوى':'In your possessions, level','التطوير لمستوى':'Upgrade to level','طوّر بـ':'Upgrade for','أعلى مستوى':'Max level',
+'اشتري من المتجر':'Buy from the shop','ترقية':'Promote','مهمة خاصة':'Special Mission','حوار':'Dialogue','حوار مع':'Dialogue with',
+'الدخل':'Income','الدخل المتراكم':'Accumulated income','طلبات التوظيف':'Job Applications','متقدم جديد كل فترة، والقرار قرارك يا زعيم':'A new applicant every so often; the decision is yours, Boss',
+'مقدم على وظيفة':'Applying for the job of','المهارة':'Skill','الولاء':'Loyalty','مرتب التعيين':'Hiring salary',
+'قبول':'Accept','رفض':'Reject','وظيفة':'Job','عندك':'You have','المتقدم اللي بعده بعد':'Next applicant in','دقيقة':'minutes',
+'ولاء العيلة':'Family loyalty','طلبات توظيف مستنية قرارك':'Job applications awaiting your decision',
+'حارس':'Guard','قناص':'Sniper','حارس ميناء':'Port Guard','مشغل اتصالات':'Comms Operator','هاكر':'Hacker',
+'إيطالي':'Italian','إيطالية':'Italian','إسباني':'Spanish','إسبانية':'Spanish','برتغالي':'Portuguese','برتغالية':'Portuguese','روسي':'Russian','روسية':'Russian',
+'يا زعيم، الأجواء بتتغير في المدينة.. تأمرني بإيه النهاردة؟':'Boss, the mood in the city is shifting.. what are your orders today?',
+'خليك حاسم وجاهز':'Stay decisive and ready','دلني على مكسب سريع':'Show me a quick gain','هدّي الأجواء حوالينا':'Calm things around us',
+'من':'of','التحالفات مفتوحة':'alliances unlocked','تقدم السيناريوهات محفوظ على السيرفر.':'Scenario progress is saved on the server.'
+};
+var I18N_KEYS=Object.keys(I18N).sort(function(a,b){return b.length-a.length});
+function trText(t){
+ if(LANG!=='en'||!t)return t;
+ var out=t;
+ for(var i=0;i<I18N_KEYS.length;i++){
+  if(out.indexOf(I18N_KEYS[i])>=0)out=out.split(I18N_KEYS[i]).join(I18N[I18N_KEYS[i]]);
+ }
+ return out.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)});
+}
+var i18nObserver=null;
+function translateDom(){
+ if(LANG!=='en')return;
+ if(i18nObserver)i18nObserver.disconnect();
+ var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ var nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ nodes.forEach(function(n){var v=trText(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v});
+ document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function(e){
+  ['placeholder','title','aria-label'].forEach(function(a){
+   if(e.getAttribute(a))e.setAttribute(a,trText(e.getAttribute(a)));
+  });
+ });
+ if(i18nObserver)i18nObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+}
+function applyLang(lang,save){
+ LANG=(lang==='en')?'en':'ar';
+ localStorage.setItem('dondaro_lang',LANG);
+ document.documentElement.lang=LANG;
+ document.documentElement.dir=(LANG==='ar')?'rtl':'ltr';
+ var sel=el('regLang');if(sel)sel.value=LANG;
+ if(LANG==='en'){
+  translateDom();
+  if(!i18nObserver){
+   i18nObserver=new MutationObserver(function(){translateDom()});
+   i18nObserver.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+ }
+ if(save&&tok&&player){
+  act('/api/language',{lang:LANG},'click').then(function(){
+   if(LANG==='ar')location.reload();
+  });
+ }else if(save&&LANG==='ar'){
+  location.reload();
+ }
+}
+function setLang(lang){applyLang(lang,true)}
+
+/* أجواء الخريطة: غروب ذهبي أساسي، يتبدل نهار/غروب/ليل حسب وقت اللاعب
+   ومدينته، ولو الموقع مفعّل يُستخدم توقيت جهازه المحلي. */
+var CITY_TZ={'نابولي':'Europe/Rome','باليرمو':'Europe/Rome','ريدجو كالابريا':'Europe/Rome',
+'ساو باولو':'America/Sao_Paulo','ريو دي جانيرو':'America/Sao_Paulo','مكسيكو سيتي':'America/Mexico_City',
+'نيويورك':'America/New_York','شيكاغو':'America/Chicago'};
+function ambienceForHour(h){return 'day'} /* أجواء نهارية فقط بقرار محمد */
+function applyAmbience(){
+ var hour=new Date().getHours(),src='device';
+ try{
+  if(player&&CITY_TZ[player.city]){
+   hour=parseInt(new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:CITY_TZ[player.city]}).format(new Date()),10)%24;
+   src='city:'+player.city;
+  }
+ }catch(e){}
+ var mode=ambienceForHour(hour);
+ document.body.setAttribute('data-ambience',mode);
+ window.__ambience={mode:mode,hour:hour,source:src};
+}
+if(navigator.permissions&&navigator.geolocation){
+ navigator.permissions.query({name:'geolocation'}).then(function(st){
+  if(st.state==='granted')navigator.geolocation.getCurrentPosition(function(){
+   var hour=new Date().getHours(),mode=ambienceForHour(hour);
+   document.body.setAttribute('data-ambience',mode);
+   window.__ambience={mode:mode,hour:hour,source:'location'};
+  },function(){applyAmbience()},{timeout:4000});
+  else applyAmbience();
+ }).catch(function(){applyAmbience()});
+}
+setInterval(applyAmbience,300000);
+el('city').innerHTML=cities.map(function(c){return '<option>'+c+'</option>'}).join('');
+buildActors();
+layoutMap(true);
+applyAmbience();
+applyLang(LANG,false);
+if(tok){
+ api('/api/state').then(show).catch(function(){
+  localStorage.removeItem('dondaro_token');tok=null;
+  el('loginOverlay').classList.add('open');
+ });
+}else{
+ el('loginOverlay').classList.add('open');
+}
+</script>
+</body>
+</html>

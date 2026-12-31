@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+*.log
+dist/
+.DS_Store
+# صور المباني والغلاف بتترفع على KV مباشرة، مش بتتدفع في GitHub
+*.webp
+*.jpg
+*.jpeg
+*.png

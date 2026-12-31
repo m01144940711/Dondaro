@@ -1,0 +1,1 @@
+{"description":"DONDARO trial game on Cloudflare Workers + KV (local build, not deployed)","engines":{"node":">=18"},"name":"dondaro-cloudflare","private":true,"scripts":{"check":"node --check src/worker.js","deploy":"wrangler deploy","dev":"wrangler dev","test":"node --test"},"type":"module","version":"1.0.0"}
