@@ -886,12 +886,13 @@ test("الحكيم: قبول النصيحة ورفضها بنتائج هيبة �
   }
 });
 
-test("مكتبة الحوارات: 141 حوارًا وشاشة موحدة وروابط هندسية وخيانة", async () => {
+test("مكتبة الحوارات: 153 حوارًا وشاشة موحدة وروابط هندسية وخيانة", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم الحوارات", "نابولي");
   const counts = a.player.dialogue_counts;
-  assert.equal(Object.keys(counts).length, 21);
-  assert.equal(Object.values(counts).reduce((x, y) => x + y, 0), 141, "120 قديم + 21 دفعة ChatGPT دون حذف");
+  assert.equal(Object.keys(counts).length, 23);
+  assert.equal(Object.values(counts).reduce((x, y) => x + y, 0), 153, "120 قديم + 21 دفعة ChatGPT + 12 لجابرييل وتاجر السلاح دون حذف");
+  assert.equal(counts.gabriel, 6); assert.equal(counts.armsdealer, 6);
   assert.equal(counts.don, 1); assert.equal(counts.renata, 6); assert.equal(counts.giuseppe, 8, "جوزيبي + أهل السوق");
   assert.equal(counts.silvano, 7, "سيلفانو + الزعماء المنافسون");
   for (const id of ["wise","vivian","roco","victor","sofia","clara","cairo","anastasia","zero","valeria","chef","marco","fini","bruno","diego","volkov","lawyer"]) {
@@ -939,7 +940,7 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
     if (b.id !== "training" && !b.future) assert.ok(b.characters.length >= 1, b.id + " له شخصيات مهارات");
     assert.equal(b.skill_max_rank, 1, b.id);
   }
-  assert.equal(Object.keys(a.player.char_skills).length, 21);
+  assert.equal(Object.keys(a.player.char_skills).length, 23);
   for (const [id, sk] of Object.entries(a.player.char_skills)) {
     assert.equal(sk.options.length, 2, id + " مهارتين للاختيار");
     assert.ok(sk.building && sk.building_name, id + " مبنى");
@@ -1009,7 +1010,9 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
 test("شاشة العصابة الدائرية: صفحات وأسهم وX وانضمام تلقائي وهوية حمراء ذهبية", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم العصابة", "نابولي");
-  assert.equal(a.player.gang_members.length, 21, "كل الشخصيات في قائمة العصابة");
+  assert.equal(a.player.gang_members.length, 23, "كل الشخصيات في قائمة العصابة");
+  assert.ok(a.player.gang_members.some((m) => m.id === "gabriel" && m.name === "جابرييل"));
+  assert.ok(a.player.gang_members.some((m) => m.id === "armsdealer" && m.name === "تاجر السلاح"));
   const before = a.player.gang_members.length;
   const guard = a.player.applicants.find((x) => x.role === "guard");
   assert.ok(guard.pending);
@@ -1082,7 +1085,7 @@ test("v3.3 دفعة ChatGPT: 21 حوارًا وتحويل دخل وحدود وم
 test("v3.4 JSON مستويات 1-60: استيراد 60 حوارًا و180 اختيارًا مرة واحدة", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم المستويات", "نابولي");
-  assert.equal(Object.values(a.player.dialogue_counts).reduce((x, y) => x + y, 0), 141,
+  assert.equal(Object.values(a.player.dialogue_counts).reduce((x, y) => x + y, 0), 153,
     "مكتبة الشخصيات الحالية محفوظة دون حذف");
   const ld = a.player.level_dialogue;
   assert.equal(ld.level, 1); assert.equal(ld.chapter, "العودة");
@@ -1599,13 +1602,13 @@ test("زر موافق الذهبي الكبير في كل الحوارات وب�
   assert.doesNotMatch(page.text, /reply-hint|الرد وصل — دوس/);
 });
 
-test("v3.30 كل شخصية بصورة مستقلة والشيف بزي شيف", async () => {
+test("الكروت المعتمدة: 23 شخصية بصورة مستقلة والشيف بزي شيف", async () => {
   const r = await worker.fetch(new Request("https://x/"), { DONDARO_KV: new FakeKV(), DB: new FakeD1() });
   const html = await r.text();
-  const imgs = [...html.matchAll(/faceImg:'\/img\/char-([a-z]+)-v330\.webp/g)].map(m=>m[1]);
-  assert.equal(imgs.length, 21);
-  assert.equal(new Set(imgs).size, 21);
-  assert.ok(imgs.includes("chef") && imgs.includes("sofia") && imgs.includes("clara"));
+  const imgs = [...html.matchAll(/faceImg:'\/img\/card-([a-z]+)-v340\.webp/g)].map(m=>m[1]);
+  assert.equal(imgs.length, 23);
+  assert.equal(new Set(imgs).size, 23);
+  assert.ok(imgs.includes("chef") && imgs.includes("sofia") && imgs.includes("clara") && imgs.includes("gabriel") && imgs.includes("armsdealer"));
   assert.ok(!/faceImg:'\/img\/(roco|victor|diego|volkov|wise)\.webp/.test(html));
 });
 

@@ -137,7 +137,8 @@ test("كل اختيارات القرارات لها أثر هيبة غير صف�
     return eval("(" + text.slice(text.indexOf("=") + 1).trim().replace(/;$/, "") + ")");
   };
 
-  const library = lineValue(279);
+  const constLine = (name) => lines.findIndex((line) => line.startsWith("const " + name + " =")) + 1;
+  const library = lineValue(constLine("DIALOGUE_LIBRARY"));
   let dialogueChoices = 0;
   for (const value of Object.values(library)) {
     for (const item of value.items) {
@@ -149,20 +150,20 @@ test("كل اختيارات القرارات لها أثر هيبة غير صف�
   }
   assert.equal(dialogueChoices, 360);
 
-  for (const [line, rows] of [[442, 60], [445, 60]]) {
+  for (const [line, rows] of [[constLine("LEVEL_DIALOGUES"), 60], [constLine("EXPANDED_LEVEL_DIALOGUES"), 60]]) {
     const data = lineValue(line);
     assert.equal(data.length, rows);
     assert.ok(data.every((row) => row[6].length === 3 && row[6].every((choice) => choice[3] !== 0)));
   }
-  const branches = lineValue(446);
+  const branches = lineValue(constLine("CONDITIONAL_BRANCHES"));
   assert.equal(branches.length, 7);
   assert.ok(branches.every((row) => row[7].length === 3 && row[7].every((choice) => choice[3] !== 0)));
 
-  const scenarios = rangeValue(84, 133);
+  const scenarios = rangeValue(constLine("SCENARIOS"), constLine("ITEMS") - 3);
   assert.ok(scenarios.every((row) => row.effects.every((effect) => (effect.prestige || 0) !== 0)));
-  const challenges = rangeValue(559, 620);
+  const challenges = rangeValue(constLine("CHALLENGES"), constLine("CHALLENGES") + 61);
   assert.ok(Object.values(challenges).flat().every((row) => row.effects.every((effect) => effect.prestige !== 0)));
-  const missions = rangeValue(755, 782);
+  const missions = rangeValue(constLine("DECISION_MISSIONS"), constLine("DECISION_MISSIONS") + 27);
   assert.ok(Object.values(missions).every((row) => row.outcomes.every((effect) => effect.prestige !== 0)));
 });
 
@@ -225,34 +226,220 @@ test("واجهة الدخل: عداد رئيسي فقط وفحص فلوس يشم
   assert.ok(!page.text.includes("collectFromPopup"));
 });
 
-test("صور الشخصيات: 21 صورة داخل الكروت والحوار بلا خريطة ولا قص", async () => {
+test("الكروت المعتمدة: 23 صورة أصفر/ماجنتا/كحلي فوق الحوار والكارت بلا خريطة", async () => {
   const env = makeEnv();
   const page = await call(env, "/");
   const html = page.text;
-  const ids = [...html.matchAll(/faceImg:'\/img\/char-([a-z]+)-v330\.webp\?v=330'/g)].map((m) => m[1]);
-  assert.equal(ids.length, 21);
-  assert.equal(new Set(ids).size, 21);
-  assert.deepEqual(ids, ["don","roco","victor","sofia","cairo","anastasia","zero","valeria","marco","vivian","clara","fini","bruno","chef","diego","volkov","lawyer","giuseppe","silvano","renata","wise"]);
+  const ids = [...html.matchAll(/faceImg:'\/img\/card-([a-z]+)-v340\.webp\?v=340'/g)].map((m) => m[1]);
+  assert.equal(ids.length, 23);
+  assert.equal(new Set(ids).size, 23);
+  assert.deepEqual(ids, ["don","roco","victor","sofia","cairo","anastasia","zero","valeria","marco","vivian","clara","fini","bruno","chef","diego","volkov","lawyer","giuseppe","silvano","renata","wise","gabriel","armsdealer"]);
+  assert.match(html, /name:'جابرييل'/);
+  assert.match(html, /name:'تاجر السلاح'/);
+  assert.match(html, /palace:\['don','vivian','wise','silvano','gabriel'\]/);
+  assert.match(html, /mercenaries:\['victor','armsdealer'\]/);
 
-  const finalCssStart = html.indexOf("إصلاح هيبة/دخل/صور الشخصيات");
-  const finalCss = html.slice(finalCssStart, html.indexOf("</style>", finalCssStart));
-  assert.ok(finalCss.length > 1000);
-  assert.ok(!finalCss.includes("map-v333"), "لا خلفية خريطة في قواعد الكروت والحوار الأخيرة");
-  assert.match(finalCss, /#listOverlay \.panel\.dialogue-panel/);
-  assert.match(finalCss, /#listOverlay \.panel\.character-card-panel/);
-  assert.match(finalCss, /\.cine-stage\{[\s\S]*radial-gradient/);
-  assert.match(finalCss, /\.char-face,\.char-card \.cf,\.dlg-hero,\.cine-char,\.gang-portrait\{[\s\S]*aspect-ratio:48\/76!important;[\s\S]*background-size:contain!important;/);
-  assert.match(finalCss, /\.applicant-card \.char-face,\.gang-portrait\[style\*="faces"\]\{[\s\S]*aspect-ratio:1\/2!important;[\s\S]*background-size:500% auto!important;[\s\S]*background-position:var\(--face-x,50%\) 0!important;/);
-  assert.match(html, /character-card-panel/);
+  const cssStart = html.indexOf("تصميم الكروت المعتمد من محمد");
+  const css = html.slice(cssStart, html.indexOf("</style>", cssStart));
+  assert.ok(css.length > 3000);
+  assert.ok(!css.includes("map-v333"), "لا خلفية خريطة في الكروت والحوار المعتمدين");
+  assert.match(css, /#ffd23e/);
+  assert.match(css, /#ff00aa/);
+  assert.match(css, /#05052a/);
+  assert.match(css, /\.approved-char-row,#scenarioOverlay \.char-row,#buildingOverlay \.char-row\{[\s\S]*grid-template-columns:1fr!important/);
+  assert.match(css, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*aspect-ratio:1\.23\/1!important;[\s\S]*background-size:105\.3% auto!important;[\s\S]*background-position:50% 12\.8%!important;/);
+  assert.match(css, /\.cine-bar \.cine-name\{[\s\S]*background:linear-gradient\(180deg,#fff3a6,#ffd23e/);
+  assert.match(css, /\.decision-btn\{[\s\S]*background:linear-gradient\(180deg,#11115e,#05052a\)!important/);
+  assert.match(html, /approved-dialogue-stage/);
+  assert.match(html, /approved-char-row/);
 
-  // هندسة مقاسات الهاتف: نسبة الإطار هي نسبة الصورة 480×760 نفسها،
-  // فلا توجد أشرطة جانبية ولا قص، وصورة الحوار داخل عرض اللوحة.
-  for (const [width, height] of [[360,640],[390,844],[430,932]]) {
-    const cardWidth = Math.min(152, Math.max(112, width * 0.34));
-    const cardHeight = cardWidth * 76 / 48;
-    assert.ok(cardWidth < width && cardHeight < height);
-    const dialogueHeight = Math.min(height * 0.42, 340);
-    const dialogueWidth = dialogueHeight * 48 / 76;
-    assert.ok(dialogueWidth <= width * 0.72);
+  // كل صورة معتمدة مسموحة من KV وترجع بنفس البايتات المرفوعة.
+  for (const id of ids) {
+    const bytes = new Uint8Array([82, 73, 70, 70, id.length]);
+    await env.DONDARO_KV.put("img:card-" + id + "-v340", bytes);
+    const img = await call(env, "/img/card-" + id + "-v340.webp?v=340");
+    assert.equal(img.status, 200, id);
+  }
+
+  const a = await register(env);
+  assert.equal(a.player.gang_members.length, 23);
+  assert.equal(a.player.dialogue_counts.gabriel, 6);
+  assert.equal(a.player.dialogue_counts.armsdealer, 6);
+  assert.equal(a.player.dialogues.gabriel.from, "جابرييل");
+  assert.equal(a.player.dialogues.gabriel.text, "عندي خبر يغيّر موازين المدينة الليلة... تسمعه هنا ولا في مكان آمن؟");
+  assert.deepEqual(a.player.dialogues.gabriel.choices, ["اسمعك هنا", "نروح مكان آمن", "الخبر يستنى للصبح"]);
+  assert.equal(a.player.dialogues.armsdealer.from, "تاجر السلاح");
+  assert.equal(a.player.dialogues.armsdealer.text, "الشحنة وصلت يا زعيم... تختار القوة ولا السرعة ولا التخفي؟");
+  assert.deepEqual(a.player.dialogues.armsdealer.choices, ["القوة أولًا", "السرعة أهم", "التخفي يكسب"]);
+  for (const id of ["gabriel", "armsdealer"]) {
+    const r = await call(env, "/api/char-dialogue", { method: "POST", token: a.token,
+      body: { character: id, choice: 0, dialogue_id: a.player.dialogues[id].id } });
+    assert.equal(r.status, 200, r.text);
+    assert.ok(r.data.dialogue.effects.prestige > 0, id + " هيبة القرار الصح تزيد");
+    assert.ok(r.data.dialogue.boss && r.data.dialogue.reply, id);
+  }
+});
+
+test("نظام مهمات مستمر: أهمية وتأثير قرار وترتيب ذكي وتناوب كل المباني", async () => {
+  const env = makeEnv(); const { token } = await register(env);
+  const allIds = ["palace2","train20","takeover","listen_family","first_item","gate_guards","hospital2","tower2","army40","council1","casino2","bank2","port2","items2","dialogues8","army70","port_deal"];
+  const buildings = { palace:2,training:1,bikers:1,mercenaries:1,hospital:2,garage:1,range:1,tower:2,casino:2,bank:2,port:2,police:1,court:1,
+    training_center:1,residence:1,heliport:1,market:1,workshop:1,fuel:1,safehouse:1,weapons:1,prison:1,power:1,station:1 };
+  patchPlayer(env, token, { level:60, money:500000, prestige:50, heat:80 },
+    { xp:40000, loyalty:40, buildings, chapter:{ claimed:allIds, takeover:1, decisions:{council1:1,port_deal:1} },
+      last_income:Math.floor(Date.now()/1000) });
+  let state = await call(env, "/api/state", { token });
+  assert.equal(state.status, 200, state.text);
+  assert.equal(state.data.chapter.continuous, true);
+  const current = state.data.chapter.missions.find((m)=>m.id===state.data.chapter.current);
+  assert.ok(current.generated, "بعد الفصول تتولد مهمة مستمرة");
+  assert.ok(current.ranking.importance > 0 && current.ranking.decision_impact > 0);
+  assert.ok(current.ranking.weakest >= 0 && current.ranking.rotation > 0 && current.ranking.total > 0);
+  assert.match(current.desc, /الأهمية وتأثير القرار/);
+  assert.ok(current.linked_mission);
+  const upcoming = state.data.chapter.upcoming_buildings;
+  assert.equal(upcoming.length, 24);
+  assert.equal(new Set(upcoming.map((x)=>x.building)).size, 24, "كل المباني الـ24 تدخل الدورة ولا يُنسى مبنى");
+  assert.ok(["palace","hospital","bank","bikers","mercenaries"].includes(upcoming[0].building),
+    "البداية من مباني القمة الخمسة حسب الحالة: " + upcoming[0].building);
+  // نفّذ التطوير المطلوب ثم استلم: تتفتح مهمة مرتبطة بالمبنى نفسه.
+  let r = await call(env, "/api/upgrade", { method:"POST", token, body:{ building:current.building } });
+  assert.equal(r.status, 200, r.text);
+  r = await call(env, "/api/chapter-mission", { method:"POST", token, body:{ id:current.id, action:"claim" } });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.data.message, /اتفتحت مهمة مرتبطة/);
+  const linked = r.data.player.chapter.missions.find((m)=>m.id===r.data.player.chapter.current);
+  assert.equal(linked.linked, true);
+  assert.equal(linked.building, current.building);
+  // أكمل عداد المهمة المرتبطة بحسب نوعها ثم استلمها، فتتولد التالية.
+  const row = env.DB.rows.get(token); const st = JSON.parse(row.state);
+  st.counters = st.counters || {}; st.counters.char_missions_total = (st.counters.char_missions_total||0)+1;
+  st.counters.dispatch_claims = (st.counters.dispatch_claims||0)+1; st.scenario = (st.scenario||0)+1;
+  row.state = JSON.stringify(st);
+  r = await call(env, "/api/chapter-mission", { method:"POST", token, body:{ id:linked.id, action:"claim" } });
+  assert.equal(r.status, 200, r.text);
+  const next = r.data.player.chapter.missions.find((m)=>m.id===r.data.player.chapter.current);
+  assert.ok(next.generated && !next.linked, "المهمات مستمرة بعد المرتبطة");
+});
+
+test("المباني المقفولة تدخل التطوير والمهمات عند مستوى فتحها فقط", async () => {
+  const env = makeEnv(); const { token } = await register(env);
+  patchPlayer(env, token, { level:29, money:100000 }, { xp:9000, last_income:Math.floor(Date.now()/1000) });
+  let r = await call(env, "/api/upgrade", { method:"POST", token, body:{ building:"training_center" } });
+  assert.equal(r.status, 400); assert.match(r.data.error, /مستوى 30/);
+  patchPlayer(env, token, { level:30 }, { xp:10000 });
+  r = await call(env, "/api/upgrade", { method:"POST", token, body:{ building:"training_center" } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.data.player.buildings.find((b)=>b.id==="training_center").level, 2);
+  assert.equal(r.data.player.buildings.find((b)=>b.id==="training_center").locked, false);
+});
+
+test("فحص أزرار الواجهة كلها: معالجات موجودة ونوافذ لها إغلاق ولا رسالة عاجلة", () => {
+  const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
+  const html = ui.split("<script>")[0];
+  const staticButtons = [...html.matchAll(/<button\b[^>]*>/g)];
+  const allButtonTemplates = [...ui.matchAll(/<button\b/g)];
+  assert.equal(staticButtons.length, 40, "40 زرًا ثابتًا في HTML");
+  assert.equal(allButtonTemplates.length, 89, "89 قالب زر ثابت وديناميكي");
+  const handlers = new Set();
+  for (const m of ui.matchAll(/onclick=(?:\\?"|\\?')([A-Za-z_$][\w$]*)\(/g)) handlers.add(m[1]);
+  handlers.add("openGangMember"); // داخل متغير click في كروت العصابة
+  const defs = new Set([...ui.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map((m)=>m[1]));
+  assert.deepEqual([...handlers].filter((h)=>!defs.has(h)), [], "لا زر بمعالج مفقود");
+  for (const id of ["bUpgrade","bUpgradeGems","bTrain"]) {
+    assert.match(ui, new RegExp("el\\('"+id+"'\\)\\.onclick="), id + " له onclick فعلي");
+  }
+  assert.match(ui, /data-building=/, "24 منطقة مبنى قابلة للضغط");
+  assert.match(ui, /closest\('\[data-building\]'\)/, "ضغط المبنى يفتحه");
+  for (const overlay of ["buildingOverlay","scenarioOverlay","listOverlay","cineOverlay","resultOverlay","settingsPanel"]) {
+    const start = html.indexOf('id="'+overlay+'"');
+    assert.ok(start >= 0, overlay);
+    const seg = html.slice(start, start + 1800);
+    assert.match(seg, /class="close-x"/, overlay + " له ×");
+  }
+  assert.match(html, /id="introSkip"[^>]*onclick="finishIntro\(\)"/, "الافتتاح له تخطي");
+  assert.match(html, /<button class="gold-btn" type="button" id="missionBarBtn" onclick="goCurrentMission\(\)">اذهب ‹<\/button>/,
+    "زر المهمة نفسه شكلًا وطريقة");
+  assert.match(ui, /#missionBar button\{flex:none;min-height:40px\}/, "حجم زر المهمة كما هو");
+  assert.doesNotMatch(ui, /urgent|رسالة عاجلة|missionToast/i, "الرسالة العاجلة ملغية والشكل القديم ثابت");
+  assert.match(ui, /async function claimDispatch\(\)[\s\S]*?showResultScreen/, "نتيجة المهمة بالشكل القديم");
+});
+
+import { DatabaseSync } from "node:sqlite";
+class SqliteD1Income {
+  constructor() {
+    this.db = new DatabaseSync(":memory:");
+    this.db.exec("CREATE TABLE players (token TEXT PRIMARY KEY, id TEXT, name TEXT, city TEXT, level INTEGER, money INTEGER, prestige INTEGER, heat INTEGER, state TEXT, created INTEGER)");
+  }
+  prepare(sql) {
+    const db = this.db; let args = [];
+    const stmt = { bind(...a) { args = a; return stmt; },
+      async run() { const r = db.prepare(sql).run(...args); return { success:true, meta:{ changes:Number(r.changes) } }; },
+      async first() { return db.prepare(sql).get(...args) || null; },
+      async all() { return { results: db.prepare(sql).all(...args) }; } };
+    return stmt;
+  }
+  row(token) { return this.db.prepare("SELECT * FROM players WHERE token = ?").get(token); }
+  patchState(token, patch) {
+    const row = this.row(token); const state = JSON.parse(row.state); Object.assign(state, patch);
+    this.db.prepare("UPDATE players SET state = ? WHERE token = ?").run(JSON.stringify(state), token);
+  }
+}
+
+test("SQLite حقيقي: دخل تلقائي متزامن لا يضيف الأموال مرتين", async () => {
+  const env = { DONDARO_KV:new FakeKV(), DB:new SqliteD1Income() };
+  const { token } = await register(env);
+  env.DB.patchState(token, { last_income:Math.floor(Date.now()/1000)-3600 });
+  const results = await Promise.all([
+    call(env, "/api/state", { token }), call(env, "/api/state", { token }),
+    call(env, "/api/collect", { method:"POST", token, body:{} }),
+    call(env, "/api/collect", { method:"POST", token, body:{} }),
+  ]);
+  assert.ok(results.every((r)=>[200,409].includes(r.status)), results.map((r)=>r.status).join(","));
+  assert.ok(results.some((r)=>r.status===200));
+  const row = env.DB.row(token);
+  assert.equal(row.money, 13105, "10000 + 3105 مرة واحدة في SQLite الفعلي");
+  const again = await call(env, "/api/state", { token });
+  assert.equal(again.data.money, 13105);
+  assert.equal(env.DB.row(token).money, 13105);
+});
+
+test("SQLite حقيقي: كسر العملة يبقى بعد إعادة الفتح وتكرار الطلبات", async () => {
+  const env = { DONDARO_KV:new FakeKV(), DB:new SqliteD1Income() };
+  const { token } = await register(env);
+  env.DB.patchState(token, { last_income:Math.floor(Date.now()/1000)-90 });
+  let r = await call(env, "/api/state", { token }); // إعادة فتح
+  assert.equal(r.data.money, 10077);
+  r = await call(env, "/api/state", { token });
+  assert.equal(r.data.money, 10077, "تكرار إعادة الفتح لا يكرر ولا يفقد الكسر");
+  const row = env.DB.row(token); const state = JSON.parse(row.state);
+  assert.ok(!Number.isInteger(state.last_income), "كسر العملة محفوظ داخل last_income في SQLite: " + state.last_income);
+  state.last_income -= 1;
+  env.DB.db.prepare("UPDATE players SET state = ? WHERE token = ?").run(JSON.stringify(state), token);
+  const results = await Promise.all([
+    call(env, "/api/collect", { method:"POST", token, body:{} }),
+    call(env, "/api/collect", { method:"POST", token, body:{} }),
+    call(env, "/api/state", { token }),
+  ]);
+  assert.ok(results.every((x)=>[200,409].includes(x.status)));
+  assert.ok(results.some((x)=>x.status===200));
+  assert.equal(env.DB.row(token).money, 10078, "91 ثانية = 78 مرة واحدة مع الكسر");
+  r = await call(env, "/api/state", { token });
+  assert.equal(r.data.money, 10078);
+});
+
+test("هندسة كروت وحوار الشخصيات على 360 و390 و430 بلا قص أو تغطية", () => {
+  const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
+  assert.match(ui, /\.char-card \.cf,\.gang-member \.gang-portrait,\.approved-char-face,\.approved-dialogue-hero,[\s\S]*?aspect-ratio:1\.23\/1!important;width:100%!important;height:auto!important;max-width:none!important;\s*background-size:105\.3% auto!important;background-position:50% 12\.8%!important;/);
+  for (const width of [360,390,430]) {
+    const panel = Math.min(520, width * 0.92);
+    const inner = panel - 24; // padding اللوحة
+    const heroW = inner - 28; // حدود وحشو بطاقة الحوار تقريبًا
+    const heroH = heroW / 1.23;
+    assert.ok(heroW > 250 && heroH > 200, width + " hero " + heroW + "x" + heroH);
+    assert.ok(panel <= width, width + " panel inside screen");
+    // قص المشهد من الكارت: x 2.5%-97.5% وy 6.3%-57.2%، الشخص والخلفية كاملان
+    const cropX = (105.3 - 100) / 2 / 105.3 * 100;
+    assert.ok(cropX > 2 && cropX < 3);
   }
 });

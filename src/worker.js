@@ -162,6 +162,8 @@ const CHARACTERS = [
   { id: "giuseppe", name: "جوزيبي صاحب المحل", mission: "حماية محلات السوق الشعبي", prestige: 2 },
   { id: "silvano", name: "دون سيلفانو", mission: "تفاوض حدود الأحياء", prestige: 3 },
   { id: "renata", name: "المدام ريناتا", mission: "شراكة كازينوهات المدينة", prestige: 3 },
+  { id: "gabriel", name: "جابرييل", mission: "اجتماع سري لتبادل معلومات المدينة", prestige: 3 },
+  { id: "armsdealer", name: "تاجر السلاح", mission: "تأمين شحنة معدات للعائلة", prestige: 3 },
 ];
 const REWARD_COST = 500;
 
@@ -172,8 +174,8 @@ const REWARD_COST = 500;
 // الزعيم (10..100) وقوته (0..100)، والقرارات الصح والخطأ تفضل ترفع
 // وتنزل الهيبة والقوة بنزول بطيء.
 const CHARACTER_BUILDINGS = {
-  don: "palace", vivian: "palace", wise: "palace", silvano: "palace",
-  roco: "bikers", victor: "mercenaries", sofia: "hospital", clara: "hospital",
+  don: "palace", vivian: "palace", wise: "palace", silvano: "palace", gabriel: "palace",
+  roco: "bikers", victor: "mercenaries", armsdealer: "mercenaries", sofia: "hospital", clara: "hospital",
   cairo: "garage", anastasia: "range", zero: "tower", valeria: "casino",
   chef: "casino", renata: "casino", marco: "bank", giuseppe: "bank",
   fini: "port", bruno: "port", diego: "police", volkov: "court", lawyer: "court",
@@ -201,6 +203,8 @@ const SKILL_TREES = {
   diego: [["تهدئة الحرارة","heat","تحذير قبل الحملات وحرارة أقل"],["معلومات سرية","power","ملفات شرطة تمنح الزعيم قوة"]],
   volkov: [["أحكام مخففة","heat","قضايا تنتهي بهدوء وحرارة أقل"],["هيبة المحكمة","prestige","احترام قانوني يرفع اسم الزعيم"]],
   lawyer: [["درع قانوني","heat","دفاع قوي يهدي الشرطة والمحكمة"],["كسب القضايا","prestige","انتصارات قانونية ترفع الهيبة"]],
+  gabriel: [["شبكة المعلومات","heat","أخبار المدينة تصل قبل تحرك الخصوم"],["نفوذ الصالونات","prestige","علاقات راقية ترفع اسم الزعيم"]],
+  armsdealer: [["تجهيز العائلة","power","معدات جاهزة ترفع قوة الرجالة"],["توريد هادئ","heat","شحنات منظمة بعيدًا عن العيون"]],
 };
 const SKILL_MAX_RANK = 5;
 function skillRecord(s, charId) {
@@ -314,6 +318,7 @@ const DIALOGUE_NAMES = {
   chef: "الشيف", marco: "ماركو", fini: "فيني", bruno: "برونو",
   diego: "دييجو", volkov: "فولكوف", lawyer: "أليخاندرو",
   giuseppe: "جوزيبي", silvano: "سيلفانو", renata: "ريناتا",
+  gabriel: "جابرييل", armsdealer: "تاجر السلاح",
 };
 const INCOME_POINT = 400;
 // [معرف الشخصية, الاسم فقط, خلفية المجال, العنوان, الرسالة,
@@ -426,6 +431,42 @@ for (const [charId, from, scene, title, text, rows] of CHATGPT_DIALOGUE_BATCH) {
       return eff;
     }),
   });
+}
+
+
+// جابرييل وتاجر السلاح: اعتمدهما محمد باللايك في 2026-12-31،
+// وأول حوار لكل واحد هو نص واختيارات الكارت المعتمد نفسه.
+const APPROVED_NEW_CHARACTER_DIALOGUES = {
+  gabriel: { from: "جابرييل", scene: "office", items: [
+    ["خبر يغير الموازين","عندي خبر يغيّر موازين المدينة الليلة... تسمعه هنا ولا في مكان آمن؟",[["اسمعك هنا",3,800,-2,3,2],["نروح مكان آمن",2,400,-3,2,1],["الخبر يستنى للصبح",-2,-600,3,-2,-1]]],
+    ["اسم في الظل","في اسم جديد بيتحرك في الظل وبيجمع رجالة حوالينه. أراقبه ولا أواجهه برسالة؟",[["راقبه واجمع الدليل",3,600,-2,3,2],["ابعت رسالة تحذير",2,0,1,1,2],["سيبه يكبر وبعدين نشوف",-2,-500,4,-2,-1]]],
+    ["اجتماع مغلق","رجل أعمال طلب يقابلك بعيد عن العيون، وعنده عرض ممكن يفتح باب نفوذ جديد.",[["قابلْه بشروطي",3,1500,0,2,2],["ابعت مندوب الأول",2,800,-1,2,1],["ارفض أي اجتماع سري",-1,-400,1,-1,0]]],
+    ["تسريب محسوب","لو سربنا خبر صغير في الوقت الصح، المنافسين هيتخانقوا مع بعض بدل ما يتحدوا علينا.",[["سرب الخبر بحساب",3,1000,-2,2,2],["خلي الخبر عندنا",2,0,-1,2,1],["انشر كل حاجة فورًا",-2,-700,5,-3,-1]]],
+    ["ثقة غالية","مصدر مهم طلب حماية وضمان قبل ما يسلمنا أسماء اللي بيحركوا السوق من ورا الستار.",[["اديله الحماية والضمان",3,900,-2,4,2],["اختبره بمعلومة صغيرة",2,500,-1,2,1],["ارفض وهدده",-3,-800,4,-4,-2]]],
+    ["ليلة القرار","كل الخيوط وصلت لنقطة واحدة يا زعيم. خطوة واحدة صح ترفع اسمك فوق الكل.",[["نفذ الخطة بهدوء",3,1800,-2,3,3],["استنى تأكيد أخير",2,700,-1,2,1],["اتحرك بعنف قدام الكل",-2,-900,6,-3,-1]]],
+  ]},
+  armsdealer: { from: "تاجر السلاح", scene: "mercenary", items: [
+    ["الشحنة وصلت","الشحنة وصلت يا زعيم... تختار القوة ولا السرعة ولا التخفي؟",[["القوة أولًا",3,800,2,2,3],["السرعة أهم",2,1200,1,2,2],["التخفي يكسب",3,600,-3,3,2]]],
+    ["معدات الرجالة","رجالتك محتاجين تجهيز يليق باسم العائلة. أجهز الكل ولا النخبة بس؟",[["جهز النخبة أولًا",3,700,0,3,3],["جهز الكل على دفعات",2,400,1,3,2],["أجل التجهيز",-2,-600,2,-3,-2]]],
+    ["طريق آمن","في طريقين للتوريد: واحد سريع ومكشوف، والتاني أبطأ ومحدش يعرفه.",[["الطريق الآمن مهما طال",3,800,-3,3,2],["السريع بحراسة مضاعفة",2,1300,3,1,3],["من غير حراسة وخلاص",-3,-1000,6,-4,-2]]],
+    ["صفقة نادرة","وصلتني معدات نادرة بسعر لقطة، بس لازم القرار الليلة قبل ما تروح لغيرنا.",[["اشتري بعد الفحص",3,1500,-1,2,3],["خد جزء صغير للتجربة",2,700,0,2,2],["ارفض من غير فحص",-1,-400,1,-1,0]]],
+    ["سمعة السوق","التجار بيراقبوا كلمتك. لو دفعنا في معادنا، الباب هيتفتح لنا دايمًا.",[["ادفع في المعاد",3,900,-1,4,2],["تفاوض على مهلة قصيرة",2,500,0,2,1],["ماطل وهدد",-3,-900,4,-4,-2]]],
+    ["جاهزية العائلة","كل حاجة جاهزة يا زعيم. نوزع المعدات دلوقتي ولا نخزنها ليوم المواجهة؟",[["وزع على النخبة وخزن الباقي",3,1200,-1,3,3],["خزن الكل في مكان آمن",2,600,-2,2,2],["وزع الكل قدام الكل",-2,-800,6,-3,-1]]],
+  ]},
+};
+for (const [charId, lib] of Object.entries(APPROVED_NEW_CHARACTER_DIALOGUES)) {
+  DIALOGUE_LIBRARY[charId] = { from: lib.from, scene: lib.scene, items: lib.items.map(([title, text, rows], i) => ({
+    id: charId + "-" + (i + 1), title, from: lib.from, scene: lib.scene, text,
+    choices: rows.map((r) => r[0]),
+    effects: rows.map((r) => {
+      const eff = { prestige: r[1], money: r[2], heat: r[3], loyalty: r[4], power: r[5],
+        boss: r[0] + "، وده قراري النهائي.",
+        reply: r[1] > 0 ? "تمام يا زعيم، هنفذها زي ما أمرت بالظبط." : "زي ما تأمر يا زعيم.. بس النتيجة هتوجعنا.",
+        msg: "" };
+      eff.msg = dialogueResultMsg(title, eff);
+      return eff;
+    }),
+  })) };
 }
 
 
@@ -780,6 +821,162 @@ const DECISION_MISSIONS = {
       reply: "ولا حد حس بحاجة يا زعيم.. شغل نضيف من أوله لآخره.",
       msg: "صفقة الميناء: تمرير هادي — حرارة -8، جواهر +10، هيبة +3" } ] },
 };
+// نظام مهمات مستمر بعد مهام الفصول: ترتيب مدمج بين أهمية المبنى
+// وتأثيره على القرار (هيبة/قوة/ولاء/حرارة/دخل) وحاجة اللاعب الحالية
+// ومستواه وأضعف مبنى، مع تناوب عادل يضمن دخول كل مبنى مفتوح وعدم
+// نسيانه. القصر والمستشفى والبنك والدراجون والمرتزقة في القمة.
+const BUILDING_MISSION_META = {
+  palace:{importance:100,char:"فيفيان كروس",impact:{prestige:10,power:6,loyalty:8,heat:4,income:6},linked:"اجتماع العائلة في القصر"},
+  hospital:{importance:96,char:"الدكتورة صوفيا",impact:{prestige:7,power:5,loyalty:10,heat:3,income:3},linked:"قافلة علاج لرجالة العائلة"},
+  bank:{importance:93,char:"ماركو",impact:{prestige:8,power:4,loyalty:5,heat:6,income:10},linked:"تسوية حسابات البنك"},
+  bikers:{importance:91,char:"روكو",impact:{prestige:8,power:10,loyalty:7,heat:5,income:5},linked:"جولة دراجين في شوارع المدينة"},
+  mercenaries:{importance:90,char:"فيكتور الذئب",impact:{prestige:8,power:10,loyalty:6,heat:5,income:6},linked:"عملية مرتزقة سرية"},
+  casino:{importance:84,char:"فاليريا",impact:{prestige:9,power:3,loyalty:4,heat:4,income:10},linked:"ليلة كازينو خاصة"},
+  port:{importance:82,char:"فيني",impact:{prestige:8,power:6,loyalty:5,heat:6,income:9},linked:"تفتيش شحنة الميناء"},
+  tower:{importance:80,char:"زيرو",impact:{prestige:6,power:8,loyalty:4,heat:10,income:5},linked:"اختراق شبكة المنافسين"},
+  training:{importance:78,char:"فيفيان كروس",impact:{prestige:7,power:5,loyalty:10,heat:3,income:4},linked:"اجتماع منزل العائلة"},
+  range:{importance:76,char:"أناستازيا",impact:{prestige:6,power:9,loyalty:5,heat:3,income:4},linked:"مراقبة قناصة من فوق الأسطح"},
+  garage:{importance:74,char:"كايرو",impact:{prestige:5,power:7,loyalty:5,heat:8,income:4},linked:"توصيلة سرية بلا أثر"},
+  police:{importance:72,char:"الضابط دييجو",impact:{prestige:6,power:5,loyalty:4,heat:10,income:1},linked:"تحذير قبل حملة الشرطة"},
+  court:{importance:70,char:"القاضي فولكوف",impact:{prestige:8,power:4,loyalty:5,heat:9,income:2},linked:"جلسة محاكمة رجالة العائلة"},
+  weapons:{importance:68,char:"تاجر السلاح",impact:{prestige:6,power:10,loyalty:4,heat:6,income:5},linked:"تأمين شحنة معدات للعائلة"},
+  training_center:{importance:66,char:"فيكتور الذئب",impact:{prestige:6,power:9,loyalty:6,heat:3,income:3},linked:"تدريب قتالي للعائلة"},
+  safehouse:{importance:64,char:"جابرييل",impact:{prestige:6,power:5,loyalty:7,heat:10,income:2},linked:"اجتماع سري لتبادل معلومات المدينة"},
+  workshop:{importance:62,char:"كايرو",impact:{prestige:5,power:7,loyalty:4,heat:4,income:6},linked:"تجهيز عربيات الهروب"},
+  market:{importance:60,char:"جوزيبي صاحب المحل",impact:{prestige:6,power:3,loyalty:7,heat:3,income:9},linked:"حماية محلات السوق الشعبي"},
+  fuel:{importance:58,char:"برونو كوستا",impact:{prestige:5,power:6,loyalty:4,heat:4,income:8},linked:"تأمين وقود عربيات العائلة"},
+  heliport:{importance:56,char:"كايرو",impact:{prestige:8,power:7,loyalty:4,heat:6,income:5},linked:"رحلة سرية فوق المدينة"},
+  residence:{importance:54,char:"كلارا مينديز",impact:{prestige:5,power:3,loyalty:9,heat:2,income:4},linked:"رعاية أهل العائلة في المسكن"},
+  power:{importance:52,char:"زيرو",impact:{prestige:5,power:7,loyalty:4,heat:5,income:7},linked:"تأمين كهرباء أحياء العائلة"},
+  prison:{importance:50,char:"المحامي أليخاندرو",impact:{prestige:6,power:5,loyalty:7,heat:8,income:2},linked:"إخراج رجالة العائلة بالقانون"},
+  station:{importance:48,char:"فيني",impact:{prestige:6,power:5,loyalty:4,heat:5,income:8},linked:"تأمين شحنة محطة القطار"},
+};
+function missionContext(s, ctx) {
+  ctx = ctx || {};
+  const level = Math.max(1, ctx.level || levelFromXp(s.xp || 0));
+  return {
+    level,
+    prestige: clampPrestige(ctx.prestige == null ? 50 : ctx.prestige),
+    power: clampPower(ctx.power == null ? powerForState(s) : ctx.power),
+    loyalty: Math.max(0, Math.min(100, ctx.loyalty == null ? (s.loyalty == null ? 50 : s.loyalty) : ctx.loyalty)),
+    heat: Math.max(0, Math.min(100, ctx.heat || 0)),
+    money: Math.max(0, ctx.money || 0),
+    income: incomeRatePerHour(s),
+  };
+}
+function buildingMissionCandidates(s, ctx, sim) {
+  const c = missionContext(s, ctx);
+  const levels = sim && sim.levels ? sim.levels : (s.buildings || {});
+  const counts = sim && sim.counts ? sim.counts : ((s.chapter || {}).building_mission_counts || {});
+  const last = sim && sim.last ? sim.last : ((s.chapter || {}).building_mission_last || {});
+  const seq = sim && sim.seq != null ? sim.seq : (((s.chapter || {}).generated_seq || 0) + 1);
+  const eligible = BUILDINGS.filter((b) => {
+    const lvl = levels[b.id] || 1;
+    return (!b.locked_until || c.level >= b.locked_until) && lvl < (b.max_level || 10);
+  });
+  if (!eligible.length) return [];
+  const avg = eligible.reduce((n,b)=>n+(levels[b.id]||1),0) / eligible.length;
+  const maxLvl = Math.max(...eligible.map((b)=>levels[b.id]||1));
+  const needs = {
+    prestige: (100 - c.prestige) / 90,
+    power: (100 - c.power) / 90,
+    loyalty: (100 - c.loyalty) / 100,
+    heat: c.heat / 100,
+    income: Math.max(0, Math.min(1, 1 - c.money / 50000)) * 0.7 + Math.max(0, Math.min(1, 1 - c.income / 6000)) * 0.3,
+  };
+  return eligible.map((b) => {
+    const meta = BUILDING_MISSION_META[b.id];
+    const lvl = levels[b.id] || 1;
+    const impactRaw = meta.impact.prestige*needs.prestige + meta.impact.power*needs.power +
+      meta.impact.loyalty*needs.loyalty + meta.impact.heat*needs.heat + meta.impact.income*needs.income;
+    const decisionImpact = Math.round(impactRaw * 4 * 10) / 10;
+    const weakest = Math.round(((maxLvl - lvl) * 9 + Math.max(0, avg - lvl) * 7) * 10) / 10;
+    const age = Math.max(0, seq - (last[b.id] || 0));
+    const rotation = Math.min(90, age * 7) + ((counts[b.id] || 0) === 0 ? 35 : 0);
+    const levelFit = b.locked_until && c.level - b.locked_until <= 2 ? 18 : 0;
+    const total = Math.round((meta.importance + decisionImpact + weakest + rotation + levelFit) * 10) / 10;
+    return { building:b, meta, level:lvl, target:lvl+1, age, counts:counts[b.id]||0,
+      ranking:{ importance:meta.importance, decision_impact:decisionImpact, weakest, rotation,
+        level_fit:levelFit, total, needs:{...needs}, impact:{...meta.impact} } };
+  }).sort((a,b)=>b.ranking.total-a.ranking.total || b.meta.importance-a.meta.importance || a.building.id.localeCompare(b.building.id));
+}
+function chooseBuildingMission(s, ctx, sim) {
+  const candidates = buildingMissionCandidates(s, ctx, sim);
+  if (!candidates.length) return null;
+  // ضمان التناوب: أي مبنى مفتوح لم يدخل منذ دورة كاملة يتقدم فورًا،
+  // والأقدم أولًا، فلا يختفي مبنى خلف الأهمية أو التأثير.
+  const neverEntered = candidates.filter((x)=>x.counts === 0);
+  if (neverEntered.length) return neverEntered[0];
+  const overdue = candidates.filter((x)=>x.age >= candidates.length)
+    .sort((a,b)=>b.age-a.age || b.ranking.total-a.ranking.total);
+  return overdue[0] || candidates[0];
+}
+function generatedMissionView(s, ctx, stored) {
+  const seq = stored && stored.seq ? stored.seq : (((s.chapter || {}).generated_seq || 0) + 1);
+  let choice = null;
+  if (stored && stored.building) {
+    choice = buildingMissionCandidates(s, ctx).find((x)=>x.building.id===stored.building) || null;
+    if (choice && stored.target) { choice = {...choice, target:stored.target}; }
+  }
+  if (!choice) choice = chooseBuildingMission(s, ctx);
+  if (!choice) return null;
+  const b = choice.building, meta = choice.meta, target = choice.target;
+  const reward = {
+    money: Math.round((1200 + meta.importance * 35 + target * 650) / 100) * 100,
+    gems: Math.max(4, Math.round(meta.importance / 8) + target),
+    prestige: target % 3 === 0 ? 3 : 2,
+  };
+  const impactText = "هيبة " + meta.impact.prestige + " • قوة " + meta.impact.power +
+    " • ولاء " + meta.impact.loyalty + " • حرارة الشرطة " + meta.impact.heat + " • دخل " + meta.impact.income;
+  return {
+    id:"gen-" + seq + "-" + b.id + "-" + target, generated:true, seq,
+    chapter:3, stage:seq, difficulty: target>=8?"صعبة":target>=5?"متوسطة":"سهلة",
+    type:"building", target, building:b.id, char:meta.char,
+    title:"طوّر " + b.name + " لمستوى " + target,
+    desc:"ترتيب ذكي حسب الأهمية وتأثير القرار: " + impactText + ". بعد التطوير تتفتح مهمة مرتبطة: " + meta.linked + ".",
+    linked_mission:meta.linked, ranking:choice.ranking, reward,
+    progress:Math.min(target, (s.buildings || {})[b.id] || 1),
+    done:((s.buildings || {})[b.id] || 1) >= target, claimed:false, locked:false,
+    chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"كل مبنى يدخل بالتناوب حسب الأهمية وتأثيره على قرارك، ولا مبنى يُنسى",
+  };
+}
+function linkedMissionView(s, stored) {
+  if (!stored || !stored.building) return null;
+  const b = BUILDINGS.find((x)=>x.id===stored.building);
+  if (!b) return null;
+  const meta = BUILDING_MISSION_META[b.id];
+  const counter = stored.counter || "char_missions_total";
+  const current = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
+    : counter === "scenario_total" ? (s.scenario || 0)
+    : ((s.counters || {}).char_missions_total || 0);
+  const progress = Math.max(0, Math.min(1, current - (stored.baseline || 0)));
+  return {
+    id:"linked-" + stored.seq + "-" + b.id, generated:true, linked:true, seq:stored.seq,
+    chapter:3, stage:stored.seq, difficulty:"متوسطة", type:"linked", target:1,
+    building:b.id, char:meta.char, title:"مهمة مرتبطة: " + meta.linked,
+    desc:"اتفتحت بعد تطوير " + b.name + " لمستوى " + stored.level + ". نفّذها من مكانها وبعدين استلم المكافأة.",
+    reward:{ money:Math.round((900 + meta.importance * 25 + stored.level * 350)/100)*100,
+      gems:Math.max(3, Math.round(meta.importance/10)), prestige:2 },
+    progress, done:progress>=1, claimed:false, locked:false,
+    chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"كل تطوير يفتح مهمة مرتبطة بمبناه",
+  };
+}
+function upcomingBuildingMissions(s, ctx, count) {
+  const sim = { levels:{...(s.buildings || {})}, counts:{...((s.chapter || {}).building_mission_counts || {})},
+    last:{...((s.chapter || {}).building_mission_last || {})}, seq:((s.chapter || {}).generated_seq || 0) + 1 };
+  const out = [];
+  for (let i=0;i<(count||12);i++) {
+    const choice = chooseBuildingMission(s, ctx, sim);
+    if (!choice) break;
+    out.push({ building:choice.building.id, name:choice.building.name, target:choice.target,
+      importance:choice.meta.importance, ranking:choice.ranking });
+    sim.levels[choice.building.id] = choice.target;
+    sim.counts[choice.building.id] = (sim.counts[choice.building.id] || 0) + 1;
+    sim.last[choice.building.id] = sim.seq;
+    sim.seq++;
+  }
+  return out;
+}
 function missionReward(m) {
   if (m.reward) return m.reward;
   const chapter = Math.max(1, m.chapter || 1), stage = Math.max(1, m.stage || 1);
@@ -828,7 +1025,7 @@ function missionProgress(s, m) {
   else if (m.type === "scenarios") v = s.scenario || 0;
   return Math.min(m.target, Math.max(0, v));
 }
-function chapterView(s) {
+function chapterView(s, ctx) {
   const claimed = (s.chapter && s.chapter.claimed) || [];
   let seenCurrent = false;
   const missions = CHAPTER_MISSIONS.map((m) => {
@@ -840,10 +1037,25 @@ function chapterView(s) {
              claimed: isClaimed, locked,
              chapter_title: CHAPTER_INFO[m.chapter].title, chapter_goal: CHAPTER_INFO[m.chapter].goal };
   });
-  const current = missions.find((m) => !m.claimed) || null;
-  const info = CHAPTER_INFO[current ? current.chapter : 2];
+  let current = missions.find((m) => !m.claimed) || null;
+  let upcoming = [];
+  if (!current) {
+    const linked = linkedMissionView(s, (s.chapter || {}).linked_mission);
+    const generated = linked ? null : generatedMissionView(s, ctx, (s.chapter || {}).generated_mission);
+    current = linked || generated;
+    if (generated && !(s.chapter || {}).generated_mission) {
+      s.chapter = s.chapter || {};
+      s.chapter.generated_mission = { seq:generated.seq, building:generated.building, target:generated.target };
+    }
+    if (current) missions.push(current);
+    upcoming = upcomingBuildingMissions(s, ctx, 24);
+  }
+  const info = current && current.chapter === 3
+    ? { title: current.chapter_title, goal: current.chapter_goal }
+    : CHAPTER_INFO[current ? current.chapter : 2];
   return { title: info.title, goal: info.goal, missions,
-           current: current ? current.id : null,
+           current: current ? current.id : null, upcoming_buildings: upcoming,
+           continuous: !missions.some((m)=>!m.generated && !m.claimed),
            takeover_done: !!(s.chapter && s.chapter.takeover) };
 }
 
@@ -866,6 +1078,9 @@ function normalizeState(s) {
   s.applicants = s.applicants || {};
   s.chapter = s.chapter && typeof s.chapter === "object" ? s.chapter : {};
   s.chapter.claimed = Array.isArray(s.chapter.claimed) ? s.chapter.claimed : [];
+  s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
+  s.chapter.building_mission_last = s.chapter.building_mission_last || {};
+  s.counters = s.counters || {};
   s.char_skills = s.char_skills || {};
   s.gang_members = Array.isArray(s.gang_members) ? s.gang_members : [];
   s.power = powerForState(s);
@@ -1057,7 +1272,7 @@ function pub(p) {
     hospital_units: s.hospital_units || {},
     camp_capacity: campCapacity(s),
     camp_used: campUsed(s),
-    chapter: chapterView(s),
+    chapter: chapterView(s, { level:effLevel, prestige:p.prestige, power:powerForState(s), loyalty:s.loyalty, heat:p.heat, money:p.money }),
     loyalty: s.loyalty,
     applicants: applicantViews,
     scenario: (() => { const sc = SCENARIOS[s.scenario % SCENARIOS.length]; const flags = s.flags || {}; const text = sc.id === 6 && flags.wise_killed ? 'يا زعيم، اللي جايين على القصر دول أهل الحكيم طالبين الثأر. نهاجمهم بره ولا نعملهم كمين جوه؟' : sc.id === 5 && flags.betrayal_forgiven ? 'العيلة المنافسة سمعت إنك سامحت رجالتك، وجاية تتفاوض باحترام. نتفاوض من قوة ولا نفرض شروطنا؟' : sc.text; return { id: sc.id, title: sc.title, from: sc.from, text, choices: sc.choices, step: (s.scenario % SCENARIOS.length) + 1, total: SCENARIOS.length }; })(),
@@ -1411,7 +1626,8 @@ async function handleAction(request, db, path) {
   } else if (path === "/api/upgrade") {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b) return errorJson("مبنى غير معروف", 400);
-    if (b.locked_until) return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + b.locked_until + " ووظائفه في تحديث قادم، وما اتخصمش أي حاجة", 400);
+    const effLevelNow = Math.max(level || 1, levelFromXp(s.xp || 0));
+    if (b.locked_until && effLevelNow < b.locked_until) return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + b.locked_until + " وانت مستوى " + effLevelNow + "، وما اتخصمش أي حاجة", 400);
     const bMax = b.max_level || 10;
     if ((s.buildings[b.id] || 1) >= bMax) return errorJson(b.name + " وصل أعلى مستوى " + bMax + " يا زعيم لحد التحديث القادم", 400);
     const cost = 500 * (s.buildings[b.id] || 1);
@@ -1528,6 +1744,7 @@ async function handleAction(request, db, path) {
     money += reward; prestige += 1;
     msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، رجع " + returned + " فرد، والمصابين " + injured + " دخلوا المستشفى";
     dialogue = { from: "نتيجة المهمة", reply: msg, effects: { money: reward, prestige: 1, injured } };
+    s.counters = s.counters || {}; s.counters.dispatch_claims = (s.counters.dispatch_claims || 0) + 1;
     s.dispatch = null;
   } else if (path === "/api/chapter-mission") {
     s.chapter = s.chapter || {}; s.chapter.claimed = s.chapter.claimed || [];
@@ -1585,6 +1802,44 @@ async function handleAction(request, db, path) {
       msg = eff.msg + " — استلم مكافأة المهمة من الشريط تحت 🎁";
       dialogue = { from: DECISION_MISSIONS[m.id].from, boss: eff.boss, reply: eff.reply,
         effects: { prestige: eff.prestige, power: eff.power || 0, heat: eff.heat || 0, money: eff.money || 0, loyalty: eff.loyalty || 0, gems: eff.gems || 0 } };
+    } else if (typeof d.id === "string" && (d.id.startsWith("gen-") || d.id.startsWith("linked-"))) {
+      if (CHAPTER_MISSIONS.some((x)=>!s.chapter.claimed.includes(x.id))) {
+        return errorJson("خلّص مهام الفصول الأول يا زعيم، وبعدها المهام المستمرة تتفتح", 400);
+      }
+      const ctx = { level:Math.max(level || 1, levelFromXp(s.xp || 0)), prestige:prestigeStart,
+        power:powerStart, loyalty:s.loyalty, heat, money };
+      if (d.id.startsWith("linked-")) {
+        const stored = s.chapter.linked_mission;
+        const m = linkedMissionView(s, stored);
+        if (!m || m.id !== d.id) return errorJson("المهمة المرتبطة دي مش هي الحالية يا زعيم", 400);
+        if (!m.done) return errorJson("المهمة المرتبطة لسه ما خلصتش يا زعيم: نفّذها من مكانها الأول", 400);
+        s.chapter.linked_mission = null;
+        money += m.reward.money; s.gems = (s.gems || 0) + m.reward.gems;
+        prestige += m.reward.prestige; s.xp += 60;
+        msg = "مكافأة «" + m.title + "»: +" + m.reward.money.toLocaleString("en-US") +
+          " 💵 و+" + m.reward.gems + " 💎 وهيبة +" + m.reward.prestige + " 👑 — المهمة الجاية اتحسبت بالترتيب الذكي";
+      } else {
+        if (s.chapter.linked_mission) return errorJson("في مهمة مرتبطة مفتوحة يا زعيم، خلّصها الأول", 400);
+        const m = generatedMissionView(s, ctx, s.chapter.generated_mission);
+        if (!m || m.id !== d.id) return errorJson("المهمة المستمرة اتحدثت بالترتيب الذكي يا زعيم، حدّث الشاشة وشوف الحالية", 400);
+        if (!m.done) return errorJson("المهمة لسه ما خلصتش يا زعيم: طوّر المبنى لمستوى " + m.target + " الأول", 400);
+        s.chapter.generated_seq = m.seq;
+        s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
+        s.chapter.building_mission_last = s.chapter.building_mission_last || {};
+        s.chapter.building_mission_counts[m.building] = (s.chapter.building_mission_counts[m.building] || 0) + 1;
+        s.chapter.building_mission_last[m.building] = m.seq;
+        s.chapter.generated_mission = null;
+        const counter = (m.building === "bikers" || m.building === "mercenaries") ? "dispatch_claims"
+          : BUILDINGS.find((x)=>x.id===m.building).locked_until ? "scenario_total" : "char_missions_total";
+        const baseline = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
+          : counter === "scenario_total" ? (s.scenario || 0)
+          : ((s.counters || {}).char_missions_total || 0);
+        s.chapter.linked_mission = { seq:m.seq, building:m.building, level:m.target, counter, baseline };
+        money += m.reward.money; s.gems = (s.gems || 0) + m.reward.gems;
+        prestige += m.reward.prestige; s.xp += 70;
+        msg = "مكافأة «" + m.title + "»: +" + m.reward.money.toLocaleString("en-US") +
+          " 💵 و+" + m.reward.gems + " 💎 وهيبة +" + m.reward.prestige + " 👑 — اتفتحت مهمة مرتبطة: " + m.linked_mission;
+      }
     } else {
       const m = CHAPTER_MISSIONS.find((x) => x.id === d.id);
       if (!m) return errorJson("مهمة غير معروفة", 400);
@@ -1747,6 +2002,7 @@ async function handleAction(request, db, path) {
     const reward = 600 + 200 * lvl;
     const pGain = Math.min(3, (ch.prestige || 1) + Math.floor((lvl - 1) / 4));
     money += reward; prestige += pGain; power += 1; s.char_missions[ch.id] = now;
+    s.counters = s.counters || {}; s.counters.char_missions_total = (s.counters.char_missions_total || 0) + 1;
     s.xp += 20;
     s.char_prestige = s.char_prestige || {};
     s.char_prestige[ch.id] = (s.char_prestige[ch.id] || 0) + pGain;
@@ -1940,6 +2196,7 @@ async function handleAction(request, db, path) {
     if (dialogue && dialogue.effects) dialogue.effects.gems = gemsEarned;
     msg += " 💎 وكسبت " + gemsEarned + " جوهرة نادرة (رصيدك " + s.gems + ")";
   } else if (dialogue && dialogue.effects) dialogue.effects.gems = 0;
+  chapterView(s, { level, prestige, power, loyalty:s.loyalty, heat, money });
   Object.assign(player, { money, prestige, heat, level, state: s });
   const saved = await savePlayer(db, token, player, player.version || 0);
   if (!saved) return errorJson("حصل تعارض حفظ من طلب متزامن يا زعيم، حدّث وحاول تاني — ما ضاعش أي تحديث", 409, { code: "version_conflict" });
@@ -1954,7 +2211,7 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/card-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v340\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
     key = "img:" + path.slice(5, -5);
     type = "image/webp";
@@ -2930,6 +3187,131 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 }
 .applicant-card .char-face{width:min(112px,30vw)!important;height:auto!important;margin-inline:auto!important}
 .gang-portrait[style*="faces"]{width:min(92px,28vw)!important}
+
+/* تصميم الكروت المعتمد من محمد 2026-12-31: برواز وأزرار أصفر/ماجنتا/كحلي،
+   صورة الشخص فوق بخلفية مافيا مناسبة لكل شخصية، بلا خلفية خريطة.
+   الصور الأصلية كروت كاملة؛ الواجهة تعرض مشهدها العلوي فقط، والاسم
+   والحوار والأزرار عناصر HTML حقيقية حتى لا يتكرر النص المرسوم. */
+#buildingOverlay,#scenarioOverlay,#cineOverlay,#resultOverlay,
+#listOverlay:has(.panel.dialogue-panel),#listOverlay:has(.panel.character-card-panel){
+ background-image:radial-gradient(120% 80% at 50% 0%,rgba(255,0,170,.28),transparent 55%),linear-gradient(180deg,rgba(3,3,24,.94),rgba(2,2,16,.98))!important;
+ background-color:#030318!important;
+}
+#buildingOverlay .panel,#scenarioOverlay .panel,#cineOverlay .panel,#resultOverlay .panel,
+#listOverlay .panel.dialogue-panel,#listOverlay .panel.character-card-panel{
+ background-image:linear-gradient(180deg,#070735,#03031d 58%,#090936)!important;
+ background-color:#05052a!important;
+ border:3px solid #ffd23e!important;border-radius:22px!important;
+ box-shadow:0 0 0 2px #ff00aa,0 0 28px rgba(255,0,170,.55),inset 0 0 0 2px rgba(255,210,62,.45),0 18px 44px rgba(0,0,0,.8)!important;
+ color:#fff8e1!important;
+}
+#buildingOverlay .panel-head,#scenarioOverlay .panel-head,#cineOverlay .panel-head,#resultOverlay .panel-head,
+#listOverlay .panel.dialogue-panel .panel-head,#listOverlay .panel.character-card-panel .panel-head{
+ background:linear-gradient(90deg,#03031d,#11115e 50%,#03031d)!important;
+ border-bottom:2px solid #ffd23e!important;box-shadow:0 2px 0 #ff00aa!important;
+}
+#buildingOverlay .panel-head h3,#scenarioOverlay .panel-head h3,#cineOverlay .panel-head h3,#resultOverlay .panel-head h3,
+#listOverlay .panel.dialogue-panel .panel-head h3,#listOverlay .panel.character-card-panel .panel-head h3{
+ color:#ffd23e!important;text-shadow:0 2px 0 #7a4a00,0 0 16px rgba(255,0,170,.75)!important;
+}
+#buildingOverlay .close-x,#scenarioOverlay .close-x,#cineOverlay .close-x,#resultOverlay .close-x,
+#listOverlay .panel.dialogue-panel .close-x,#listOverlay .panel.character-card-panel .close-x{
+ background:radial-gradient(circle at 35% 30%,#25257d,#05052a 70%)!important;color:#fff!important;
+ border:2px solid #ffd23e!important;border-radius:50%!important;box-shadow:0 0 0 2px #ff00aa,0 6px 16px rgba(0,0,0,.65)!important;
+}
+/* المشهد العلوي المعتمد: نسبة قص الصورة نفسها تقريبًا، بلا تمديد */
+.char-card .cf,.gang-member .gang-portrait,.approved-char-face,.approved-dialogue-hero,
+#cineOverlay .cine-char,#scenarioOverlay .char-face,#buildingOverlay #bFace{
+ aspect-ratio:1.23/1!important;width:100%!important;height:auto!important;max-width:none!important;
+ background-size:105.3% auto!important;background-position:50% 12.8%!important;
+ background-repeat:no-repeat!important;background-color:#05051f!important;
+ border:2px solid #ffd23e!important;box-shadow:inset 0 0 0 1px #ff00aa,0 8px 22px rgba(0,0,0,.65)!important;
+}
+.char-card,.gang-member{
+ background:linear-gradient(180deg,#0a0a45,#03031d)!important;color:#fff8e1!important;
+ border:2px solid #ffd23e!important;border-radius:16px!important;
+ box-shadow:0 0 0 1px #ff00aa,0 10px 24px rgba(0,0,0,.65)!important;overflow:hidden!important;
+}
+.char-card span,.gang-member>b{
+ display:block!important;margin:7px 6px 6px!important;padding:7px 4px!important;
+ background:linear-gradient(180deg,#fff3a6,#ffd23e 55%,#f5b921)!important;color:#160b00!important;
+ border:1.5px solid #fff3b0!important;border-radius:10px!important;font-weight:950!important;
+ box-shadow:inset 0 2px 5px rgba(255,255,255,.8),0 4px 12px rgba(255,210,62,.35)!important;
+}
+.gang-member small,.gang-member .gang-pwr{color:#ffe9a8!important}
+.gang-member .gang-portrait{border-radius:12px!important;margin:0!important;outline:none!important}
+.approved-char-row,#scenarioOverlay .char-row,#buildingOverlay .char-row{
+ display:grid!important;grid-template-columns:1fr!important;gap:0!important;
+}
+.approved-char-face,#scenarioOverlay .char-face,#buildingOverlay #bFace{border-radius:16px 16px 0 0!important}
+.approved-char-row .char-say,#scenarioOverlay .char-say,#buildingOverlay .char-say{
+ background:linear-gradient(180deg,#0a0a45,#03031d)!important;border:2px solid #ffd23e!important;border-top:0!important;
+ border-radius:0 0 16px 16px!important;padding:12px!important;box-shadow:inset 0 0 0 1px #ff00aa!important;
+}
+.approved-char-row .char-name,#scenarioOverlay .char-name,#buildingOverlay .char-name{
+ width:fit-content;max-width:92%;margin:-25px auto 10px!important;padding:8px 28px!important;position:relative;z-index:2;
+ background:linear-gradient(180deg,#fff3a6,#ffd23e 55%,#f5b921)!important;color:#160b00!important;
+ border:2px solid #fff3b0!important;border-radius:12px!important;text-align:center!important;font-weight:950!important;
+ box-shadow:0 0 0 1px #ff00aa,0 8px 20px rgba(0,0,0,.55)!important;
+}
+.approved-char-row .char-name small{color:#4a2c00!important}
+#listOverlay .panel.character-card-panel .info-line,#scenarioOverlay .info-line,#buildingOverlay .info-line{color:#ffe9a8!important}
+#scenarioOverlay .speech,#buildingOverlay .speech{
+ background:linear-gradient(180deg,#0d0d55,#05052a)!important;color:#fff!important;
+ border:1.5px solid #ffd23e!important;box-shadow:inset 0 0 0 1px rgba(255,0,170,.65)!important;
+}
+/* الحوار: صورة فوق، لوحة اسم صفراء، نص كحلي، ثم اختيارات حقيقية */
+.cine-stage.approved-dialogue-stage,#cineOverlay .cine-stage{
+ display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;
+ background:linear-gradient(180deg,#0a0a45,#03031d)!important;border:2px solid #ffd23e!important;border-radius:16px!important;
+ box-shadow:inset 0 0 0 1px #ff00aa,0 10px 26px rgba(0,0,0,.65)!important;
+}
+.approved-dialogue-hero,#cineOverlay .cine-char{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;flex:none!important}
+.dlg-scene-emoji{display:none!important}
+.cine-bar{
+ background:linear-gradient(180deg,#0d0d55,#05052a)!important;border-top:2px solid #ffd23e!important;
+ box-shadow:inset 0 2px 0 #ff00aa!important;padding:12px!important;
+}
+.cine-bar .cine-name{
+ width:fit-content;max-width:92%;margin:-25px auto 10px!important;padding:8px 28px!important;position:relative;z-index:2;
+ background:linear-gradient(180deg,#fff3a6,#ffd23e 55%,#f5b921)!important;color:#160b00!important;
+ border:2px solid #fff3b0!important;border-radius:12px!important;font-weight:950!important;
+ box-shadow:0 0 0 1px #ff00aa,0 8px 20px rgba(0,0,0,.55)!important;
+}
+.cine-bar .cine-text{color:#fff!important;text-align:center!important;font-weight:850!important}
+#listOverlay .panel.dialogue-panel .chat-msg.in,#scenarioOverlay .chat-msg.in,#cineOverlay .chat-msg.in{
+ background:linear-gradient(180deg,#0d0d55,#05052a)!important;color:#fff!important;border:1.5px solid #ffd23e!important;
+}
+#listOverlay .panel.dialogue-panel .chat-msg.out,#scenarioOverlay .chat-msg.out,#cineOverlay .chat-msg.out{
+ background:linear-gradient(180deg,#fff3a6,#ffd23e 60%,#f5b921)!important;color:#160b00!important;border:1.5px solid #fff3b0!important;
+}
+/* الأزرار بنفس طريقة النموذج المعتمد */
+#listOverlay .panel.dialogue-panel .decision-btn,#listOverlay .panel.character-card-panel .decision-btn,
+#scenarioOverlay .decision-btn,#cineOverlay .decision-btn{
+ background:linear-gradient(180deg,#11115e,#05052a)!important;color:#fff!important;
+ border:1.5px solid #ffd23e!important;border-radius:14px!important;min-height:52px!important;
+ box-shadow:inset 0 0 0 1px rgba(255,0,170,.55),0 6px 16px rgba(0,0,0,.55)!important;
+}
+#listOverlay .panel.dialogue-panel .decision-btn small,#listOverlay .panel.character-card-panel .decision-btn small{color:#ffe9a8!important}
+#listOverlay .panel.dialogue-panel .decision-btn .arr,#cineOverlay .decision-btn .arr{color:#ffd23e!important;font-size:24px!important}
+#listOverlay .panel.dialogue-panel .ok-gold-btn,#listOverlay .panel.character-card-panel .gold-btn,
+#scenarioOverlay .ok-gold-btn,#cineOverlay .ok-gold-btn,#resultOverlay .ok-gold-btn{
+ background:linear-gradient(180deg,#fff3a6,#ffd23e 55%,#f5b921)!important;color:#160b00!important;
+ border:2px solid #fff3b0!important;border-radius:14px!important;font-weight:950!important;
+ box-shadow:inset 0 3px 8px rgba(255,255,255,.85),0 0 0 1px #ff00aa,0 10px 26px rgba(255,210,62,.4)!important;
+}
+#listOverlay .panel.character-card-panel .skill-tree,#listOverlay .panel.character-card-panel .skill-option,
+#listOverlay .panel.character-card-panel .gang-stat{
+ background:linear-gradient(180deg,#0d0d55,#05052a)!important;color:#fff8e1!important;
+ border:1.5px solid #ffd23e!important;box-shadow:inset 0 0 0 1px rgba(255,0,170,.45)!important;
+}
+#listOverlay .panel.character-card-panel .skill-tree h4,#listOverlay .panel.character-card-panel .skill-option b{color:#ffd23e!important}
+#listOverlay .panel.character-card-panel .skill-option small,#listOverlay .panel.character-card-panel .skill-tree .info-line{color:#ffe9a8!important}
+@media (max-height:620px){
+ .approved-dialogue-hero,#cineOverlay .cine-char{aspect-ratio:1.23/1!important}
+ .cine-bar .cine-text{font-size:15px!important;line-height:1.55!important}
+}
+
 </style>
 </head>
 <body>
@@ -3118,55 +3500,55 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 var CITY="فيرونا نوار"; /* مدينة واحدة فقط */
 /* مواضع المباني على الخريطة المتصلة (٪) + مسؤول كل مبنى وحواره */
 var SPOTS={
- palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/char-don-v330.webp?v=330",char:"الزعيم دون أدريان",
+ palace:{x:33.5,y:25,w:32,h:11.5,lx:49.5,ly:27.6,label:"قصر الزعيم",face:[1,0],faceImg:"/img/card-don-v340.webp?v=340",char:"الزعيم دون أدريان",
   say:["القصر ده قلب العيلة يا زعيم. الحراس بيقدموا على وظيفة هنا، وانت تقبل أو ترفض.",
        "القصر كبر وبقى يخوّف المنافسين. طلبات توظيف الحراس بتجيلك كل فترة.",
        "ده عرشك الحقيقي. اختار حراسك بنفسك من المتقدمين، ومفيش حد يقرب من السور."]},
- training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/char-don-v330.webp?v=330",char:"الزعيم دون أدريان",
+ training:{x:7,y:37.8,w:23.5,h:9.7,lx:18.7,ly:40.2,label:"منزل العائلة",face:[1,0],faceImg:"/img/card-don-v340.webp?v=340",char:"الزعيم دون أدريان",
   say:["منزل العائلة بيجمع الشخصيات الفريدة كلها يا زعيم، كروت بس ومفيش تجنيد هنا.",
        "دوس على صورة أي شخصية وافتح كارتها: مكافأة وترقية ومهمة خاصة وحوار.",
        "العيلة كلها تحت سقف واحد. التجنيد بأعداد للدراجين والمرتزقة بس."]},
- bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/char-roco-v330.webp?v=330",char:"روكو — زعيم الدراجين",
+ bikers:{x:33.5,y:6.8,w:32,h:7.2,lx:49.5,ly:9.2,label:"مركز الدراجين",face:[1,2],faceImg:"/img/card-roco-v340.webp?v=340",char:"روكو — زعيم الدراجين",
   say:["الموتوسيكلات جاهزة والدراجين مستنيين إشارتك يا زعيم. نتحرك إمتى؟",
        "الدراجين بقوا أسطورة الشوارع. أي حد يشوفنا يوسّع الطريق.",
        "أسطول دراجين كامل تحت أمرك. المدينة كلها سامعة صوتنا."]},
- mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/char-victor-v330.webp?v=330",char:"فيكتور الذئب — قائد المرتزقة",
+ mercenaries:{x:68.5,y:6.8,w:23.5,h:7.2,lx:80.3,ly:9.2,label:"منطقة المرتزقة",face:[1,3],faceImg:"/img/card-victor-v340.webp?v=340",char:"فيكتور الذئب — قائد المرتزقة",
   say:["المرتزقة ما يعرفوش غير الفلوس والتنفيذ يا زعيم. ادفع وننفذ.",
        "عقودنا زادت وسمعتنا سبقتنا. اختار العدد وسيب الباقي علينا.",
        "جيش خاص كامل في خدمتك. الأوامر بس يا زعيم."]},
- hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/char-sofia-v330.webp?v=330",char:"الدكتورة صوفيا",
+ hospital:{x:33.5,y:15.5,w:32,h:8.3,lx:49.5,ly:17.9,label:"المستشفى",face:[1,4],faceImg:"/img/card-sofia-v340.webp?v=340",char:"الدكتورة صوفيا",
   say:["المستشفى جاهزة تستقبل رجالتك يا زعيم، وأنا وكلارا شخصيات فريدة بكروتنا.",
        "طوّرنا الأقسام وبقى عندنا فريق إنقاذ سريع. رجالتك في أمان هنا.",
        "ده مستشفى ميداني متكامل. مهما حصل في الشارع، إحنا نرجّع رجالتك واقفين."]},
- garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/char-cairo-v330.webp?v=330",char:"كايرو — سائق الهروب",
+ garage:{x:7,y:48.8,w:23.5,h:10.2,lx:18.7,ly:51.2,label:"مرآب السيارات",face:[2,0],faceImg:"/img/card-cairo-v340.webp?v=340",char:"كايرو — سائق الهروب",
   say:["العربيات متظبطة والمحركات سخنة يا زعيم. أنا سائق الهروب الوحيد، مفيش تجنيد سائقين.",
        "المرآب بقى ورشة وحوش. مفيش عربية شرطة تقدر تلحقنا.",
        "خرائط سرية لكل أزقة المدينة. اختفاء في ثواني يا زعيم."]},
- range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/char-anastasia-v330.webp?v=330",char:"أناستازيا — مدربة القناصة",
+ range:{x:68.5,y:85.5,w:23.5,h:10.2,lx:80.3,ly:87.9,label:"ميدان الرماية",face:[2,1],faceImg:"/img/card-anastasia-v340.webp?v=340",char:"أناستازيا — مدربة القناصة",
   say:["القناصة بيقدموا على وظيفة هنا يا زعيم، وانت تقبل أو ترفض كل متقدم.",
        "ميدان الرماية اتوسع. المتقدم الجديد بييجي كل فترة، اختار الأقوى.",
        "فريق قناصة أسطوري بيتبنى باختيارك. أي هدف في المدينة تحت عينينا."]},
- tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/char-zero-v330.webp?v=330",char:"زيرو — الهاكر، برج الاتصالات",
+ tower:{x:68.5,y:60.3,w:23.5,h:10.7,lx:80.3,ly:62.7,label:"برج الاتصالات",face:[2,2],faceImg:"/img/card-zero-v340.webp?v=340",char:"زيرو — الهاكر، برج الاتصالات",
   say:["أنا سامع كل حاجة في المدينة يا زعيم. مشغلو الاتصالات والهاكر بيقدموا على وظيفة هنا.",
        "البرج بقى أقوى والإشارة واصلة لكل حي. اقبل المتقدمين الأكفاء بس.",
        "إحنا عين المدينة اللي ما بتنامش. كل سر عندنا قبل ما يحصل."]},
- casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/char-valeria-v330.webp?v=330",char:"فاليريا — مديرة الكازينو",
+ casino:{x:68.5,y:25,w:23.5,h:11.5,lx:80.3,ly:27.6,label:"الكازينو",face:[2,3],faceImg:"/img/card-valeria-v340.webp?v=340",char:"فاليريا — مديرة الكازينو",
   say:["الكازينو بيكسب كل ليلة يا زعيم، والزباين بيحبوا المكان. الدخل بينضاف تلقائيًا لعداد الدخل.",
        "ليالي الكازينو بقت حديث المدينة. طوّر المكان والدخل هيتضاعف.",
        "ده قصر قمار يليق باسمك. الفلوس بتجري هنا زي النهر."]},
- bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/char-marco-v330.webp?v=330",char:"ماركو — مدير البنك",
+ bank:{x:33.5,y:37.8,w:32,h:9.7,lx:49.5,ly:40.2,label:"البنك",face:[2,4],faceImg:"/img/card-marco-v340.webp?v=340",char:"ماركو — مدير البنك",
   say:["خزنة البنك في أمان يا زعيم، والدخل بينضاف تلقائيًا لعداد الدخل.",
        "البنك كبر وبقى واجهة محترمة لفلوس العيلة. محدش يسأل ومحدش يعرف.",
        "إمبراطورية مالية كاملة تحت إيدك. الأرقام بتتكلم لوحدها."]} ,
- port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/char-fini-v330.webp?v=330",char:"فيني — مسؤول الميناء",
+ port:{x:7,y:85.5,w:23.5,h:10.2,lx:18.7,ly:87.9,label:"الميناء",face:[1,0],faceImg:"/img/card-fini-v340.webp?v=340",char:"فيني — مسؤول الميناء",
   say:["الميناء على البحر يا زعيم، وحراس الميناء بيقدموا على وظيفة هنا.",
        "حركة الميناء زادت. اقبل حراس أرصفة يقظين وطوّر الميناء والدخل هيعلى.",
        "ميناء كامل بأرصفة وسفن شحن. البحر بقى طريقنا السري للثروة."]},
- police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/char-diego-v330.webp?v=330",char:"الضابط دييجو — قسم الشرطة",
+ police:{x:7,y:72.3,w:23.5,h:11.7,lx:18.7,ly:74.7,label:"قسم الشرطة",face:[2,2],faceImg:"/img/card-diego-v340.webp?v=340",char:"الضابط دييجو — قسم الشرطة",
   say:["أنا عيني على حرارة الشرطة يا زعيم. هدّي اللعب والحرارة تنزل.",
        "الحرارة عليت والقيادة مركزة معاك. هدّي اللعب واختفى كام يوم.",
        "المدينة هادية تحت عيني. كمّل شغلك من غير صوت، وأنا أغطي عليك."]},
- court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/char-volkov-v330.webp?v=330",char:"القاضي فولكوف — المحكمة",
+ court:{x:68.5,y:37.8,w:23.5,h:9.7,lx:80.3,ly:40.2,label:"المحكمة",face:[2,2],faceImg:"/img/card-volkov-v340.webp?v=340",char:"القاضي فولكوف — المحكمة",
   say:["ملفات رجالتك على مكتبي يا زعيم. العبها قانوني تكسب.",
        "قضية جديدة ضد العيلة. المحامي جاهز ولا نوصل لاتفاق بره القاعة؟",
        "أحكامي عادلة لمن يحترم المحكمة. هيبتك هنا تساوي ذهبًا."]},
@@ -3479,17 +3861,21 @@ function openBuilding(id){
 function fillBuilding(id){
  var b=buildingById(id),s=SPOTS[id];if(!b||!s)return;
  var bp=document.querySelector('#buildingOverlay .panel');if(bp){bp.style.setProperty('--bgx',s.lx+'%');bp.style.setProperty('--bgy',s.ly+'%')}
- el('bTitle').textContent=(s.label||b.name)+(b.future?' — 🔒 مستوى '+b.locked_until:' — مستوى '+b.level);
- el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f'):faceStyle(s.face));
+ el('bTitle').textContent=(s.label||b.name)+(b.future&&b.locked?' — 🔒 مستوى '+b.locked_until:' — مستوى '+b.level);
+ el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f'):faceStyle(s.face));
  el('bChar').textContent=s.char;
  el('bSpeech').textContent=s.say[Math.min(2,Math.floor((b.level-1)/3))];
- if(b.future){
+ if(b.future&&b.locked){
   el('bChar').textContent='🔒 '+(s.label||b.name);
-  el('bSpeech').textContent=b.locked?('المبنى ده يتفتح عند مستوى '+b.locked_until+' يا زعيم، وانت مستوى '+player.level+'. وظائفه هتتفعّل في تحديث قادم.'):'وصلت لمستوى فتح المبنى يا زعيم، ووظائفه هتتفعّل في تحديث قادم.';
+  el('bSpeech').textContent='المبنى ده يتفتح عند مستوى '+b.locked_until+' يا زعيم، وانت مستوى '+player.level+'. أول ما توصله يدخل نظام المهمات والتطوير.';
   el('bInfo').innerHTML='👑 هيبة <b>'+player.prestige+' / 100</b> • ⭐ مستواك <b>'+player.level+'</b>';
-  el('bChars').innerHTML='';el('bApplicants').innerHTML='<div class="locked-note">🔒 مقفول لحد مستوى '+b.locked_until+'<br>مفيش دخل أو تطوير أو تدريب هنا دلوقتي، وتقدمك ودخلك زي ما هما.<br>وظائف المبنى هتتفعّل في تحديث قادم.</div>';
+  el('bChars').innerHTML='';el('bApplicants').innerHTML='<div class="locked-note">🔒 مقفول لحد مستوى '+b.locked_until+'<br>مفيش تطوير هنا دلوقتي، وتقدمك ودخلك زي ما هما.</div>';
   el('bUpgrade').classList.add('hidden');el('bUpgradeGems').classList.add('hidden');
   el('bTrainBox').classList.add('hidden');el('bTrain').classList.add('hidden');return;
+ }
+ if(b.future&&!b.locked){
+  el('bChar').textContent=s.char;
+  el('bSpeech').textContent='المبنى اتفتح يا زعيم ودخل نظام المهمات المستمر. طوّره، وكل تطوير يفتح مهمة مرتبطة به.';
  }
  el('bUpgrade').classList.remove('hidden');el('bUpgradeGems').classList.remove('hidden');
  el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+player.prestige+' / 100</b> • 💪 قوة <b>'+(player.power==null?10:player.power)+' / 100</b><br>🌳 مهارات لحد رتبة <b>'+(b.skill_max_rank||1)+' / 5</b> — دوس شخصية لتطويرها.';
@@ -3501,7 +3887,7 @@ function fillBuilding(id){
  renderApplicants(b);
  var cm=currentMission();
  if(cm&&missionDest(cm)===id&&!cm.done&&cm.type!=='takeover'&&cm.type!=='decision'){
-  var hint=cm.type==='building'?'طوّر المبنى من زر التطوير تحت.':cm.type==='troops'?'اكتب العدد قدام النوع ودوس بدء التدريب.':cm.type==='hired'?'اقبل طلبات التوظيف اللي تحت.':cm.type==='dialogues'?'دوس صورة أي شخصية وافتح حوارها.':'نفّذ المطلوب من الشاشة دي.';
+  var hint=cm.type==='building'?'طوّر المبنى من زر التطوير تحت.':cm.type==='linked'?(id==='bikers'||id==='mercenaries'?'نفّذ مهمة القوات من هنا واستلم نتيجتها.':b.future?'افتح رسالة مهمة من قائمة المهمات واحسم قرارها.':'دوس صورة شخصية من المبنى ونفّذ مهمتها الخاصة.'):cm.type==='troops'?'اكتب العدد قدام النوع ودوس بدء التدريب.':cm.type==='hired'?'اقبل طلبات التوظيف اللي تحت.':cm.type==='dialogues'?'دوس صورة أي شخصية وافتح حوارها.':'نفّذ المطلوب من الشاشة دي.';
   el('bApplicants').innerHTML='<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+cm.progress+' / '+cm.target+')<br>'+hint+'</div>'+el('bApplicants').innerHTML;
  }
  if(cm&&cm.building===id&&!cm.done&&(cm.type==='takeover'||cm.type==='decision')){
@@ -4553,16 +4939,16 @@ async function decideApplicant(role,applicantId,decision){
  if(j&&currentBuilding)fillBuilding(currentBuilding);
 }
 /* سيناريوهات */
-var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia'};
+var SC_FACES={'فيني':'fini','فيفيان كروس':'vivian','الحكيم':'wise','ميا':'anastasia','برونو كوستا':'bruno','الدكتورة صوفيا':'sofia','فاليريا':'valeria','المحامي':'lawyer','روكو':'roco','فيكتور الذئب':'victor','كلارا مينديز':'clara','المدام ريناتا':'renata','الشيف':'chef','كايرو':'cairo','زيرو':'zero','ماركو':'marco','أناستازيا':'anastasia','جابرييل':'gabriel','تاجر السلاح':'armsdealer'};
 /* مكان صورة الحكيم الجديدة جاهز: محمد يختار من نماذج رجل كبير شيك
    خفيف الدقن، وبعد اعتماده تتحط هنا '/img/wise.webp?v=30' وتترفع. */
-var WISE_FACE_IMG='/img/char-wise-v330.webp?v=330';
+var WISE_FACE_IMG='/img/card-wise-v340.webp?v=340';
 function openScenario(){
  if(!player)return;
  pendingResult=null;resetDialogueChoice();dialogueReturn=captureDialogueReturn({type:'map'});
   var sc=player.scenario;
  el('scTitle').textContent='📜 '+(sc.title||'مهمة جديدة');
- el('scFace').setAttribute('style','background-image:url(/img/char-'+(SC_FACES[sc.from]||'don')+'-v330.webp?v=330);background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f');
+ el('scFace').setAttribute('style','background-image:url(/img/card-'+(SC_FACES[sc.from]||'don')+'-v340.webp?v=340);background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f');
  el('scFrom').textContent='رسالة من '+sc.from;
  el('scText').textContent=sc.text;el('scenarioLog').innerHTML='';
  el('scChoices').innerHTML=sc.choices.map(function(c,i){
@@ -4601,35 +4987,37 @@ function openList(title,body,actions,scene){
 /* منزل العائلة: كل الشخصيات بأسمائها الفعلية وصورها، والضغط على الصورة
    يفتح كارت الشخصية بصفاتها وزر منح مكافأة فعّال. */
 var FAMILY=[
- {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/char-don-v330.webp?v=330'},
- {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/char-roco-v330.webp?v=330'},
- {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/char-victor-v330.webp?v=330'},
- {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/char-sofia-v330.webp?v=330'},
- {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/char-cairo-v330.webp?v=330'},
- {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/char-anastasia-v330.webp?v=330'},
- {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/char-zero-v330.webp?v=330'},
- {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/char-valeria-v330.webp?v=330'},
- {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/char-marco-v330.webp?v=330'},
- {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/char-vivian-v330.webp?v=330'},
- {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/char-clara-v330.webp?v=330'},
- {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/char-fini-v330.webp?v=330'},
- {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/char-bruno-v330.webp?v=330'},
- {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/char-chef-v330.webp?v=330'},
- {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/char-diego-v330.webp?v=330'},
- {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/char-volkov-v330.webp?v=330'},
- {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/char-lawyer-v330.webp?v=330'},
- {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/char-giuseppe-v330.webp?v=330'},
- {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/char-silvano-v330.webp?v=330'},
- {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/char-renata-v330.webp?v=330'},
- {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/char-wise-v330.webp?v=330'}
+ {id:'don',name:'الزعيم دون أدريان',prestige:3,face:[1,0],faceImg:'/img/card-don-v340.webp?v=340'},
+ {id:'roco',name:'روكو',prestige:2,face:[1,2],faceImg:'/img/card-roco-v340.webp?v=340'},
+ {id:'victor',name:'فيكتور الذئب',prestige:3,face:[1,3],faceImg:'/img/card-victor-v340.webp?v=340'},
+ {id:'sofia',name:'الدكتورة صوفيا',prestige:2,face:[1,4],faceImg:'/img/card-sofia-v340.webp?v=340'},
+ {id:'cairo',name:'كايرو',prestige:1,face:[2,0],faceImg:'/img/card-cairo-v340.webp?v=340'},
+ {id:'anastasia',name:'أناستازيا',prestige:2,face:[2,1],faceImg:'/img/card-anastasia-v340.webp?v=340'},
+ {id:'zero',name:'زيرو',prestige:3,face:[2,2],faceImg:'/img/card-zero-v340.webp?v=340'},
+ {id:'valeria',name:'فاليريا',prestige:2,face:[2,3],faceImg:'/img/card-valeria-v340.webp?v=340'},
+ {id:'marco',name:'ماركو',prestige:2,face:[2,4],faceImg:'/img/card-marco-v340.webp?v=340'},
+ {id:'vivian',name:'فيفيان كروس',prestige:2,face:[2,3],faceImg:'/img/card-vivian-v340.webp?v=340'},
+ {id:'clara',name:'كلارا مينديز',prestige:1,face:[1,4],faceImg:'/img/card-clara-v340.webp?v=340'},
+ {id:'fini',name:'فيني',prestige:1,face:[1,0],faceImg:'/img/card-fini-v340.webp?v=340'},
+ {id:'bruno',name:'برونو كوستا',prestige:1,face:[1,3],faceImg:'/img/card-bruno-v340.webp?v=340'},
+ {id:'chef',name:'الشيف',prestige:1,face:[2,0],faceImg:'/img/card-chef-v340.webp?v=340'},
+ {id:'diego',name:'الضابط دييجو',prestige:2,face:[2,2],faceImg:'/img/card-diego-v340.webp?v=340'},
+ {id:'volkov',name:'القاضي فولكوف',prestige:3,face:[2,2],faceImg:'/img/card-volkov-v340.webp?v=340'},
+ {id:'lawyer',name:'المحامي أليخاندرو',prestige:3,face:[2,4],faceImg:'/img/card-lawyer-v340.webp?v=340'},
+ {id:'giuseppe',name:'جوزيبي صاحب المحل',prestige:2,face:[1,0],faceImg:'/img/card-giuseppe-v340.webp?v=340'},
+ {id:'silvano',name:'دون سيلفانو',prestige:3,face:[1,3],faceImg:'/img/card-silvano-v340.webp?v=340'},
+ {id:'renata',name:'المدام ريناتا',prestige:3,face:[2,3],faceImg:'/img/card-renata-v340.webp?v=340'},
+ {id:'wise',name:'الحكيم',prestige:3,face:[1,3],faceImg:'/img/card-wise-v340.webp?v=340'},
+ {id:'gabriel',name:'جابرييل',prestige:3,face:[1,0],faceImg:'/img/card-gabriel-v340.webp?v=340'},
+ {id:'armsdealer',name:'تاجر السلاح',prestige:3,face:[1,3],faceImg:'/img/card-armsdealer-v340.webp?v=340'}
 ];
 /* شخصيات كل مبنى الخاصة به، ومنزل العائلة يجمع الكل */
 var BUILDING_CHARS={
- palace:['don','vivian','wise','silvano'],training:null,bikers:['roco'],mercenaries:['victor'],
+ palace:['don','vivian','wise','silvano','gabriel'],training:null,bikers:['roco'],mercenaries:['victor','armsdealer'],
  hospital:['sofia','clara'],garage:['cairo'],range:['anastasia'],tower:['zero'],
  casino:['valeria','chef','renata'],bank:['marco','giuseppe'],port:['fini','bruno'],police:['diego'],court:['volkov','lawyer']
 };
-function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center top;background-color:#0d0d0f'):faceStyle(c.face)}
+function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:105.3% auto;background-repeat:no-repeat;background-position:50% 12.8%;background-color:#05051f'):faceStyle(c.face)}
 function renderFamilyChars(buildingId){
  var ids=BUILDING_CHARS[buildingId];
  var list=ids?FAMILY.filter(function(c){return ids.indexOf(c.id)>=0}):(buildingId==='training'?FAMILY:[]);
@@ -4647,7 +5035,7 @@ function openCharCard(id){
  var c=null;FAMILY.forEach(function(x){if(x.id===id)c=x});if(!c)return;
  var n=(player.rewards&&player.rewards[c.id])||0;
  var lvl=(player.char_levels&&player.char_levels[c.id])||1;
- var body='<div class="char-row"><div class="char-face" style="'+charFaceStyle(c)+'"></div>'
+ var body='<div class="char-row approved-char-row"><div class="char-face approved-char-face" role="img" aria-label="'+esc(c.name)+'" style="'+charFaceStyle(c)+'"></div>'
   +'<div class="char-say"><div class="char-name">'+esc(c.name)+' <small>مستوى '+lvl+' / 10</small></div>'
   +(c.id==='don'
     ? '<div class="info-line">دخل الزعيم بيزيد تلقائيًا في عداد الدخل فوق الشاشة الرئيسية</div>'
@@ -4738,10 +5126,10 @@ async function levelDialogueChoice(choice){
 }
 function dialogueScreen(c,d){
  var pct=Math.max(0,Math.min(100,player.prestige));
- var heroStyle=c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center bottom'):charFaceStyle(c);
+ var heroStyle=charFaceStyle(c);
  return '<div class="info-line">فيرونا نوار • مستوى '+player.level+' • حوار '+(d.step||1)+' من '+(d.total||6)+'</div>'
   +'<div class="dlg-prestige"><span class="crown">👑</span><div class="dlg-bar"><i style="width:'+pct+'%"></i></div><b>'+player.prestige+' / 100</b></div>'
-  +'<div class="cine-stage"><div class="dlg-hero cine-char" style="'+heroStyle+'"></div>'
+  +'<div class="cine-stage approved-dialogue-stage"><div class="dlg-hero cine-char approved-dialogue-hero" role="img" aria-label="'+esc(d.from||c.name)+'" style="'+heroStyle+'"></div>'
   +'<div class="dlg-scene-emoji">'+(SCENE_EMOJI[d.scene||sceneForChar(c.id)]||'')+'</div>'
   +'<div class="cine-bar"><div class="cine-name">'+esc(d.from||c.name)+'</div>'
   +'<div class="cine-text"><span id="dlgText"></span></div>'
@@ -5014,6 +5402,8 @@ function openChapter(){
     +'<small>'+esc(m.desc||'')+'</small>'
     +'<small>مرحلة '+m.stage+' — '+esc(m.difficulty)+' • '+esc(m.char||'')+' • التقدم '+m.progress+' / '+m.target+' • المكافأة '+m.reward.money.toLocaleString('en-US')+' 💵 + '+m.reward.gems+' 💎 + هيبة '+m.reward.prestige+' 👑</small></div>'+btn+'</div>';
   }).join('')
+  +((ch.upcoming_buildings&&ch.upcoming_buildings.length)?'<div class="info-line"><b>🔁 ترتيب المباني الجاي — أهمية + تأثير قرار + أضعف مبنى + تناوب عادل</b><br>كل مبنى مفتوح يدخل الدورة ولا يُنسى، والمقفول يدخل أول ما توصل مستواه.</div>'
+    +ch.upcoming_buildings.map(function(x,i){return '<div class="mission-row"><div class="rank">'+(i+1)+'</div><div><b>'+esc(x.name)+' — مستوى '+x.target+'</b><small>أهمية '+x.importance+' • تأثير قرار '+x.ranking.decision_impact+' • أضعف مبنى '+x.ranking.weakest+' • تناوب '+x.ranking.rotation+' • مجموع '+x.ranking.total+'</small></div><b>جاي</b></div>'}).join(''):'')
   +'<div class="list-row"><div class="rank">📩</div><div><b>'+esc(player.scenario.title||'رسالة مهمة')+'</b><small>رسالة من '+esc(player.scenario.from)+' مستنية قرارك</small></div><b>جديد</b></div>';
  openList('📜 مهام الفصول',body,
   '<button class="decision-btn wide" type="button" onclick="openScenario()">📩 افتح رسالة المهمة</button>'
@@ -5063,7 +5453,7 @@ function renderCineStep(){
  }
  var isBoss=step.who==='boss';
  var c=cineChar(isBoss?'don':step.who);
- var style=c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center bottom'):charFaceStyle(c);
+ var style=charFaceStyle(c);
  stage.innerHTML='<div class="cine-figure"><div class="cine-char'+(isBoss?' boss-side':'')+'" style="'+style+'"></div>'
   +(step.choices?'<div class="cine-choices">'+step.choices.map(function(t,i){
      return '<button class="decision-btn wide-choice" type="button" onclick="chooseCine('+i+')"><span class="ic">'+CHOICE_ICONS[i%3]+'</span><span>'+esc(t)+'</span><span class="arr">‹</span></button>';
@@ -5565,7 +5955,7 @@ function sceneForChallenge(ch){
  if(/سوق|محل|إتاوة|جوزيبي/.test(ch.from+ch.title+ch.text))return 'market';
  return 'office';
 }
-var SCENE_OF={wise:'office',vivian:'office',roco:'bikers',victor:'mercenary',sofia:'hospital',clara:'hospital',cairo:'garage',anastasia:'range',zero:'screens',valeria:'casino',chef:'kitchen',marco:'bank',fini:'port',bruno:'port',diego:'police',volkov:'court',lawyer:'court',giuseppe:'market',silvano:'rival',renata:'casino',don:'office'};
+var SCENE_OF={wise:'office',vivian:'office',roco:'bikers',victor:'mercenary',sofia:'hospital',clara:'hospital',cairo:'garage',anastasia:'range',zero:'screens',valeria:'casino',chef:'kitchen',marco:'bank',fini:'port',bruno:'port',diego:'police',volkov:'court',lawyer:'court',giuseppe:'market',silvano:'rival',renata:'casino',don:'office',gabriel:'office',armsdealer:'mercenary'};
 var SCENE_EMOJI={office:'🪟',bikers:'🏍️',mercenary:'🪖',hospital:'🛏️',garage:'🚗',range:'🎯',screens:'💻',casino:'🎰',kitchen:'🍳',bank:'🏦',port:'⚓',police:'🚓',court:'⚖️',market:'🏪',rival:'♟️'};
 function sceneForChar(id){return SCENE_OF[id]||'office'}
 function typeSend(logId,text){
@@ -6384,19 +6774,20 @@ export default {
         const player = auth.player;
         const state = normalizeState(player.state);
         const settlement = settleIncome(state, Math.floor(Date.now() / 1000));
-        if (settlement.changed) {
-          player.money += settlement.gain;
-          player.state = state;
+        player.money += settlement.gain;
+        player.state = state;
+        const generatedBefore = JSON.stringify((state.chapter || {}).generated_mission || null);
+        const view = pub(player);
+        const generatedChanged = JSON.stringify((state.chapter || {}).generated_mission || null) !== generatedBefore;
+        if (settlement.changed || generatedChanged) {
           const saved = await savePlayer(db, auth.token, player, player.version || 0);
           if (!saved) {
             const fresh = await authPlayer(request, db);
             if (!fresh) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
             return json(pub(fresh.player));
           }
-        } else {
-          player.state = state;
         }
-        return json(pub(player));
+        return json(view);
       }
       if (path === "/api/leaderboard") {
         if (request.method !== "GET") return errorJson("الطريقة غير مسموحة", 405);
