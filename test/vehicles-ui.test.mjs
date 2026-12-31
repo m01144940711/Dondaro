@@ -77,7 +77,7 @@ test("تكامل الواجهة: دوريات تتحرك وحلقة rAF واحد
   assert.ok(moved.length >= 6, `مركبات تحركت فعليًا: ${moved.length}/7`);
   for (const v of api.patrol()) {
     assert.match(v.el.style.transform, /rotate\(-?[\d.]+deg\)/);
-    assert.match(v.el.innerHTML, /<svg/);
+    assert.match(v.el.innerHTML, /<img src="\/img\/(guard-car|bike-rider)\.webp/);
     assert.ok(!v.sim.done || true);
   }
 });

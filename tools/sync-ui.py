@@ -46,6 +46,15 @@ block = (
 
 ui_path = ROOT / "src/ui.html"
 ui = ui_path.read_text(encoding="utf-8")
+# مقياس الأشخاص: مصدره الوحيد src/human-scale.js ويُضمّن في الواجهة
+human = (ROOT / "src/human-scale.js").read_text(encoding="utf-8")
+human = re.sub(r"^export ", "", human, flags=re.M)
+human_block = ("/* HUMAN-SCALE: مولّد من src/human-scale.js بواسطة tools/sync-ui.py"
+               " — لا تعدّله هنا مباشرة */\n" + human + "/* /HUMAN-SCALE */")
+if "/* HUMAN-SCALE" in ui:
+    hs = ui.index("/* HUMAN-SCALE")
+    he = ui.index("/* /HUMAN-SCALE */", hs) + len("/* /HUMAN-SCALE */")
+    ui = ui[:hs] + human_block + ui[he:]
 start_marker = "/* VEHICLES-CORE"
 if start_marker in ui:
     start = ui.index(start_marker)

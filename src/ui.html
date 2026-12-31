@@ -761,7 +761,6 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
  #topbar .round-btn{width:27px;height:27px;font-size:13px}
  #sideBtns{top:58px}
 }
-
 /* v3.38: واجهة افتتاح معتمدة — انبثاق سريع 7.5 ثانية من السواد من غير أيقونة أولى */
 #introOverlay{position:fixed;inset:0;z-index:300;background:#020204;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .55s ease}
 #introOverlay.done{opacity:0;pointer-events:none}
@@ -808,6 +807,8 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 #introPct{color:#ffe9a8;font-weight:900;text-shadow:0 2px 8px #000}
 @media (max-height:560px){#introMenu{bottom:calc(env(safe-area-inset-bottom) + 42px);gap:7px}.intro-btn{min-height:44px}}
 @media (prefers-reduced-motion:reduce){#introMenu{transition:none}#introOverlay.ready #introMenu #introStart{animation:none}}
+#introOverlay.error #introMenu{opacity:1;pointer-events:auto}
+#introOverlay.error:not(.ready) #introStart,#introOverlay.error:not(.ready) #introContinue{opacity:.55;pointer-events:none;animation:none}
 </style>
 </head>
 <body>
@@ -820,9 +821,9 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
     <div id="introBarWrap" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="introBar"></div></div>
     <div id="introMenu">
       <div id="introError" role="alert"></div>
-      <button id="introStart" type="button" onclick="finishIntro()">اضغط للبدء</button>
+      <button id="introStart" type="button" disabled onclick="finishIntro()">اضغط للبدء</button>
       <div class="intro-sub">
-        <button class="intro-btn" id="introContinue" type="button" style="display:none" onclick="finishIntro()">استكمال</button>
+        <button class="intro-btn" id="introContinue" type="button" disabled style="display:none" onclick="finishIntro()">استكمال</button>
         <button class="intro-btn" type="button" onclick="introOpenSettings()">⚙️ إعدادات</button>
         <button class="intro-btn" id="introSound" type="button" onclick="introToggleSound()">🔊 الصوت</button>
         <button class="intro-btn" id="introRetry" type="button" onclick="introRetry()">↻ إعادة المحاولة</button>
@@ -3076,7 +3077,8 @@ var WALK_ADJ={};
 Object.keys(WALK_NODES).forEach(function(id){WALK_ADJ[id]=[]});
 WALK_EDGES.forEach(function(e){WALK_ADJ[e[0]].push(e[1]);WALK_ADJ[e[1]].push(e[0])});
 /* [collision-system] بصمات مبانٍ ونافورة للتحقق من طبقة المشي */
-var WALK_OBSTACLES=[{x:7,y:6.8,w:23.5,h:7.2},{x:33.5,y:6.8,w:32,h:7.2},{x:68.5,y:6.8,w:23.5,h:7.2},{x:7,y:15.5,w:23.5,h:8.3},{x:33.5,y:15.5,w:32,h:8.3},{x:68.5,y:15.5,w:23.5,h:8.3},{x:7,y:25,w:23.5,h:11.5},{x:33.5,y:25,w:32,h:11.5},{x:68.5,y:25,w:23.5,h:11.5},{x:7,y:37.8,w:23.5,h:9.7},{x:33.5,y:37.8,w:32,h:9.7},{x:68.5,y:37.8,w:23.5,h:9.7},{x:7,y:48.8,w:23.5,h:10.2},{x:33.5,y:48.8,w:32,h:10.2},{x:68.5,y:48.8,w:23.5,h:10.2},{x:7,y:60.3,w:23.5,h:10.7},{x:33.5,y:60.3,w:32,h:10.7},{x:68.5,y:60.3,w:23.5,h:10.7},{x:7,y:72.3,w:23.5,h:11.7},{x:33.5,y:72.3,w:32,h:11.7},{x:68.5,y:72.3,w:23.5,h:11.7},{x:7,y:85.5,w:23.5,h:10.2},{x:33.5,y:85.5,w:32,h:10.2},{x:68.5,y:85.5,w:23.5,h:10.2}];
+/* عوائق المشي داخل قطع المباني بهامش، فخطوط الشوارع والأرصفة حولها صالحة */
+var WALK_OBSTACLES=[{x:9,y:5.4,w:21.5,h:8.4},{x:33.5,y:5.4,w:32,h:8.4},{x:68.5,y:5.4,w:23.5,h:8.4},{x:9,y:16.9,w:21.5,h:7.4},{x:33.5,y:16.9,w:32,h:7.4},{x:68.5,y:16.9,w:23.5,h:7.4},{x:9,y:27,w:21.5,h:9},{x:33.5,y:27,w:32,h:9},{x:68.5,y:27,w:23.5,h:9},{x:9,y:39.7,w:21.5,h:8.3},{x:33.5,y:39.7,w:32,h:8.3},{x:68.5,y:39.7,w:23.5,h:8.3},{x:9,y:51.4,w:21.5,h:8.8},{x:33.5,y:51.4,w:32,h:8.8},{x:68.5,y:51.4,w:23.5,h:8.8},{x:9,y:63.4,w:21.5,h:8.6},{x:33.5,y:63.4,w:32,h:8.6},{x:68.5,y:63.4,w:23.5,h:8.6},{x:9,y:75.4,w:21.5,h:9.6},{x:33.5,y:75.4,w:32,h:9.6},{x:68.5,y:75.4,w:23.5,h:9.6},{x:9,y:88.4,w:21.5,h:8.2},{x:33.5,y:88.4,w:32,h:8.2},{x:68.5,y:88.4,w:23.5,h:8.2}];
 function pointInWalkMask(x,y){
  if(x<3||x>97||y<3||y>98)return false;
  for(var i=0;i<WALK_OBSTACLES.length;i++){var b=WALK_OBSTACLES[i];
@@ -3094,14 +3096,71 @@ function peoplePathsClear(){
    if(!pointInWalkMask(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false;}
   return true;});
 }
+/* HUMAN-SCALE: مولّد من src/human-scale.js بواسطة tools/sync-ui.py — لا تعدّله هنا مباشرة */
+// مقياس بشري موحد لخريطة DONDARO.
+// المرجع: عرض خريطة 1152px -> شخص 24x12px (2.083% x 1.042%).
+// كل أبعاد الأشخاص على الخريطة تمر من هنا، ولا مقياس منفصل في أي نظام رسم.
+const HUMAN_REFERENCE_MAP_WIDTH = 1152;
+const HUMAN_HEIGHT_RATIO = 24 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0208333...
+const HUMAN_WIDTH_RATIO = 12 / HUMAN_REFERENCE_MAP_WIDTH; // 0.0104166...
+const HUMAN_MIN_VARIANT = 0.85;
+const HUMAN_MAX_VARIANT = 1.15;
+
+const humanDimensionsCache = new Map();
+
+function clampHumanVariant(variant) {
+  const v = Number.isFinite(variant) ? variant : 1;
+  return Math.min(HUMAN_MAX_VARIANT, Math.max(HUMAN_MIN_VARIANT, v));
+}
+
+// mapWidth هنا هو عرض الخريطة المعروض فعليًا بالبكسل (worldWidth * zoom)،
+// أو عرضها المرجعي عند حساب أبعاد العالم. النتيجة تتدرج خطيًا مع الزوم
+// بلا أي سقف ثابت بالبكسل، فلا ينكسر التناسب عند أعلى زوم.
+function getHumanDimensions(mapWidth, variant) {
+  const width = Number.isFinite(mapWidth) && mapWidth > 0 ? mapWidth : 0;
+  const scale = clampHumanVariant(variant === undefined ? 1 : variant);
+  const key = width + "|" + scale;
+  let dims = humanDimensionsCache.get(key);
+  if (!dims) {
+    const height = width * HUMAN_HEIGHT_RATIO * scale;
+    dims = Object.freeze({
+      width: height * 0.5,
+      height: height,
+      variant: scale,
+      mapWidth: width,
+    });
+    // كاش محدود: عرض الخريطة يتغير مع الزوم باستمرار، فلا نمو بلا حد.
+    if (humanDimensionsCache.size > 64) humanDimensionsCache.clear();
+    humanDimensionsCache.set(key, dims);
+  }
+  return dims;
+}
+
+// أبعاد الشخص على الشاشة من تحويل الكاميرا الحالي نفسه:
+// worldWidth هو عرض عالم الخريطة قبل الزوم، وzoom هو mapScale الحالي.
+function getHumanScreenDimensions(worldWidth, zoom, variant) {
+  const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return getHumanDimensions(worldWidth * z, variant);
+}
+
+// تحويل نقطة عالم (نسب مئوية من الخريطة) إلى شاشة بنفس معادلة الخريطة:
+// screenX = tx + (x/100 * worldW) * zoom. السحب يزيح الموضع فقط ولا
+// يغير الأبعاد، والزوم يغير الموضع والأبعاد بنفس النسبة.
+function humanWorldToScreen(point, view) {
+  return [
+    view.tx + (point[0] / 100) * view.worldW * view.zoom,
+    view.ty + (point[1] / 100) * view.worldH * view.zoom,
+  ];
+}
+/* /HUMAN-SCALE */
 var PEOPLE=[
- {name:'فيني',tint:0x2a3a5f,start:'r8c0',speed:30},
- {name:'برونو كوستا',tint:0x1a1a22,start:'r4c1',speed:28},
- {name:'كلارا مينديز',tint:0xe8ecf2,start:'r2c1',speed:27},
- {name:'فيكتور الذئب',tint:0x3a4030,start:'r1c2',speed:29},
- {name:'روكو',tint:0x4a1414,start:'r1c1',speed:31},
- {name:'فيفيان كروس',tint:0x6b1220,start:'r3c1',speed:27},
- {name:'الشيف',tint:0xf2ead8,start:'r3c2',speed:26}
+ {name:'فيني',tint:0x2a3a5f,start:'r8c0',speed:30,heightVariant:1},
+ {name:'برونو كوستا',tint:0x1a1a22,start:'r4c1',speed:28,heightVariant:1.1},
+ {name:'كلارا مينديز',tint:0xe8ecf2,start:'r2c1',speed:27,heightVariant:0.9},
+ {name:'فيكتور الذئب',tint:0x3a4030,start:'r1c2',speed:29,heightVariant:1.05},
+ {name:'روكو',tint:0x4a1414,start:'r1c1',speed:31,heightVariant:1.1},
+ {name:'فيفيان كروس',tint:0x6b1220,start:'r3c1',speed:27,heightVariant:0.95},
+ {name:'الشيف',tint:0xf2ead8,start:'r3c2',speed:26,heightVariant:1}
 ];
 var peopleState={ready:false,error:null,walkers:[]};
 window.__people3d=peopleState;
@@ -3179,7 +3238,7 @@ async function initPeople3D(){
     speedNow:p.speed*(0.82+Math.random()*0.36),phase:Math.random()*6.28,
     x:WALK_NODES[startNode][0],y:WALK_NODES[startNode][1],pause:0,nameEl:nameEls[i]};
   });
-  peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
+  peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.getHumanDimensions=getHumanDimensions;peopleState.humanDimensions=function(variant){return getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,variant)};peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
   peopleState.positions=function(){return walkers.map(function(w){return {name:w.def.name,x:+w.x.toFixed(2),y:+w.y.toFixed(2),pause:false}}) };
   var clock=new THREE.Clock();
   var meetCooldown=0,meetUntil=0;
@@ -3192,8 +3251,12 @@ async function initPeople3D(){
     camera.left=0;camera.right=r.width;camera.top=0;camera.bottom=-r.height;camera.updateProjectionMatrix();
    }
    var paused=document.hidden||!!document.querySelector('.overlay.open');
-   var personH=Math.min(mapWorldH*CITY_H*mapScale*0.0085,28) /* حجم واقعي مقروء: ارتفاع الشخص ~1.51% من عرض الخريطة، قريب من عرض السيارة (1.3%) ونحو 60% من طولها، وبحد 28px عند الزوم العالي؛ ثابت النسبة مع الزوم والسحب لأنه من تحويل الخريطة نفسه */;
-   var scale=personH/modelH;
+   /* مقياس بشري موحد من src/human-scale.js: ارتفاع الشخص 2.083% من
+      عرض الخريطة المعروض (24px على مرجع 1152px) وعرضه نصفه، بلا سقف
+      بكسل ثابت، فيكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
+      CITY_W=1 حاليًا، وضربها يحفظ الصيغة لو تغيرت منطقة المدينة. */
+   var humanBase=getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,1);
+   var personH=humanBase.height;
    /* [crowd-ai + dialogue-system] لقاءات: اتنين قريبين يقفوا لحظة وفقاعة كلام فوقهم */
    meetCooldown-=dt;
    var meeting=null;
@@ -3230,21 +3293,37 @@ async function initPeople3D(){
       w.x=from[0]+(to[0]-from[0])*w.t;
       w.y=from[1]+(to[1]-from[1])*w.t;
       var dirX=(to[0]-from[0])/100*mapWorldW*CITY_W,dirY=(to[1]-from[1])/100*mapWorldH*CITY_H;
+      w.dirX=dirX;w.dirY=dirY;
       w.obj.rotation.y=Math.atan2(dirX,-dirY);
       moving=true;
      w.walk.setEffectiveWeight(1);
      w.idle.setEffectiveWeight(0);
-     w.walk.timeScale=0.95+speed/90;
+     /* إيقاع الخطوة مربوط بطول خطوة متناسب مع ارتفاع الشخص في العالم،
+        فلا انزلاق قدمين عند تغير السرعة أو مقياس الخريطة */
+     var stridePx=Math.max(1,getHumanDimensions(mapWorldW*CITY_W,w.def.heightVariant).height*2.4);
+     w.walk.timeScale=Math.max(0.55,Math.min(1.7,speed/stridePx));
      w.mixer.update(dt);
     }
-    /* [map-camera] نفس تحويل الخريطة بالضبط: لا زوم مستقل للكانفس */
+    /* [map-camera] نفس تحويل الخريطة بالضبط: لا زوم مستقل للكانفس.
+       إحداثيات عالم لا شاشة، وارتكاز Bottom Center عند القدمين:
+       أصل النموذج عند الأرض والجسم يمتد لأعلى، والظل عند نقطة التلامس. */
+    var dims=getHumanScreenDimensions(mapWorldW*CITY_W,mapScale,w.def.heightVariant);
     var sx=mapTX+(CITY_X+w.x/100*CITY_W)*mapWorldW*mapScale;
     var sy=mapTY+(CITY_Y+w.y/100*CITY_H)*mapWorldH*mapScale;
-    w.group.position.set(sx,-sy,0);
-    w.group.scale.setScalar(scale);
+    /* إزاحة حارة جانبية صغيرة (أقل من عرض شخص) تمنع التكديس في نقطة
+       واحدة وتبقى داخل ممر المشي، وتتدرج مع الزوم ككل عناصر العالم */
+    if(w.lane===undefined)w.lane=(walkers.indexOf(w)%3-1)*0.55;
+    var lanePx=w.lane*dims.width;
+    var ldx=0,ldy=0;
+    if(w.dirX!==undefined){var dl=Math.hypot(w.dirX,w.dirY)||1;ldx=-w.dirY/dl*lanePx;ldy=w.dirX/dl*lanePx;}
+    sx+=ldx;sy+=ldy;
+    /* Depth Sorting: الأقرب لأسفل الشاشة أمام الأبعد، داخل طبقة
+       الأشخاص فقط؛ أزرار الواجهة والتسميات في طبقات أعلى دائمًا */
+    w.group.position.set(sx,-sy,Math.max(-40,Math.min(40,sy/Math.max(1,r.height)*20)));
+    w.group.scale.setScalar(dims.height/modelH);
     w.group.visible=sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
-    if(w.nameEl){w.nameEl.style.left=Math.max(26,Math.min(r.width-26,sx))+'px';w.nameEl.style.top=Math.max(46,sy-personH-2)+'px';
-     w.nameEl.style.display=(w.group.visible&&sy-personH>40)?'':'none';}
+    if(w.nameEl){w.nameEl.style.left=Math.max(26,Math.min(r.width-26,sx))+'px';w.nameEl.style.top=Math.max(46,sy-dims.height-2)+'px';
+     w.nameEl.style.display=(w.group.visible&&sy-dims.height>40)?'':'none';}
    });
    if(meetEl.style.display!=='none'){
     meetEl.style.left=(mapTX+(CITY_X+(+meetEl.dataset.x)/100*CITY_W)*mapWorldW*mapScale)+'px';
@@ -3767,28 +3846,56 @@ if(navigator.permissions&&navigator.geolocation){
 }
 setInterval(applyAmbience,300000);
 el('city').innerHTML=cities.map(function(c){return '<option>'+c+'</option>'}).join('');
-
-
 /* واجهة الافتتاح المعتمدة 01f + تنسيق واجهة لعبة عالمية:
    سواد كامل بلا أيقونة، انبثاق سريع 7.5 ثانية (عربية، حراسة، سكرتيرة،
    زعيم، لوجو) بموسيقى هادية، تحميل حقيقي بنسبة من الأصول، قائمة رئيسية
    بأزرار فعلية، و«الساحة الصامتة» تبدأ مع بداية اللعبة/أول لمسة. */
+var INTRO_SCENE_MS=7500;
 var introFinished=false,introSceneDone=false,introCoreReady=false,introTimers=[],introPctShown=0;
 var introAssets={video:0,map:0,icon:0,audio:0};
+var introFailed={};
 var introWeights={video:50,map:30,icon:10,audio:10};
+function introCalcPct(){
+ var pct=0;
+ for(var k in introWeights){
+  if(introFailed[k])continue; /* الفشل لا يُحسب موردًا مكتملًا أبدًا */
+  pct+=introWeights[k]*Math.max(0,Math.min(1,introAssets[k]||0));
+ }
+ return Math.round(pct);
+}
 function introSetPct(){
- var pct=0;for(var k in introWeights)pct+=introWeights[k]*Math.min(1,introAssets[k]||0);
- pct=Math.round(pct);if(pct<introPctShown)pct=introPctShown;introPctShown=pct;
+ var pct=introCalcPct();introPctShown=pct;
  var bar=el('introBar'),wrap=el('introBarWrap'),lbl=el('introPct');
  if(bar)bar.style.width=pct+'%';
  if(wrap)wrap.setAttribute('aria-valuenow',String(pct));
  if(lbl)lbl.textContent=pct+'%';
- if(pct>=90)introCoreReady=true;
+ introCoreReady=(pct>=100&&!Object.keys(introFailed).length);
  introMaybeReady();
+ return pct;
+}
+function introAssetOk(key,value){
+ delete introFailed[key];
+ introAssets[key]=Math.max(introAssets[key]||0,Math.max(0,Math.min(1,value===undefined?1:value)));
+ if(!Object.keys(introFailed).length){
+  var ov=el('introOverlay');if(ov)ov.classList.remove('error');
+ }
+ return introSetPct();
+}
+function introAssetFail(key,msg){
+ introFailed[key]=msg||key;
+ introAssets[key]=0; /* لا نسبة نجاح لمورد فاشل */
+ var pct=introSetPct();
+ introError(msg||'تعذّر تحميل أحد موارد الافتتاح، تقدر تعيد المحاولة.');
+ return pct;
 }
 function introMaybeReady(){
  var ov=el('introOverlay');if(!ov||introFinished)return;
- if(introSceneDone&&introCoreReady){ov.classList.remove('loading');ov.classList.add('ready')}
+ var ready=!!(introSceneDone&&introCoreReady);
+ ov.classList.toggle('ready',ready);
+ if(ready)ov.classList.remove('loading');
+ ['introStart','introContinue'].forEach(function(id){
+  var b=el(id);if(b)b.disabled=!ready;
+ });
 }
 function introShowReady(){introSceneDone=true;introMaybeReady()}
 function introError(msg){
@@ -3812,11 +3919,35 @@ function introToggleSound(){
  }
  introSoundLabel();
 }
+function introLoadImage(key,url){
+ var im=new Image();
+ im.onload=function(){introAssetOk(key,1)};
+ im.onerror=function(){introAssetFail(key,'تعذّر تحميل صورة أساسية للافتتاح، تقدر تعيد المحاولة.')};
+ im.src=url;
+ return im;
+}
+function introLoadAudio(){
+ var au=new Audio('/audio/silent-square.mp3?v=337');au.preload='metadata';
+ au.addEventListener('loadedmetadata',function(){introAssetOk('audio',1)});
+ au.addEventListener('error',function(){introAssetFail('audio','تعذّر تحميل موسيقى الافتتاح، تقدر تعيد المحاولة.')});
+ if(au.load)au.load();
+ return au;
+}
 function introRetry(){
+ var failed=Object.keys(introFailed);
  var ov=el('introOverlay'),vid=el('introVideo');
  if(ov)ov.classList.remove('error','fallback');
- introAssets.video=0;introSetPct();
- if(vid){vid.load();introPlayVideo()}
+ if(!failed.length&&navigator.onLine===false){
+  introError('الاتصال مقطوع دلوقتي، وصّل النت وحاول تاني يا زعيم.');return;
+ }
+ failed.forEach(function(key){
+  delete introFailed[key];introAssets[key]=0;
+  if(key==='video'&&vid){vid.load();introPlayVideo()}
+  else if(key==='map')introLoadImage('map','/img/map-v333-lo.webp?v=46');
+  else if(key==='icon')introLoadImage('icon','/img/icon.webp?v=28');
+  else if(key==='audio')introLoadAudio();
+ });
+ introSetPct();
 }
 function introOpenSettings(){finishIntro();openPanel('settingsPanel')}
 function finishIntro(){
@@ -3826,7 +3957,6 @@ function finishIntro(){
  ['introStart','introContinue','introSkip'].forEach(function(id){var b=el(id);if(b)b.disabled=true});
  if(vid){try{vid.pause()}catch(e){}}
  if(ov){ov.classList.add('done');setTimeout(function(){if(ov.parentNode)ov.parentNode.removeChild(ov)},650)}
- /* بداية اللعبة: «الساحة الصامتة» تبدأ دلوقتي بـFade In تدريجي */
  if(musicWanted){
   var music=ensureBgMusic();music.volume=0;startMusic(true);
   var step=0,fade=setInterval(function(){
@@ -3843,9 +3973,8 @@ function introPlayVideo(){
   vid.muted=true;
   var p2;try{p2=vid.play()}catch(e){p2=null}
   if(p2&&p2.catch)p2.catch(function(){
-   ov.classList.add('fallback');introAssets.video=1;introSetPct();
-   introError('تعذّر تشغيل مشهد الافتتاح، لكن اللعبة جاهزة يا زعيم.');
-   introShowReady();
+   if(ov)ov.classList.add('fallback');
+   introAssetFail('video','تعذّر تشغيل مشهد الافتتاح، تقدر تعيد المحاولة أو تتخطى.');
   });
   var unmute=function(){
    document.removeEventListener('pointerdown',unmute,true);
@@ -3863,30 +3992,22 @@ function startIntro(){
  introSoundLabel();
  if(!ov||!vid){if(musicWanted)startMusic(true);return}
  if(tok){var c=el('introContinue');if(c)c.style.display=''}
- /* تحميل حقيقي: فيديو الافتتاح + خريطة + أيقونة + موسيقى */
  vid.addEventListener('progress',function(){
   try{
    if(vid.buffered.length&&vid.duration)
-    introAssets.video=Math.max(introAssets.video,vid.buffered.end(vid.buffered.length-1)/vid.duration);
+    introAssetOk('video',vid.buffered.end(vid.buffered.length-1)/vid.duration);
   }catch(e){}
-  introSetPct();
  });
- vid.addEventListener('canplaythrough',function(){introAssets.video=1;introSetPct()});
+ vid.addEventListener('canplaythrough',function(){introAssetOk('video',1)});
  vid.addEventListener('ended',introShowReady);
  vid.addEventListener('error',function(){
-  ov.classList.add('fallback');introAssets.video=1;introSetPct();
-  introError('مشهد الافتتاح مش متاح دلوقتي، تقدر تعيد المحاولة أو تبدأ اللعبة.');
-  introShowReady();
+  ov.classList.add('fallback');
+  introAssetFail('video','مشهد الافتتاح مش متاح دلوقتي، تقدر تعيد المحاولة أو تتخطى.');
  },true);
- [['map','/img/map-v333-lo.webp?v=46'],['icon','/img/icon.webp?v=28']].forEach(function(pair){
-  var im=new Image();
-  im.onload=im.onerror=function(){introAssets[pair[0]]=1;introSetPct()};
-  im.src=pair[1];
- });
- var au=new Audio('/audio/silent-square.mp3?v=337');au.preload='metadata';
- au.addEventListener('loadedmetadata',function(){introAssets.audio=1;introSetPct()});
- au.addEventListener('error',function(){introAssets.audio=1;introSetPct()});
- window.addEventListener('offline',function(){introError('الاتصال مقطوع دلوقتي، اللعبة هتكمل بالمتاح يا زعيم.')});
+ introLoadImage('map','/img/map-v333-lo.webp?v=46');
+ introLoadImage('icon','/img/icon.webp?v=28');
+ introLoadAudio();
+ window.addEventListener('offline',function(){introError('الاتصال مقطوع دلوقتي، وصّل النت وحاول تاني يا زعيم.')});
  document.addEventListener('visibilitychange',function(){
   if(introFinished)return;
   if(document.hidden){try{vid.pause()}catch(e){}}
@@ -3895,15 +4016,16 @@ function startIntro(){
  var weak=false;
  try{weak=window.matchMedia('(prefers-reduced-motion: reduce)').matches||(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)}catch(e){}
  if(weak){
-  /* أجهزة ضعيفة/تقليل حركة: آخر لقطة ثابتة وقائمة فورًا بلا تقطيع */
   vid.addEventListener('loadedmetadata',function(){try{vid.currentTime=Math.min(7.4,vid.duration||7.4);vid.pause()}catch(e){}});
-  introAssets.video=1;introSetPct();introShowReady();
  }else{
   introPlayVideo();
-  introTimers.push(setTimeout(introShowReady,5800));
  }
- /* أمان: لا سواد دائم — القائمة تظهر بعد 9 ثوانٍ مهما حصل */
- introTimers.push(setTimeout(function(){introCoreReady=true;introShowReady()},9000));
+ /* المشهد المعتمد 7.5 ثانية بالضبط، لا 5.8 */
+ introTimers.push(setTimeout(introShowReady,INTRO_SCENE_MS));
+ /* أمان: بعد 12 ثانية تظهر حالة الخطأ وإعادة المحاولة، من غير اعتبار الفشل نجاحًا */
+ introTimers.push(setTimeout(function(){
+  if(!introCoreReady)introError('التحميل أخد وقت أطول من المعتاد، تقدر تعيد المحاولة أو تتخطى.');
+ },12000));
  introSetPct();
 }
 
