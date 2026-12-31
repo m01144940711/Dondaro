@@ -325,9 +325,10 @@ test("startVehicleMission يوقف الحركة ويظهر خطأ عند تعذ�
   const { startVehicleMission } = new Function("el", "alert", code)(
     () => layer, (m) => alerts.push(m));
   assert.equal(startVehicleMission("no-such-building"), false);
-  assert.equal(layer.innerHTML, "", "المركبات ما اترسمتش");
+  assert.equal(layer.innerHTML, "مركبات قديمة", "فشل العرض لا يمسح مركبات قائمة ولا يلغي المهمة");
   assert.equal(alerts.length, 1);
-  assert.match(alerts[0], /تعذر تحريك المركبات/);
+  assert.match(alerts[0], /تعذر تحريك المركبات بصريًا/);
+  assert.match(alerts[0], /المهمة نفسها شغالة/);
 });
 
 test("حفظ D1 على SQLite حقيقي: تزامن بلا فقد ونسخة version دقيقة", async () => {

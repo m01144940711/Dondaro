@@ -42,8 +42,9 @@ export function screenToMap(p, view) {
 // المركز دائمًا على خط المنتصف لأن المسار نفسه خطوط منتصف،
 // والتقدم والسرعة والمسافات كلها بالبكسل الفعلي.
 export class VehicleSim {
-  constructor(route, vehicle) {
+  constructor(route, vehicle, delay = 0) {
     this.route = route; this.vehicle = vehicle;
+    this.delay = Math.max(0, delay); // تأخير انطلاق صريح بالثواني
     this.seg = 0; this.segDist = 0; this.speed = 0; this.done = false;
     this.pos = route[0].point.slice();
     this.heading = this.#segHeading(0);
@@ -67,6 +68,11 @@ export class VehicleSim {
   }
   step(dt, others = []) {
     if (this.done) return this.pos;
+    if (this.delay > 0) { // واقفة قبل الانطلاق: لا حركة ولا سرعة سالبة
+      this.delay = Math.max(0, this.delay - dt);
+      this.speed = 0;
+      return this.pos;
+    }
     const v = this.vehicle;
     const dims = vehicleDimsPx(v);
     const segLen = this.segLens[this.seg];
@@ -115,12 +121,9 @@ export class VehicleSim {
       const p = this.route[this.seg].point, q = this.route[this.seg + 1].point;
       const L = this.segLens[this.seg], t = L ? this.segDist / L : 0;
       this.pos = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-      // دوران سلس نحو اتجاه المقطع
-      const want = this.#segHeading(this.seg);
-      let diff = want - this.heading;
-      while (diff > Math.PI) diff -= 2 * Math.PI;
-      while (diff < -Math.PI) diff += 2 * Math.PI;
-      this.heading += diff * Math.min(1, dt * 8);
+      // الدوران يطابق اتجاه المقطع الحالي بالضبط: لا تأخر زاوي
+      // يجعل جسم المركبة مائلًا عن الأسفلت أثناء الانعطاف.
+      this.heading = this.#segHeading(this.seg);
     }
     return this.pos;
   }

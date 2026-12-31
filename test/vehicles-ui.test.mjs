@@ -44,7 +44,9 @@ function loadVehicleUi() {
     "\nreturn { startPatrols, startVehicleMission," +
     " patrol: function(){return patrolVehicles;}," +
     " mission: function(){return missionVehicles;}," +
-    " rafActive: function(){return vehicleRaf;} };";
+    " rafActive: function(){return vehicleRaf;}," +
+    " patrolPoints: PATROL_POINTS, roadSystem: roadSystem," +
+    " footprint: footprintInsideRoad, net: roadNet };";
   const api = new Function(
     "window", "document", "performance", "el", "alert", code)(
     windowStub, documentStub, { now: () => nowMs },
@@ -115,4 +117,50 @@ test("تكامل الواجهة: إخفاء الصفحة يجمّد الحركة
   const resumed = api.patrol().map(v => [v.el.style.left, v.el.style.top]);
   assert.ok(resumed.some((p, i) => p[0] !== frozen[i][0] || p[1] !== frozen[i][1]),
     "الحركة استؤنفت بعد الإظهار");
+});
+
+test("تشغيل فعلي على الخريطة الأصلية: دوريات طويلة بلا خروج عن الأسفلت", () => {
+  const { api, layer, rafQueue, frame } = loadVehicleUi();
+  api.startPatrols();
+  assert.equal(new Set(layer.children).size, 7, "لا عناصر مركبات مكررة");
+  for (let f = 0; f < 3600; f++) { // دقيقة كاملة بـ60fps
+    frame();
+    assert.equal(rafQueue.length, 1, "حلقة حركة واحدة فقط");
+    if (f % 30 === 0)
+      for (const v of api.patrol()) {
+        assert.ok(api.roadSystem.isRoad(v.sim.pos[0], v.sim.pos[1]),
+          `مركز خارج الأسفلت ${v.sim.pos}`);
+        assert.ok(api.footprint(api.net, v.sim.pos, v.sim.heading, v.cfg),
+          `جسم خارج الأسفلت عند ${v.sim.pos}`);
+      }
+  }
+  assert.equal(api.patrol().length, 7, "الدوريات مستمرة بلا فقدان");
+  assert.equal(new Set(api.patrol().map(v => v.el)).size, 7);
+});
+
+test("مهمة: فشل العرض لا يلغيها ولا يمسح الدوريات، ولا تكرار", () => {
+  const { api, layer, alerts, frame } = loadVehicleUi();
+  api.startPatrols();
+  const patrolEls = layer.children.slice();
+  assert.equal(api.startVehicleMission("unknown-building"), false);
+  assert.equal(api.mission().length, 0);
+  assert.deepEqual(layer.children, patrolEls, "عناصر الدوريات لم تُمسح");
+  assert.match(alerts.at(-1), /المهمة نفسها شغالة/);
+  // مصدر dispatchMission: الإرسال للسيرفر أولًا ولا إلغاء عند فشل العرض
+  const dispatch = ui.slice(ui.indexOf("async function dispatchMission"),
+                            ui.indexOf("async function claimDispatch"));
+  assert.ok(dispatch.includes("act('/api/dispatch'"));
+  assert.ok(dispatch.indexOf("/api/dispatch") <
+            dispatch.indexOf("startVehicleMission"));
+  assert.ok(!/cancel|dispatch-cancel/.test(dispatch));
+  // نفس المهمة مرتين: مركبات واحدة لا مكررة، وانطلاق متدرج مخفي
+  assert.equal(api.startVehicleMission("bikers"), true);
+  assert.equal(api.startVehicleMission("bikers"), true);
+  assert.equal(api.mission().length, 4);
+  frame();
+  const hidden = api.mission().filter(v => v.el.style.visibility === "hidden");
+  assert.ok(hidden.length >= 2, "مركبات متأخرة مخفية قبل انطلاقها");
+  for (let i = 0; i < 360; i++) frame(); // 6 ثوانٍ: الكل انطلق
+  assert.ok(api.mission().every(v => v.el.style.visibility === "visible"));
+  assert.ok(api.mission().every(v => v.sim.speed >= 0), "لا سرعة سالبة");
 });

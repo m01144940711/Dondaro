@@ -21,7 +21,7 @@ function vehicleSvg(kind) {
     + '<rect x="22" y="11" width="8" height="4" rx="2" fill="#e63946"/>'
     + '<circle cx="48" cy="8" r="2" fill="#ffe9a8"/><circle cx="48" cy="18" r="2" fill="#ffe9a8"/></svg>';
 }
-function spawnVehicle(kind, from, to) {
+function spawnVehicle(kind, from, to, delay) {
   var cfg = kind === 'bike' ? VEHICLE_CONFIG.bike : VEHICLE_CONFIG.car;
   var route = roadSystem.getRoadPath(from, to, cfg);
   if (!route) {
@@ -36,13 +36,14 @@ function spawnVehicle(kind, from, to) {
     + ';transform:translate(-50%,-50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.8))';
   div.innerHTML = vehicleSvg(kind);
   layer.appendChild(div);
-  return { kind: kind, sim: new VehicleSim(route, cfg), el: div, cfg: cfg };
+  return { kind: kind, sim: new VehicleSim(route, cfg, delay || 0), el: div, cfg: cfg };
 }
 function renderVehicle(v) {
   var p = v.sim.pos;
   // heading محسوب في فضاء بكسل الخريطة 1152×2048، وطبقة العرض
   // بنفس نسبة الأبعاد، فزاوية الشاشة هي heading نفسه.
   var deg = v.sim.heading * 180 / Math.PI;
+  v.el.style.visibility = v.sim.delay > 0 ? 'hidden' : 'visible';
   v.el.style.left = p[0] + '%';
   v.el.style.top = p[1] + '%';
   v.el.style.transform = 'translate(-50%,-50%) rotate(' + deg + 'deg)';
@@ -66,8 +67,13 @@ function vehicleLoop(now) {
   // دورية وصلت: مسار جديد صالح أو إزالة بلا عشوائية فوق المباني
   patrolVehicles = patrolVehicles.filter(function (v) {
     if (!v.sim.done) return true;
-    var dest = patrolDestination(v.kind);
-    var route = dest && roadSystem.getRoadPath(v.sim.pos, dest, v.cfg);
+    var route = null;
+    for (var k = 0; k < PATROL_POINTS.length && !route; k++) {
+      var dest = patrolDestination(v.kind);
+      if (Math.abs(dest[0] - v.sim.pos[0]) < 1e-9 &&
+          Math.abs(dest[1] - v.sim.pos[1]) < 1e-9) continue;
+      route = roadSystem.getRoadPath(v.sim.pos, dest, v.cfg);
+    }
     if (!route) { v.el.remove(); return false; }
     v.sim = new VehicleSim(route, v.cfg);
     return true;
@@ -86,24 +92,32 @@ function patrolDestination() {
   return PATROL_POINTS[patrolIdx];
 }
 function startPatrols() {
-  if (patrolVehicles.length) return;
+  // تكميل العدد الناقص فقط: لا تكرار عند إعادة النداء، ولا فقدان
+  // دائم لو فشل ظهور مركبة مرة.
+  var cars = patrolVehicles.filter(function (v) { return v.kind === 'car'; }).length;
+  var bikes = patrolVehicles.filter(function (v) { return v.kind === 'bike'; }).length;
   var i;
-  for (i = 0; i < VEHICLE_CONFIG.guardCars; i++) {
-    var c = spawnVehicle('car', PATROL_POINTS[i], PATROL_POINTS[(i + 3) % PATROL_POINTS.length]);
-    if (c) patrolVehicles.push(c);
+  for (i = cars; i < VEHICLE_CONFIG.guardCars; i++) {
+    var c = spawnVehicle('car', PATROL_POINTS[i % PATROL_POINTS.length],
+                         PATROL_POINTS[(i + 3) % PATROL_POINTS.length], i * 1.6);
+    if (c) patrolVehicles.push(c); else break;
   }
-  for (i = 0; i < VEHICLE_CONFIG.bikes; i++) {
+  for (i = bikes; i < VEHICLE_CONFIG.bikes; i++) {
     var b = spawnVehicle('bike', PATROL_POINTS[(i + 1) % PATROL_POINTS.length],
-                         PATROL_POINTS[(i + 4) % PATROL_POINTS.length]);
-    if (b) patrolVehicles.push(b);
+                         PATROL_POINTS[(i + 4) % PATROL_POINTS.length], 0.8 + i * 1.6);
+    if (b) patrolVehicles.push(b); else break;
   }
-  ensureVehicleLoop();
+  if (patrolVehicles.length) ensureVehicleLoop();
 }
 function startVehicleMission(buildingId) {
+  // فشل العرض البصري لا يلغي المهمة المسجلة على السيرفر أصلًا:
+  // dispatchMission أرسلها قبل نداء هذه الدالة، والسلوك مقصود
+  // حتى لا تضيع مهمة ومكافأة بسبب مسار بصري.
+  if (missionVehicles.some(function (v) { return v.buildingId === buildingId; }))
+    return true; // نفس المهمة معروضة بالفعل: لا مركبات مكررة
   var origin = BUILDING_POLYGONS[buildingId];
   if (!origin) {
-    var layer0 = el('envoyLayer'); if (layer0) layer0.innerHTML = '';
-    alert('تعذر تحريك المركبات: مبنى غير معروف.');
+    alert('تعذر تحريك المركبات بصريًا: مبنى غير معروف. المهمة نفسها شغالة.');
     return false;
   }
   var outside = buildingId === 'mercenaries';
@@ -112,12 +126,11 @@ function startVehicleMission(buildingId) {
   var count = kind === 'bike' ? VEHICLE_CONFIG.bikes : VEHICLE_CONFIG.guardCars;
   var spawned = 0;
   for (var i = 0; i < count; i++) {
-    var v = spawnVehicle(kind, origin.center, to);
-    if (v) { v.sim.segDist = 0; v.sim.speed = -i * 12; // تأخير انطلاق متدرج (سرعة سالبة px/s)
-      missionVehicles.push(v); spawned++; }
+    var v = spawnVehicle(kind, origin.center, to, i * 1.6); // انطلاق متدرج
+    if (v) { v.buildingId = buildingId; missionVehicles.push(v); spawned++; }
   }
   if (!spawned) {
-    alert('تعذر تحريك المركبات: مفيش مسار أسفلت صالح للوجهة دي. المهمة نفسها شغالة.');
+    alert('تعذر تحريك المركبات بصريًا: مفيش مسار أسفلت صالح للوجهة دي. المهمة نفسها شغالة.');
     return false;
   }
   ensureVehicleLoop();

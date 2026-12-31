@@ -261,3 +261,63 @@ test("road-centerline: Skeletonization يرقق الطريق لخط منتصف �
   for (const [x, y] of pts)
     assert.ok(Math.abs(x - 50) < 4 || Math.abs(y - 50) < 4, `نقطة هيكل شاردة ${x},${y}`);
 });
+
+test("انعطاف: الدوران يطابق اتجاه المقطع والبصمة داخل الأسفلت", () => {
+  const route = findRoute(net, [8.4, 15.6], [66.5, 62.0], car);
+  assert.ok(route && route.length >= 3, "مسار فيه انعطافات");
+  const sim = new VehicleSim(route, car);
+  let turns = 0, prevSeg = 0, guard = 0;
+  while (!sim.done && guard++ < 30000) {
+    sim.step(1 / 30);
+    if (sim.seg !== prevSeg) { turns++; prevSeg = sim.seg; }
+    if (!sim.done) {
+      const a = toPx(route[sim.seg].point), b = toPx(route[sim.seg + 1].point);
+      const want = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      assert.ok(Math.abs(sim.heading - want) < 1e-12,
+        `دوران ${sim.heading} لا يطابق المسار ${want}`);
+      assert.ok(footprintInsideRoad(net, sim.pos, sim.heading, car),
+        `جزء من الجسم خارج الأسفلت عند ${sim.pos}`);
+    }
+  }
+  assert.ok(sim.done && turns >= 1);
+});
+
+test("نقاط الدوريات: كل زوج متصل بمسار صالح للسيارة والدراجة", () => {
+  const pts = [[8.4, 15.6], [94.8, 26.2], [32.1, 87.4],
+               [66.5, 62.0], [47.4, 15.6], [8.4, 73.8]];
+  for (const vehicle of [car, bike])
+    for (let i = 0; i < pts.length; i++)
+      for (let j = 0; j < pts.length; j++) {
+        if (i === j) continue;
+        assert.ok(roads.getRoadPath(pts[i], pts[j], vehicle),
+          `دورية ${i}->${j} بلا مسار صالح`);
+      }
+});
+
+test("تأخير الانطلاق: واقفة تمامًا ثم تنطلق بلا سرعة سالبة", () => {
+  const route = findRoute(net, [8.4, 62.0], [94.8, 62.0], bike);
+  const sim = new VehicleSim(route, bike, 2);
+  const start = sim.pos.slice();
+  for (let i = 0; i < 57; i++) sim.step(1 / 30); // 1.9 ثانية
+  assert.deepEqual(sim.pos, start);
+  assert.equal(sim.speed, 0);
+  for (let i = 0; i < 90; i++) sim.step(1 / 30);
+  assert.ok(sim.progressPx() > 0 && sim.speed > 0, "انطلقت بعد التأخير");
+});
+
+test("تصادم مع تأخير انطلاق: قافلة واحدة بلا تداخل وكلها تصل", () => {
+  const route = findRoute(net, [20, 50.4], [94.8, 50.4], bike);
+  assert.ok(route);
+  const convoy = [0, 1.6, 3.2, 4.8].map(d => new VehicleSim(route, bike, d));
+  const minGap = vehicleDimsPx(bike).lengthPx;
+  let guard = 0;
+  while (!convoy.every(s => s.done) && guard++ < 20000) {
+    for (const s of convoy) s.step(1 / 30, convoy);
+    const launched = convoy.filter(s => s.delay === 0 && !s.done);
+    for (let i = 0; i < launched.length; i++)
+      for (let j = i + 1; j < launched.length; j++)
+        assert.ok(dist(launched[i].pos, launched[j].pos) >= minGap - 1e-9,
+          "مركبتا قافلة متداخلتان");
+  }
+  assert.ok(convoy.every(s => s.done));
+});
