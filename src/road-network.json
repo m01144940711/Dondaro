@@ -1,0 +1,1206 @@
+{
+ "map": "assets/v333/map-v333.webp",
+ "map_size": [
+  1152,
+  2048
+ ],
+ "units": "percent of map image (x: 0-100 left-right, y: 0-100 top-bottom)",
+ "method": "asphalt-score projection peaks inside building-plot gap corridors; width at 60% of peak; per-segment sample validation on full-res image",
+ "confidence_threshold": 0.18,
+ "vertical_roads": [
+  {
+   "center": 8.4,
+   "width": 6.9,
+   "peak_score": 0.37,
+   "corridor": [
+    0.0,
+    8.4
+   ]
+  },
+  {
+   "center": 32.1,
+   "width": 3.0,
+   "peak_score": 0.482,
+   "corridor": [
+    31.8,
+    32.4
+   ]
+  },
+  {
+   "center": 47.4,
+   "width": 3.0,
+   "peak_score": 0.425,
+   "corridor": [
+    46.2,
+    46.8
+   ]
+  },
+  {
+   "center": 66.5,
+   "width": 3.6,
+   "peak_score": 0.356,
+   "corridor": [
+    66.4,
+    68.0
+   ]
+  },
+  {
+   "center": 94.8,
+   "width": 7.1,
+   "peak_score": 0.373,
+   "corridor": [
+    91.8,
+    100.0
+   ]
+  }
+ ],
+ "horizontal_roads": [
+  {
+   "center": 4.2,
+   "width": 0.6,
+   "peak_score": 0.547,
+   "corridor": [
+    0.0,
+    4.2
+   ]
+  },
+  {
+   "center": 15.6,
+   "width": 3.1,
+   "peak_score": 0.456,
+   "corridor": [
+    15.0,
+    15.7
+   ]
+  },
+  {
+   "center": 26.2,
+   "width": 1.5,
+   "peak_score": 0.308,
+   "corridor": [
+    25.1,
+    25.8
+   ]
+  },
+  {
+   "center": 38.3,
+   "width": 1.2,
+   "peak_score": 0.416,
+   "corridor": [
+    37.2,
+    38.5
+   ]
+  },
+  {
+   "center": 50.4,
+   "width": 1.9,
+   "peak_score": 0.519,
+   "corridor": [
+    49.2,
+    50.2
+   ]
+  },
+  {
+   "center": 62.0,
+   "width": 2.6,
+   "peak_score": 0.562,
+   "corridor": [
+    61.4,
+    62.2
+   ]
+  },
+  {
+   "center": 73.8,
+   "width": 2.6,
+   "peak_score": 0.612,
+   "corridor": [
+    73.2,
+    74.2
+   ]
+  },
+  {
+   "center": 87.4,
+   "width": 2.5,
+   "peak_score": 0.644,
+   "corridor": [
+    86.2,
+    87.2
+   ]
+  },
+  {
+   "center": 96.8,
+   "width": 0.6,
+   "peak_score": 0.36,
+   "corridor": [
+    98.0,
+    100.0
+   ]
+  }
+ ],
+ "segments": [
+  {
+   "a": [
+    8.4,
+    4.2
+   ],
+   "b": [
+    8.4,
+    15.6
+   ],
+   "width": 6.9,
+   "mean_score": 0.534,
+   "coverage": 0.783,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    15.6
+   ],
+   "b": [
+    8.4,
+    26.2
+   ],
+   "width": 6.9,
+   "mean_score": 0.165,
+   "coverage": 0.233,
+   "valid": false
+  },
+  {
+   "a": [
+    8.4,
+    26.2
+   ],
+   "b": [
+    8.4,
+    38.3
+   ],
+   "width": 6.9,
+   "mean_score": 0.243,
+   "coverage": 0.347,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    38.3
+   ],
+   "b": [
+    8.4,
+    50.4
+   ],
+   "width": 6.9,
+   "mean_score": 0.43,
+   "coverage": 0.592,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    50.4
+   ],
+   "b": [
+    8.4,
+    62.0
+   ],
+   "width": 6.9,
+   "mean_score": 0.222,
+   "coverage": 0.319,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    62.0
+   ],
+   "b": [
+    8.4,
+    73.8
+   ],
+   "width": 6.9,
+   "mean_score": 0.109,
+   "coverage": 0.167,
+   "valid": false
+  },
+  {
+   "a": [
+    8.4,
+    73.8
+   ],
+   "b": [
+    8.4,
+    87.4
+   ],
+   "width": 6.9,
+   "mean_score": 0.585,
+   "coverage": 0.782,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    87.4
+   ],
+   "b": [
+    8.4,
+    96.8
+   ],
+   "width": 6.9,
+   "mean_score": 0.531,
+   "coverage": 0.737,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    4.2
+   ],
+   "b": [
+    32.1,
+    15.6
+   ],
+   "width": 3.0,
+   "mean_score": 0.441,
+   "coverage": 0.63,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    15.6
+   ],
+   "b": [
+    32.1,
+    26.2
+   ],
+   "width": 3.0,
+   "mean_score": 0.143,
+   "coverage": 0.233,
+   "valid": false
+  },
+  {
+   "a": [
+    32.1,
+    26.2
+   ],
+   "b": [
+    32.1,
+    38.3
+   ],
+   "width": 3.0,
+   "mean_score": 0.425,
+   "coverage": 0.653,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    38.3
+   ],
+   "b": [
+    32.1,
+    50.4
+   ],
+   "width": 3.0,
+   "mean_score": 0.565,
+   "coverage": 0.796,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    50.4
+   ],
+   "b": [
+    32.1,
+    62.0
+   ],
+   "width": 3.0,
+   "mean_score": 0.711,
+   "coverage": 0.979,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    62.0
+   ],
+   "b": [
+    32.1,
+    73.8
+   ],
+   "width": 3.0,
+   "mean_score": 0.662,
+   "coverage": 0.917,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    73.8
+   ],
+   "b": [
+    32.1,
+    87.4
+   ],
+   "width": 3.0,
+   "mean_score": 0.415,
+   "coverage": 0.582,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    87.4
+   ],
+   "b": [
+    32.1,
+    96.8
+   ],
+   "width": 3.0,
+   "mean_score": 0.507,
+   "coverage": 0.711,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    4.2
+   ],
+   "b": [
+    47.4,
+    15.6
+   ],
+   "width": 3.0,
+   "mean_score": 0.393,
+   "coverage": 0.543,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    15.6
+   ],
+   "b": [
+    47.4,
+    26.2
+   ],
+   "width": 3.0,
+   "mean_score": 0.479,
+   "coverage": 0.674,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    26.2
+   ],
+   "b": [
+    47.4,
+    38.3
+   ],
+   "width": 3.0,
+   "mean_score": 0.177,
+   "coverage": 0.306,
+   "valid": false
+  },
+  {
+   "a": [
+    47.4,
+    38.3
+   ],
+   "b": [
+    47.4,
+    50.4
+   ],
+   "width": 3.0,
+   "mean_score": 0.234,
+   "coverage": 0.347,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    50.4
+   ],
+   "b": [
+    47.4,
+    62.0
+   ],
+   "width": 3.0,
+   "mean_score": 0.461,
+   "coverage": 0.617,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    62.0
+   ],
+   "b": [
+    47.4,
+    73.8
+   ],
+   "width": 3.0,
+   "mean_score": 0.224,
+   "coverage": 0.312,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    73.8
+   ],
+   "b": [
+    47.4,
+    87.4
+   ],
+   "width": 3.0,
+   "mean_score": 0.677,
+   "coverage": 0.945,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    87.4
+   ],
+   "b": [
+    47.4,
+    96.8
+   ],
+   "width": 3.0,
+   "mean_score": 0.61,
+   "coverage": 0.842,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    4.2
+   ],
+   "b": [
+    66.5,
+    15.6
+   ],
+   "width": 3.6,
+   "mean_score": 0.523,
+   "coverage": 0.739,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    15.6
+   ],
+   "b": [
+    66.5,
+    26.2
+   ],
+   "width": 3.6,
+   "mean_score": 0.429,
+   "coverage": 0.628,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    26.2
+   ],
+   "b": [
+    66.5,
+    38.3
+   ],
+   "width": 3.6,
+   "mean_score": 0.097,
+   "coverage": 0.163,
+   "valid": false
+  },
+  {
+   "a": [
+    66.5,
+    38.3
+   ],
+   "b": [
+    66.5,
+    50.4
+   ],
+   "width": 3.6,
+   "mean_score": 0.372,
+   "coverage": 0.531,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    50.4
+   ],
+   "b": [
+    66.5,
+    62.0
+   ],
+   "width": 3.6,
+   "mean_score": 0.385,
+   "coverage": 0.532,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    62.0
+   ],
+   "b": [
+    66.5,
+    73.8
+   ],
+   "width": 3.6,
+   "mean_score": 0.449,
+   "coverage": 0.625,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    73.8
+   ],
+   "b": [
+    66.5,
+    87.4
+   ],
+   "width": 3.6,
+   "mean_score": 0.167,
+   "coverage": 0.255,
+   "valid": false
+  },
+  {
+   "a": [
+    66.5,
+    87.4
+   ],
+   "b": [
+    66.5,
+    96.8
+   ],
+   "width": 3.6,
+   "mean_score": 0.482,
+   "coverage": 0.684,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    4.2
+   ],
+   "b": [
+    94.8,
+    15.6
+   ],
+   "width": 7.1,
+   "mean_score": 0.201,
+   "coverage": 0.326,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    15.6
+   ],
+   "b": [
+    94.8,
+    26.2
+   ],
+   "width": 7.1,
+   "mean_score": 0.157,
+   "coverage": 0.233,
+   "valid": false
+  },
+  {
+   "a": [
+    94.8,
+    26.2
+   ],
+   "b": [
+    94.8,
+    38.3
+   ],
+   "width": 7.1,
+   "mean_score": 0.411,
+   "coverage": 0.633,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    38.3
+   ],
+   "b": [
+    94.8,
+    50.4
+   ],
+   "width": 7.1,
+   "mean_score": 0.263,
+   "coverage": 0.327,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    50.4
+   ],
+   "b": [
+    94.8,
+    62.0
+   ],
+   "width": 7.1,
+   "mean_score": 0.393,
+   "coverage": 0.553,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    62.0
+   ],
+   "b": [
+    94.8,
+    73.8
+   ],
+   "width": 7.1,
+   "mean_score": 0.573,
+   "coverage": 0.833,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    73.8
+   ],
+   "b": [
+    94.8,
+    87.4
+   ],
+   "width": 7.1,
+   "mean_score": 0.416,
+   "coverage": 0.6,
+   "valid": true
+  },
+  {
+   "a": [
+    94.8,
+    87.4
+   ],
+   "b": [
+    94.8,
+    96.8
+   ],
+   "width": 7.1,
+   "mean_score": 0.562,
+   "coverage": 0.737,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    4.2
+   ],
+   "b": [
+    32.1,
+    4.2
+   ],
+   "width": 1.07,
+   "mean_score": 0.532,
+   "coverage": 0.821,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    4.2
+   ],
+   "b": [
+    47.4,
+    4.2
+   ],
+   "width": 1.07,
+   "mean_score": 0.71,
+   "coverage": 0.984,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    4.2
+   ],
+   "b": [
+    66.5,
+    4.2
+   ],
+   "width": 1.07,
+   "mean_score": 0.672,
+   "coverage": 0.909,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    4.2
+   ],
+   "b": [
+    94.8,
+    4.2
+   ],
+   "width": 1.07,
+   "mean_score": 0.577,
+   "coverage": 0.781,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    15.6
+   ],
+   "b": [
+    32.1,
+    15.6
+   ],
+   "width": 5.51,
+   "mean_score": 0.544,
+   "coverage": 0.737,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    15.6
+   ],
+   "b": [
+    47.4,
+    15.6
+   ],
+   "width": 5.51,
+   "mean_score": 0.536,
+   "coverage": 0.71,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    15.6
+   ],
+   "b": [
+    66.5,
+    15.6
+   ],
+   "width": 5.51,
+   "mean_score": 0.478,
+   "coverage": 0.623,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    15.6
+   ],
+   "b": [
+    94.8,
+    15.6
+   ],
+   "width": 5.51,
+   "mean_score": 0.406,
+   "coverage": 0.579,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    26.2
+   ],
+   "b": [
+    32.1,
+    26.2
+   ],
+   "width": 2.67,
+   "mean_score": 0.477,
+   "coverage": 0.642,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    26.2
+   ],
+   "b": [
+    47.4,
+    26.2
+   ],
+   "width": 2.67,
+   "mean_score": 0.543,
+   "coverage": 0.726,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    26.2
+   ],
+   "b": [
+    66.5,
+    26.2
+   ],
+   "width": 2.67,
+   "mean_score": 0.313,
+   "coverage": 0.442,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    26.2
+   ],
+   "b": [
+    94.8,
+    26.2
+   ],
+   "width": 2.67,
+   "mean_score": 0.048,
+   "coverage": 0.07,
+   "valid": false
+  },
+  {
+   "a": [
+    8.4,
+    38.3
+   ],
+   "b": [
+    32.1,
+    38.3
+   ],
+   "width": 2.13,
+   "mean_score": 0.552,
+   "coverage": 0.747,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    38.3
+   ],
+   "b": [
+    47.4,
+    38.3
+   ],
+   "width": 2.13,
+   "mean_score": 0.572,
+   "coverage": 0.806,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    38.3
+   ],
+   "b": [
+    66.5,
+    38.3
+   ],
+   "width": 2.13,
+   "mean_score": 0.274,
+   "coverage": 0.403,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    38.3
+   ],
+   "b": [
+    94.8,
+    38.3
+   ],
+   "width": 2.13,
+   "mean_score": 0.293,
+   "coverage": 0.43,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    50.4
+   ],
+   "b": [
+    32.1,
+    50.4
+   ],
+   "width": 3.38,
+   "mean_score": 0.478,
+   "coverage": 0.663,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    50.4
+   ],
+   "b": [
+    47.4,
+    50.4
+   ],
+   "width": 3.38,
+   "mean_score": 0.555,
+   "coverage": 0.758,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    50.4
+   ],
+   "b": [
+    66.5,
+    50.4
+   ],
+   "width": 3.38,
+   "mean_score": 0.554,
+   "coverage": 0.766,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    50.4
+   ],
+   "b": [
+    94.8,
+    50.4
+   ],
+   "width": 3.38,
+   "mean_score": 0.539,
+   "coverage": 0.737,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    62.0
+   ],
+   "b": [
+    32.1,
+    62.0
+   ],
+   "width": 4.62,
+   "mean_score": 0.675,
+   "coverage": 0.853,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    62.0
+   ],
+   "b": [
+    47.4,
+    62.0
+   ],
+   "width": 4.62,
+   "mean_score": 0.569,
+   "coverage": 0.823,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    62.0
+   ],
+   "b": [
+    66.5,
+    62.0
+   ],
+   "width": 4.62,
+   "mean_score": 0.536,
+   "coverage": 0.792,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    62.0
+   ],
+   "b": [
+    94.8,
+    62.0
+   ],
+   "width": 4.62,
+   "mean_score": 0.539,
+   "coverage": 0.719,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    73.8
+   ],
+   "b": [
+    32.1,
+    73.8
+   ],
+   "width": 4.62,
+   "mean_score": 0.617,
+   "coverage": 0.811,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    73.8
+   ],
+   "b": [
+    47.4,
+    73.8
+   ],
+   "width": 4.62,
+   "mean_score": 0.764,
+   "coverage": 0.968,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    73.8
+   ],
+   "b": [
+    66.5,
+    73.8
+   ],
+   "width": 4.62,
+   "mean_score": 0.606,
+   "coverage": 0.896,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    73.8
+   ],
+   "b": [
+    94.8,
+    73.8
+   ],
+   "width": 4.62,
+   "mean_score": 0.611,
+   "coverage": 0.825,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    87.4
+   ],
+   "b": [
+    32.1,
+    87.4
+   ],
+   "width": 4.44,
+   "mean_score": 0.697,
+   "coverage": 0.937,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    87.4
+   ],
+   "b": [
+    47.4,
+    87.4
+   ],
+   "width": 4.44,
+   "mean_score": 0.743,
+   "coverage": 0.952,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    87.4
+   ],
+   "b": [
+    66.5,
+    87.4
+   ],
+   "width": 4.44,
+   "mean_score": 0.691,
+   "coverage": 0.896,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    87.4
+   ],
+   "b": [
+    94.8,
+    87.4
+   ],
+   "width": 4.44,
+   "mean_score": 0.596,
+   "coverage": 0.825,
+   "valid": true
+  },
+  {
+   "a": [
+    8.4,
+    96.8
+   ],
+   "b": [
+    32.1,
+    96.8
+   ],
+   "width": 1.07,
+   "mean_score": 0.3,
+   "coverage": 0.421,
+   "valid": true
+  },
+  {
+   "a": [
+    32.1,
+    96.8
+   ],
+   "b": [
+    47.4,
+    96.8
+   ],
+   "width": 1.07,
+   "mean_score": 0.373,
+   "coverage": 0.548,
+   "valid": true
+  },
+  {
+   "a": [
+    47.4,
+    96.8
+   ],
+   "b": [
+    66.5,
+    96.8
+   ],
+   "width": 1.07,
+   "mean_score": 0.623,
+   "coverage": 0.896,
+   "valid": true
+  },
+  {
+   "a": [
+    66.5,
+    96.8
+   ],
+   "b": [
+    94.8,
+    96.8
+   ],
+   "width": 1.07,
+   "mean_score": 0.324,
+   "coverage": 0.465,
+   "valid": true
+  }
+ ]
+}

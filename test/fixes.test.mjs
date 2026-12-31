@@ -105,10 +105,10 @@ test("تركيب زر تنفيذ المهمة سليم وواجهة استلام
 // --- مراجعة ChatGPT التانية: مسارات شوارع فعلية + قوات وإصابات ---
 function loadStreetSystem() {
   const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
-  const start = ui.indexOf("/* حركة المركبات:");
+  const start = ui.indexOf("/* VEHICLES-CORE");
   const end = ui.indexOf("async function dispatchMission");
   const code = "var BUILDING_POLYGONS=" + polys + ";\n" + ui.slice(start, end) +
-    "\nreturn {streetRoute, STREET_X, STREET_Y, BUILDING_POLYGONS};";
+    "\nreturn {streetRoute, streetGate, validateStreetRoute, pointOnAsphalt, ASPHALT_SEGMENTS, STREET_X, STREET_Y, BUILDING_POLYGONS};";
   return new Function(code)();
 }
 function testPointInPolygon(p, poly) {
@@ -133,32 +133,41 @@ function segmentHitsPolygon(a, b, poly) {
   }
   return false;
 }
-test("مسارات المركبات على شبكة الشوارع ولا تعبر أي مبنى", () => {
-  const { streetRoute, STREET_X, STREET_Y, BUILDING_POLYGONS } = loadStreetSystem();
+test("مسارات المركبات على الأسفلت الظاهر في الخريطة بس", () => {
+  const { streetRoute, pointOnAsphalt } = loadStreetSystem();
   const origins = ["bikers", "mercenaries", "garage", "palace", "port", "range"];
-  const dests = [[18, 86.7], [97, 98.7]]; // داخل السور وخارجه
+  const dests = [[32.1, 87.4], [94.8, 26.2]]; // داخل السور وبوابة شرقية على الشبكة المستخرجة
   for (const origin of origins) for (const dest of dests) {
-    const route = streetRoute(origin, dest, dest[0] > 95);
-    assert.ok(route.length >= 3, origin + " route too short");
+    const route = streetRoute(origin, dest, dest[0] >= 100);
+    assert.ok(route && route.length >= 2, origin + " route missing");
     assert.deepEqual(route[route.length - 1], dest);
+    // كل نقطة مرسومة على المسار، بعينات كثيفة، على مقطع أسفلت متتبع بصريًا
     for (let i = 1; i < route.length; i++) {
       const a = route[i-1], b = route[i];
-      // كل مقطع أفقي أو رأسي على شارع، مش خط مائل يخترق البلوكات
       assert.ok(Math.abs(a[0]-b[0]) < 1e-9 || Math.abs(a[1]-b[1]) < 1e-9,
         origin + " segment " + i + " not axis-aligned: " + a + "->" + b);
-      for (const [id, rec] of Object.entries(BUILDING_POLYGONS)) {
-        if (i === 1 && id === origin) continue; // الخروج من المبنى نفسه لأقرب شارع
-        assert.ok(!segmentHitsPolygon(a, b, rec.polygon),
-          origin + "->" + dest + " segment " + i + " crosses " + id);
-      }
-      // نقاط الشوارع الوسيطة على خطوط الشبكة الفعلية
-      if (i < route.length - 1) {
-        const p = route[i];
-        assert.ok(STREET_X.some(x => Math.abs(x-p[0]) < 1e-9) || STREET_Y.some(y => Math.abs(y-p[1]) < 1e-9),
-          origin + " waypoint off street grid: " + p);
+      const steps = Math.max(2, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) * 20));
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        const q = [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+        assert.ok(pointOnAsphalt(q), origin + "->" + dest + " off asphalt at " + q);
+        // ممنوع تكرار عيب لقطة محمد: فوق السوق أو جوه قصر الزعيم
+        assert.ok(!(q[0] > 10 && q[0] < 31 && q[1] > 26 && q[1] < 37),
+          origin + " route over market at " + q);
+        assert.ok(!(q[0] > 35 && q[0] < 65 && q[1] > 27 && q[1] < 37),
+          origin + " route through palace at " + q);
       }
     }
   }
+  // مسار الدراجين على خطوط منتصف الشبكة المستخرجة من الصورة
+  const bikersRoute = streetRoute("bikers", [32.1, 87.4]);
+  assert.deepEqual(bikersRoute[0], [47.4, 9.5]); // أقرب شارع بالبكسل الفعلي (103.7px غربًا مقابل 124.9px جنوبًا)
+  assert.deepEqual(bikersRoute[bikersRoute.length - 1], [32.1, 87.4]);
+  // نقاط العيب القديمة مش أسفلت: x=32.1 في المسكن، x=48 في القصر، قلب السوق
+  assert.equal(pointOnAsphalt([32.1, 20]), false);
+  assert.equal(pointOnAsphalt([48, 31]), false);
+  assert.equal(pointOnAsphalt([20, 31.4]), false);
+  assert.equal(pointOnAsphalt([97, 98.7]), false);
 });
 function finishDispatch(env, token) {
   const row = env.DB.rows.get(token);
@@ -265,45 +274,48 @@ class SqliteD1 {
 }
 
 test("مسار غير صالح أو وجهة لا تُوصَل: null وخطأ، مش نقطة عشوائية", () => {
-  const { streetRoute, BUILDING_POLYGONS } = loadStreetSystem();
+  const { streetRoute, ASPHALT_SEGMENTS, BUILDING_POLYGONS } = loadStreetSystem();
   const palaceCenter = BUILDING_POLYGONS.palace.center;
   // وجهة جوه مبنى: مفيش بوابة صالحة ليها
   assert.equal(streetRoute("bikers", palaceCenter, false), null);
   // مبنى بداية غير معروف / إحداثيات فاسدة / بره الخريطة
-  assert.equal(streetRoute("no-such-building", [18, 86.7], false), null);
+  assert.equal(streetRoute("no-such-building", [18, 86.8], false), null);
   assert.equal(streetRoute("bikers", [NaN, 50], false), null);
   assert.equal(streetRoute("bikers", [150, 50], false), null);
   assert.equal(streetRoute("bikers", null, false), null);
+  assert.equal(streetRoute("bikers", [97, 98.7], true), null); // وجهة قديمة بره الأسفلت
   // شبكة شوارع فاضية = تعذر وصول كامل
   const empty = loadStreetSystem();
-  empty.STREET_X.length = 0; empty.STREET_Y.length = 0;
-  assert.equal(empty.streetRoute("bikers", [18, 86.7], false), null);
+  empty.ASPHALT_SEGMENTS.length = 0;
+  assert.equal(empty.streetRoute("bikers", [18, 86.8], false), null);
 });
 
 test("validateStreetRoute يرفض القطر وعبور المباني ويقبل المسار الصالح", () => {
   const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
-  const start = ui.indexOf("/* حركة المركبات:");
+  const start = ui.indexOf("/* VEHICLES-CORE");
   const end = ui.indexOf("async function dispatchMission");
   const code = "var BUILDING_POLYGONS=" + polys + ";\n" + ui.slice(start, end) +
-    "\nreturn {streetRoute, streetGate, validateStreetRoute, BUILDING_POLYGONS};";
+    "\nreturn {streetRoute, streetGate, validateStreetRoute, pointOnAsphalt, BUILDING_POLYGONS};";
   const { streetRoute, streetGate, validateStreetRoute, BUILDING_POLYGONS } = new Function(code)();
-  const from = BUILDING_POLYGONS.bikers.center, to = [18, 86.7];
+  const from = BUILDING_POLYGONS.bikers.center, to = [32.1, 87.4];
   const good = streetRoute("bikers", to, false);
   assert.ok(good && validateStreetRoute(good, from, to, "bikers"));
   // خط مباشر مائل من المبنى للوجهة: مرفوض
   assert.equal(validateStreetRoute([from, to], from, to, "bikers"), false);
-  // مسار محوري لكنه يعدي جوه قصر الزعيم: مرفوض
+  // مسارات محورية لكنها مش على الأسفلت الظاهر: مرفوضة
   const c = BUILDING_POLYGONS.palace.center;
-  assert.equal(validateStreetRoute([[c[0], 2], [c[0], 98.7]], [c[0], 2], [c[0], 98.7], null), false);
+  assert.equal(validateStreetRoute([[48, 25.9], [48, 37.9]], [48, 25.9], [48, 37.9], null), false);
+  assert.equal(validateStreetRoute([[32.1, 15.8], [32.1, 25.9]], [32.1, 15.8], [32.1, 25.9], null), false);
+  assert.deepEqual(streetGate(from, "bikers"), [47.4, 9.5]); // أقرب بوابة بالبكسل 1152×2048 لا بوحدات %
   // بوابة لنقطة جوه مبنى من غير استثناء: null مش أول مرشح
   assert.equal(streetGate(c, null), null);
   // نقطة نهاية غلط أو بره الحدود: مرفوض
-  assert.equal(validateStreetRoute(good, from, [18, 90], "bikers"), false);
+  assert.equal(validateStreetRoute(good, from, [32.1, 90], "bikers"), false);
 });
 
 test("startVehicleMission يوقف الحركة ويظهر خطأ عند تعذر المسار", () => {
   const polys = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/)[1];
-  const start = ui.indexOf("/* حركة المركبات:");
+  const start = ui.indexOf("/* VEHICLES-CORE");
   const end = ui.indexOf("async function dispatchMission");
   const alerts = [];
   const layer = { innerHTML: "مركبات قديمة", querySelectorAll: () => [] };
@@ -313,9 +325,10 @@ test("startVehicleMission يوقف الحركة ويظهر خطأ عند تعذ�
   const { startVehicleMission } = new Function("el", "alert", code)(
     () => layer, (m) => alerts.push(m));
   assert.equal(startVehicleMission("no-such-building"), false);
-  assert.equal(layer.innerHTML, "", "المركبات ما اترسمتش");
+  assert.equal(layer.innerHTML, "مركبات قديمة", "فشل العرض لا يمسح مركبات قائمة ولا يلغي المهمة");
   assert.equal(alerts.length, 1);
-  assert.match(alerts[0], /تعذر تحريك المركبات/);
+  assert.match(alerts[0], /تعذر تحريك المركبات بصريًا/);
+  assert.match(alerts[0], /المهمة نفسها شغالة/);
 });
 
 test("حفظ D1 على SQLite حقيقي: تزامن بلا فقد ونسخة version دقيقة", async () => {
