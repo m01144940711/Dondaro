@@ -764,7 +764,11 @@ input,select{background:#fffdf4!important;color:var(--y-ink)!important;border:2p
 /* v3.38: واجهة افتتاح معتمدة — انبثاق سريع 7.5 ثانية من السواد من غير أيقونة أولى */
 #introOverlay{position:fixed;inset:0;z-index:300;background:#020204;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .55s ease}
 #introOverlay.done{opacity:0;pointer-events:none}
-#introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#020204}
+#introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#020204;opacity:0;transition:opacity .45s ease}
+#introOverlay.video-visible #introVideo{opacity:1}
+#introPoster{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(90% 70% at 50% 42%,#2a1c10,#020204 75%);color:#ffd968;font-weight:900;letter-spacing:4px;font-size:clamp(30px,9vw,54px);text-shadow:0 4px 24px #000}
+#introPoster img{width:min(132px,34vw);height:auto;object-fit:contain;filter:drop-shadow(0 10px 28px rgba(0,0,0,.8))}
+#introStatus{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + clamp(92px,13dvh,124px));width:min(340px,88vw);text-align:center;color:#ffe9a8;font-weight:850;font-size:clamp(13px,3.8vw,16px);text-shadow:0 2px 8px #000,0 0 14px rgba(0,0,0,.9);pointer-events:none}
 #introFallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(90% 70% at 50% 42%,#2a1c10,#020204 75%);color:#ffd968;font-weight:900;letter-spacing:4px;font-size:clamp(30px,9vw,54px);text-shadow:0 4px 24px #000}
 #introOverlay.fallback #introFallback{display:flex}
 #introOverlay.fallback #introVideo{display:none}
@@ -1076,8 +1080,10 @@ button:disabled{opacity:.62!important}
 <body>
 <div id="stage">
   <div id="introOverlay" class="loading" role="dialog" aria-modal="true" aria-label="افتتاح DONDARO">
+    <div id="introPoster" aria-hidden="true"><img src="/img/icon.webp?v=28" alt=""><span>DONDARO</span></div>
     <video id="introVideo" src="/video/intro-calm.mp4?v=338" preload="auto" playsinline webkit-playsinline muted></video>
     <div id="introFallback">DONDARO</div>
+    <div id="introStatus" aria-live="polite">بنجهّز المشهد والخريطة والموسيقى…</div>
     <button id="introSkip" type="button" onclick="finishIntro()">تخطي ›</button>
     <div id="introLoading" aria-live="polite">جارٍ تجهيز عالم DONDARO <span id="introPct">0%</span></div>
     <div id="introBarWrap" role="progressbar" aria-label="تقدم التحميل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="introBar"></div></div>
@@ -4196,7 +4202,24 @@ var INTRO_SCENE_MS=7500;
 var introFinished=false,introSceneDone=false,introCoreReady=false,introTimers=[],introPctShown=0;
 var introAssets={video:0,map:0,icon:0,audio:0};
 var introFailed={};
+var introAssetTimers={};
+var introAssetTimeoutMs={video:15000,map:8000,icon:8000,audio:8000};
 var introWeights={video:50,map:30,icon:10,audio:10};
+function introSetStatus(msg){var st=el('introStatus');if(st)st.textContent=msg}
+function introClearAssetTimer(key){
+ if(introAssetTimers[key]){clearTimeout(introAssetTimers[key]);delete introAssetTimers[key]}
+}
+function introArmAssetTimeout(key){
+ introClearAssetTimer(key);
+ introAssetTimers[key]=setTimeout(function(){
+  delete introAssetTimers[key];
+  if(introFinished||introAssets[key]>=1||introFailed[key])return;
+  var names={video:'مشهد الافتتاح',map:'الخريطة',icon:'أيقونة اللعبة',audio:'موسيقى الافتتاح'};
+  if(key==='video'){var ov=el('introOverlay');if(ov)ov.classList.add('fallback')}
+  introAssetFail(key,'تعذّر تحميل '+names[key]+'، تقدر تعيد المحاولة أو تتخطى.');
+ },introAssetTimeoutMs[key]||8000);
+ introTimers.push(introAssetTimers[key]);
+}
 function introCalcPct(){
  var pct=0;
  for(var k in introWeights){
@@ -4217,14 +4240,20 @@ function introSetPct(){
 }
 function introAssetOk(key,value){
  delete introFailed[key];
+ if((value===undefined?1:value)>=1)introClearAssetTimer(key);
  introAssets[key]=Math.max(introAssets[key]||0,Math.max(0,Math.min(1,value===undefined?1:value)));
  if(!Object.keys(introFailed).length){
-  var ov=el('introOverlay');if(ov)ov.classList.remove('error');
+  var ov=el('introOverlay'),err=el('introError');
+  if(ov)ov.classList.remove('error');
+  if(err)err.textContent='';
+  introSetStatus(introCalcPct()>=100?'كل حاجة جاهزة يا زعيم 👑':'بنجهّز المشهد والخريطة والموسيقى…');
  }
  return introSetPct();
 }
 function introAssetFail(key,msg){
+ introClearAssetTimer(key);
  introFailed[key]=msg||key;
+ introSetStatus(key==='map'?'في مشكلة في تحميل الخريطة.':'في مشكلة في تحميل أحد موارد الافتتاح.');
  introAssets[key]=0; /* لا نسبة نجاح لمورد فاشل */
  var pct=introSetPct();
  introError(msg||'تعذّر تحميل أحد موارد الافتتاح، تقدر تعيد المحاولة.');
@@ -4263,13 +4292,15 @@ function introToggleSound(){
 }
 function introLoadImage(key,url){
  var im=new Image();
+ introArmAssetTimeout(key);
  im.onload=function(){introAssetOk(key,1)};
- im.onerror=function(){introAssetFail(key,'تعذّر تحميل صورة أساسية للافتتاح، تقدر تعيد المحاولة.')};
+ im.onerror=function(){introAssetFail(key,key==='map'?'تعذّر تحميل الخريطة، تقدر تعيد المحاولة أو تتخطى.':'تعذّر تحميل أيقونة اللعبة، تقدر تعيد المحاولة.')};
  im.src=url;
  return im;
 }
 function introLoadAudio(){
  var au=new Audio('/audio/silent-square.mp3?v=337');au.preload='metadata';
+ introArmAssetTimeout('audio');
  au.addEventListener('loadedmetadata',function(){introAssetOk('audio',1)});
  au.addEventListener('error',function(){introAssetFail('audio','تعذّر تحميل موسيقى الافتتاح، تقدر تعيد المحاولة.')});
  if(au.load)au.load();
@@ -4279,12 +4310,14 @@ function introRetry(){
  var failed=Object.keys(introFailed);
  var ov=el('introOverlay'),vid=el('introVideo');
  if(ov)ov.classList.remove('error','fallback');
+ var err=el('introError');if(err)err.textContent='';
+ introSetStatus('بنجهّز المشهد والخريطة والموسيقى…');
  if(!failed.length&&navigator.onLine===false){
   introError('الاتصال مقطوع دلوقتي، وصّل النت وحاول تاني يا زعيم.');return;
  }
  failed.forEach(function(key){
   delete introFailed[key];introAssets[key]=0;
-  if(key==='video'&&vid){vid.load();introPlayVideo()}
+  if(key==='video'&&vid){introArmAssetTimeout('video');vid.load();introPlayVideo()}
   else if(key==='map')introLoadImage('map','/img/map-v333-lo.webp?v=46');
   else if(key==='icon')introLoadImage('icon','/img/icon.webp?v=28');
   else if(key==='audio')introLoadAudio();
@@ -4295,6 +4328,7 @@ function introOpenSettings(){finishIntro();openPanel('settingsPanel')}
 function finishIntro(){
  if(introFinished)return;introFinished=true;
  introTimers.forEach(clearTimeout);introTimers.forEach(clearInterval);
+ Object.keys(introAssetTimers).forEach(introClearAssetTimer);
  var ov=el('introOverlay'),vid=el('introVideo');
  ['introStart','introContinue','introSkip'].forEach(function(id){var b=el(id);if(b)b.disabled=true});
  if(vid){try{vid.pause()}catch(e){}}
@@ -4334,13 +4368,18 @@ function startIntro(){
  introSoundLabel();
  if(!ov||!vid){if(musicWanted)startMusic(true);return}
  if(tok){var c=el('introContinue');if(c)c.style.display=''}
+ introArmAssetTimeout('video');
+ vid.addEventListener('loadeddata',function(){ov.classList.add('video-visible');introAssetOk('video',0.25)});
+ vid.addEventListener('canplay',function(){ov.classList.add('video-visible');introAssetOk('video',0.75)});
  vid.addEventListener('progress',function(){
   try{
-   if(vid.buffered.length&&vid.duration)
+   if(vid.buffered.length&&vid.duration){
+    ov.classList.add('video-visible');
     introAssetOk('video',vid.buffered.end(vid.buffered.length-1)/vid.duration);
+   }
   }catch(e){}
  });
- vid.addEventListener('canplaythrough',function(){introAssetOk('video',1)});
+ vid.addEventListener('canplaythrough',function(){ov.classList.add('video-visible');introAssetOk('video',1)});
  vid.addEventListener('ended',introShowReady);
  vid.addEventListener('error',function(){
   ov.classList.add('fallback');
