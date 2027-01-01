@@ -10671,13 +10671,21 @@ export const UNIT_IMAGE_BASE64 = Object.freeze({
     "bN79nqo8cYZeQutt7tGrjv86axpxM4LMCi5AX/mMXBeGjk2rCx9zJ0HmD0dAqNTs28LIF9vjv4jI2LBwU/yUZq4R90dAjfqigAAA",
 });
 
-export function embeddedUnitImage(fileName) {
-  const encoded = UNIT_IMAGE_BASE64[fileName];
+const DECODED_IMAGE_CACHE = new Map();
+function decodeEmbeddedImage(cacheKey, encoded) {
   if (!encoded) return null;
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+  let bytes = DECODED_IMAGE_CACHE.get(cacheKey);
+  if (!bytes) {
+    const binary = atob(encoded);
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    DECODED_IMAGE_CACHE.set(cacheKey, bytes);
+  }
+  // نسخة لكل استجابة حتى لا تفصل عملية قراءة الجسم المخزن المؤقت المشترك.
+  return bytes.slice();
+}
+export function embeddedUnitImage(fileName) {
+  return decodeEmbeddedImage("unit:" + fileName, UNIT_IMAGE_BASE64[fileName]);
 }
 
 // أصول قديمة كانت الاختبارات تقرأها من assets الثنائية؛ مضمّنة أيضًا حتى تنجح نسخة فرع نظيفة.
@@ -15853,10 +15861,5 @@ export const LEGACY_ASSET_BASE64 = Object.freeze({
 });
 
 export function embeddedLegacyAsset(fileName) {
-  const encoded = LEGACY_ASSET_BASE64[fileName];
-  if (!encoded) return null;
-  const binary = atob(encoded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+  return decodeEmbeddedImage("legacy:" + fileName, LEGACY_ASSET_BASE64[fileName]);
 }

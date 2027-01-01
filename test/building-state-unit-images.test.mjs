@@ -130,7 +130,7 @@ test("حالة كل مبنى من السيرفر: مقفول قبل المستو
 });
 
 test("صور أشخاص الدراجين والمرتزقة: 16 صورة مميزة مربوطة وموجودة وتتقدم من Worker", async () => {
-  const { env, player } = await playerAt(60, { bikers: 8, mercenaries: 8 });
+  const { env, token, player } = await playerAt(60, { bikers: 8, mercenaries: 8 });
   const bikers = player.buildings.find((b) => b.id === "bikers");
   const mercenaries = player.buildings.find((b) => b.id === "mercenaries");
   assert.deepEqual(bikers.units.map((u) => u.name), [
@@ -165,7 +165,16 @@ test("صور أشخاص الدراجين والمرتزقة: 16 صورة ممي�
     assert.equal(img.status, 200, u.image);
     assert.equal(img.res.headers.get("content-type"), "image/webp");
     assert.equal(Number(img.res.headers.get("content-length")), bytes.length);
+    assert.match(img.res.headers.get("etag") || "", new RegExp(fileName));
   }
+  const unknown = await call(env, "/img/unit-biker-not-real.webp");
+  assert.equal(unknown.status, 404, "قائمة صور القوات دقيقة ولا تفتح مفاتيح KV عشوائية");
+  const lockedTrain = await call(env, "/api/train", {
+    method: "POST", token,
+    body: { building: "training_center", count: 1 },
+  });
+  assert.equal(lockedTrain.status, 400);
+  assert.equal(lockedTrain.data.code, "building_not_open");
 });
 
 test("واجهة المبنى والكروت لا تعرض اتفتح أو تطوير أو أيقونة بدل صورة للمقفول/القوات", async () => {

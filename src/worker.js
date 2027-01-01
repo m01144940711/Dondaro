@@ -1887,6 +1887,8 @@ async function handleAction(request, db, path) {
   } else if (path === "/api/train") {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b) return errorJson("مبنى غير معروف", 400);
+    const trainState = buildingState(b, Math.max(level || 1, levelFromXp(s.xp || 0)), s.buildings[b.id] || 1);
+    if (!trainState.open) return errorJson(b.name + " مقفول فعليًا، فمفيش تدريب منه وما اتخصمش أي حاجة", 400, { code: "building_not_open", reason: trainState.status });
     if (!b.units.length) {
       return errorJson(b.name + " مفيهوش تجنيد بأعداد يا زعيم — التجنيد والتدريب المجمع للدراجين والمرتزقة بس، والحراس والقناصة وحراس الميناء ومشغلو الاتصالات والهاكر بيقدموا على وظيفة، وباقي الشخصيات فريدة بكروت بس", 400);
     }
@@ -2476,7 +2478,7 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/icon-boss.webp" || path === "/img/map-v2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker|mercenary)-[a-z-]+\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/icon-boss.webp" || path === "/img/map-v2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker-(riders|attackers|asphalt-falcons|road-wolves|night-knights|engine-ghosts|legend|asphalt-kings)|mercenary-(mercenaries|snipers|shadow-soldiers|breach-pros|elite-snipers|storm-squad|throne-forces|black-guard))\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
     key = "img:" + path.slice(5, -5).replace(/-v342$/, "-v341");
     type = "image/webp";
@@ -2489,7 +2491,7 @@ async function handleImage(kv, path) {
   }
   if (!key) return errorJson("الصورة غير موجودة", 404);
   // صور القوات مضمّنة في الكود حتى يعمل فرع نظيف وينشر دون رفع KV مسبق.
-  const embedded = /^\/img\/(unit-(?:biker|mercenary)-[a-z-]+\.webp)$/.exec(path);
+  const embedded = /^\/img\/(unit-(?:biker-(?:riders|attackers|asphalt-falcons|road-wolves|night-knights|engine-ghosts|legend|asphalt-kings)|mercenary-(?:mercenaries|snipers|shadow-soldiers|breach-pros|elite-snipers|storm-squad|throne-forces|black-guard))\.webp)$/.exec(path);
   const legacy = /^\/img\/(faces1|faces2|icon-boss|map-v2|roco|victor)\.webp$/.exec(path);
   if (embedded || legacy) {
     const bytes = embedded ? embeddedUnitImage(embedded[1]) : embeddedLegacyAsset(legacy[1] + ".webp");
@@ -2498,6 +2500,7 @@ async function handleImage(kv, path) {
         "Content-Type": "image/webp",
         "Content-Length": String(bytes.byteLength),
         "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": '"' + (embedded ? embedded[1] : legacy[1]) + "-" + bytes.byteLength + '"',
       },
     });
   }
@@ -5140,7 +5143,9 @@ const PEOPLE_SCHEDULES = Object.freeze({
 function peopleGateEnabled(gate, opts = {}) {
   if (!gate) return false;
   if (opts.lockedBuildingIds && opts.lockedBuildingIds.has(gate.buildingId)) return false;
-  if (opts.unlockedBuildingIds && opts.unlockedBuildingIds.has(gate.buildingId)) return true;
+  // قائمة المباني المفتوحة من السيرفر مصدر حقيقة: غياب المبنى منها
+  // يعني مقفولًا حتى لو بلغ اللاعب مستوى الفتح وكانت وظيفته غير منفذة.
+  if (opts.unlockedBuildingIds) return opts.unlockedBuildingIds.has(gate.buildingId);
   const level = Number.isFinite(opts.level) ? opts.level : 1;
   return gate.unlockLevel === null || level >= gate.unlockLevel;
 }

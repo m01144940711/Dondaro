@@ -2535,7 +2535,9 @@ const PEOPLE_SCHEDULES = Object.freeze({
 function peopleGateEnabled(gate, opts = {}) {
   if (!gate) return false;
   if (opts.lockedBuildingIds && opts.lockedBuildingIds.has(gate.buildingId)) return false;
-  if (opts.unlockedBuildingIds && opts.unlockedBuildingIds.has(gate.buildingId)) return true;
+  // قائمة المباني المفتوحة من السيرفر مصدر حقيقة: غياب المبنى منها
+  // يعني مقفولًا حتى لو بلغ اللاعب مستوى الفتح وكانت وظيفته غير منفذة.
+  if (opts.unlockedBuildingIds) return opts.unlockedBuildingIds.has(gate.buildingId);
   const level = Number.isFinite(opts.level) ? opts.level : 1;
   return gate.unlockLevel === null || level >= gate.unlockLevel;
 }

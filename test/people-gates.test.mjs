@@ -118,6 +118,9 @@ test("وجهات ثابتة تراعي الفئة وقفل المبنى، بلا
   assert.equal(nextPeopleTarget(person, locked).gateId, "hospital");
   assert.equal(peopleGateEnabled(PEOPLE_GATE_BY_ID.training_center, { level: 1 }), false);
   assert.equal(peopleGateEnabled(PEOPLE_GATE_BY_ID.training_center, { level: 30 }), true);
+  assert.equal(peopleGateEnabled(PEOPLE_GATE_BY_ID.training_center,
+    { level: 60, unlockedBuildingIds: new Set(["hospital"]) }), false,
+    "قائمة السيرفر للمفتوح تحسم، وبلوغ المستوى لا يفتح غير المنفذ");
   const src = readFileSync(new URL("../src/people-gates.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Math\.random/);
 });
