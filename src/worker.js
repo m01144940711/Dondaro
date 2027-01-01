@@ -8,7 +8,7 @@
 // ملحوظة مختبرة حيًا: KV وحده فقد تحديثات متتالية بسبب الاتساق النهائي،
 // فانتقلت بيانات اللاعبين إلى D1.
 
-import { embeddedUnitImage, embeddedLegacyAsset } from "./unit-images.js";
+import { embeddedUnitImage, embeddedLegacyAsset, embeddedCollectibleImage } from "./unit-images.js";
 
 // مدينة واحدة فقط بقرار محمد: المصدر المركزي الوحيد لاسم المدينة،
 // وWORLD_INFO والتسجيل واللاعبون القدامى كلهم يرجعون له.
@@ -244,18 +244,104 @@ const SCENARIOS = [
               { heat: 15, prestige: 4, msg: "الشاهد اختفى والقضية وقعت، بس الشرطة شكت فيك" }] },
 ];
 
-// مقتنيات الزعيم المعتمدة من محمد (لايك على كل واحدة): شراء مرة واحدة،
-// هيبة تضاف مرة واحدة، والملكية محفوظة في حالة اللاعب على D1.
+// مقتنيات الزعيم — توازن v3.39 المعتمد من محمد («عدلي المتجر»):
+// أسعار وحدود 5/7/10 ومستويات فتح وتكاليف ترقية صريحة من وثيقة
+// التوازن النهائية. الشراء بالجواهر للأصول الكبيرة فقط، وكل التطوير
+// بالفلوس فقط. هيبة الشراء والمراحل الكبرى فقط، بحد مساهمة +24
+// مدى الحياة للاعب الجديد، مع حفظ ملكية ومستوى وهيبة اللاعبين الحاليين
+// وعدم خفض أي مستوى إرثي فوق الحد الجديد.
+const ITEM_PRESTIGE_CAP = 24;
+const ITEM_BALANCE_VERSION = 2;
 const ITEMS = [
-  { id: "watch", name: "ساعة الدهب", price: 8000, prestige: 1, desc: "ساعة دهب خالص على معصم الزعيم، الوقت نفسه بيحترمه" },
-  { id: "gun", name: "المسدس الذهبي وخاتم العيلة", price: 12000, prestige: 1, desc: "مسدس مطلي بالدهب وخاتم العيلة، رمز السلطة والولاء" },
-  { id: "horse", name: "الحصان العربي الأصيل", price: 15000, prestige: 2, desc: "حصان عربي أسود أصيل بسرج مدهّب في ساحة القصر" },
-  { id: "lion", name: "أسد القصر", price: 20000, prestige: 2, desc: "أسد مهيب رابض قدام القصر، محدش يقرب من البوابة" },
-  { id: "car", name: "السيارة المصفحة", price: 30000, prestige: 2, desc: "سيارة فاخرة مصفحة ضد الرصاص، موكب الزعيم الرسمي" },
-  { id: "heli", name: "الهليكوبتر", price: 60000, prestige: 3, desc: "هليكوبتر خاصة للتنقل فوق المدينة والهروب السريع" },
-  { id: "yacht", name: "اليخت الخاص", price: 90000, prestige: 3, desc: "يخت فاخر لاجتماعات البحر بعيد عن عيون الشرطة" },
-  { id: "plane", name: "الطيارة الخاصة", price: 150000, prestige: 3, desc: "طيارة خاصة بشعار العيلة، الزعيم يسافر كملك" },
+  { id: "watch", name: "ساعة الدهب", price: 12000, prestige: 1, unlock_level: 1, max_level: 5,
+    upgrade_costs: [2000, 2500, 3000, 3500], milestone_prestige: { 5: 1 },
+    desc: "ساعة دهب خالص على معصم الزعيم، الوقت نفسه بيحترمه",
+    level_desc: ["دهب أصفر سادة ومينا كريمي على جلد أسود", "مينا أسود لامع وعقارب دهب وحزام معدني", "إطار مرصع ألماس صغير وشعار عيلة محفور", "ياقوت أحمر حول المينا وسوار دهب عريض", "نسخة ملكية كاملة الألماس والياقوت على وسادة مخمل"] },
+  { id: "gun", name: "المسدس الذهبي وخاتم العيلة", price: 20000, prestige: 1, unlock_level: 5, max_level: 5,
+    upgrade_costs: [3000, 4000, 5000, 6000], milestone_prestige: { 5: 1 },
+    desc: "مسدس مطلي بالدهب وخاتم العيلة، رمز السلطة والولاء",
+    level_desc: ["مسدس مطلي دهب وخاتم دهب سادة على جلد أسود", "نقوش نباتية على المسدس وحجر عقيق في الخاتم", "مقبض أونيكس أسود وخاتم بياقوتة كبيرة", "ألماس على الزناد والإطار وختم عيلة بارز", "قطعة متحف ملكية في صندوق خشب ومخمل أحمر"] },
+  { id: "horse", name: "الحصان العربي الأصيل", price: 30000, prestige: 2, unlock_level: 10, max_level: 5,
+    upgrade_costs: [5000, 6000, 7000, 8500], milestone_prestige: { 5: 1 },
+    desc: "حصان عربي أسود أصيل بسرج مدهّب في ساحة القصر",
+    level_desc: ["حصان أسود بسرج جلد بني في إسطبل", "سرج مدهب ولجام فضي وغطاء أحمر", "درع صدر دهبي وزينة رأس مرصعة", "في ساحة قصر مع أعلام العيلة وخدم الإسطبل", "حصان ملكي بتاج زينة وعباءة مطرزة دهب"] },
+  { id: "lion", name: "أسد القصر", price: 45000, prestige: 2, unlock_level: 15, max_level: 5,
+    upgrade_costs: [7000, 9000, 10500, 13000], milestone_prestige: { 5: 1 },
+    desc: "أسد مهيب رابض قدام القصر، محدش يقرب من البوابة",
+    level_desc: ["أسد في حديقة قصر بلا زينة", "طوق جلد أسود بحلقة دهب", "طوق دهب عريض وعرش حجري صغير", "على بوابة قصر مع مشاعل وأعلام", "أسد الأسطورة على عرش رخام وإضاءة دهبية"] },
+  { id: "car", name: "السيارة المصفحة", price: 70000, prestige: 2, unlock_level: 20, max_level: 7,
+    upgrade_costs: [10000, 12000, 14000, 17000, 20500, 24500], milestone_prestige: { 4: 1, 7: 1 },
+    desc: "سيارة فاخرة مصفحة ضد الرصاص، موكب الزعيم الرسمي",
+    level_desc: ["سيدان سوداء مصفحة بزجاج داكن", "جنوط رياضية وخط فضي وصفائح أبواب ظاهرة", "ليموزين أطول وسقف بانوراما مصفح", "خطوط دهب وشعار عيلة على الباب وموكب صغير", "مقصورة جلد أحمر وبار داخلي يظهر من باب مفتوح", "جناح ملكي وإضاءة أرضية وحراسة دراجات حولها", "ليموزين العرش بدهب أسود وعلم عيلة وموكب كامل"] },
+  { id: "heli", name: "الهليكوبتر", price: 140000, gem_price: 40, prestige: 2, unlock_level: 30, max_level: 7,
+    upgrade_costs: [19500, 23500, 28000, 34000, 40500, 49000], milestone_prestige: { 4: 1, 7: 1 },
+    desc: "هليكوبتر خاصة للتنقل فوق المدينة والهروب السريع",
+    level_desc: ["هليكوبتر خاصة بيضاء على مهبط", "هيكل أسود لامع وخط دهبي", "مقصورة جلد وشاشات وشعار على الذيل", "نوافذ أكبر ومقاعد ملكية وطيار ومساعد", "منصة قصر مضيئة وحراسة أرضية", "تفاصيل دهب كاملة ودرج سجاد أحمر", "هليكوبتر العرش فوق المدينة ليلًا بموكب جوي"] },
+  { id: "yacht", name: "اليخت الخاص", price: 240000, gem_price: 70, prestige: 3, unlock_level: 40, max_level: 10,
+    upgrade_costs: [24000, 28000, 32500, 37500, 43500, 50500, 58500, 68000, 78500], milestone_prestige: { 4: 1, 7: 1, 10: 1 },
+    desc: "يخت فاخر لاجتماعات البحر بعيد عن عيون الشرطة",
+    level_desc: ["يخت أبيض بطابقين في ميناء", "هيكل أسود وخط دهبي وسطح شمسي", "ثلاثة طوابق وجاكوزي وطاقم ظاهر", "مهبط هليكوبتر صغير وصالة زجاجية", "مسبح خلفي وقارب سريع مرافق", "أجنحة ضيوف ومطعم مكشوف وإضاءة ليلية", "ميجا يخت بأربعة طوابق وشعار مضيء", "سينما ومكتبة وسبا تظهر في مقطع جانبي", "مرسى خاص وحراسة بحرية وحفلة على السطح", "يخت العرش الملكي بخمسة طوابق وعلم العيلة"] },
+  { id: "plane", name: "الطيارة الخاصة", price: 450000, gem_price: 120, prestige: 3, unlock_level: 50, max_level: 10,
+    upgrade_costs: [45000, 52000, 60500, 70000, 81500, 94500, 109500, 127000, 147500], milestone_prestige: { 4: 1, 7: 1, 10: 1 },
+    desc: "طيارة خاصة بشعار العيلة، الزعيم يسافر كملك",
+    level_desc: ["طيارة خاصة بيضاء على مدرج", "خط أسود ودهبي وشعار صغير على الذيل", "مقصورة جلد وطاولة اجتماعات", "جناح نوم وحمام رخام وطاقم ضيافة", "مكتب زعيم وشاشات وشعار كبير", "بار ومطبخ كامل وإضاءة ذهبية", "طيارة أطول بصالة مجلس وغرفتين", "مركز قيادة واتصالات وحراسة أرضية", "حظيرة ملكية وسجاد أحمر وموكب سيارات", "طيارة العرش بدهب أسود وعلم عيلة فوق السحاب"] },
 ];
+const ITEM_BY_ID = Object.fromEntries(ITEMS.map((it) => [it.id, it]));
+// هيبة الشراء في النظام القديم، لحساب مساهمة اللاعب الحالي عند الترحيل
+// فقط؛ لا تُستخدم في أي شراء أو تطوير جديد.
+const LEGACY_ITEM_PRESTIGE = { watch: 1, gun: 1, horse: 2, lion: 2, car: 2, heli: 3, yacht: 3, plane: 3 };
+function itemImageLevel(item, level) {
+  return Math.max(1, Math.min(item.max_level, safeInteger(level, 1, 1, 10)));
+}
+function itemImagePath(item, level) {
+  return "/img/item-" + item.id + "-l" + itemImageLevel(item, level) + ".webp?v=41";
+}
+function normalizeItemsState(s) {
+  const rawItems = Array.isArray(s.items) ? s.items : [];
+  s.items = [...new Set(rawItems.filter((id) => typeof id === "string" && ITEM_BY_ID[id]))];
+  const rawLevels = isPlainObject(s.item_levels) ? s.item_levels : {};
+  s.item_levels = {};
+  for (const id of s.items) s.item_levels[id] = safeInteger(rawLevels[id], 1, 1, 10);
+  s.item_prestige_awards = isPlainObject(s.item_prestige_awards) ? s.item_prestige_awards : {};
+  s.item_badges = Array.isArray(s.item_badges)
+    ? [...new Set(s.item_badges.filter((x) => typeof x === "string"))] : [];
+  if (s.item_balance_version !== ITEM_BALANCE_VERSION) {
+    // ترحيل idempotent: الملكية والمستوى والهيبة الحالية ثابتة. المساهمة
+    // التاريخية تُقدّر من قواعد النظام القديم (شراء + هيبة كل تطوير)
+    // وتُسجل مرة واحدة؛ لو تجاوزت +24 لا يُخصم شيء ويُقفل الكسب الجديد.
+    let historical = 0;
+    for (const id of s.items) {
+      historical += LEGACY_ITEM_PRESTIGE[id] || 0;
+      historical += Math.max(0, s.item_levels[id] - 1);
+      s.item_prestige_awards["buy:" + id] = true;
+      for (const lvl of Object.keys(ITEM_BY_ID[id].milestone_prestige))
+        if (s.item_levels[id] >= Number(lvl)) s.item_prestige_awards["upgrade:" + id + ":" + lvl] = true;
+    }
+    s.item_prestige_total = historical;
+    s.item_balance_version = ITEM_BALANCE_VERSION;
+  }
+  s.item_prestige_total = safeInteger(s.item_prestige_total, 0, 0, null);
+  s.item_prestige_cap = ITEM_PRESTIGE_CAP;
+  s.item_legacy_levels = {};
+  for (const id of s.items)
+    if (s.item_levels[id] > ITEM_BY_ID[id].max_level) s.item_legacy_levels[id] = s.item_levels[id];
+  return s;
+}
+function awardItemPrestige(s, key, desired, badge) {
+  desired = safeInteger(desired, 0, 0, null);
+  if (!desired || s.item_prestige_awards[key]) return { prestige: 0, gems: 0, badge: null };
+  s.item_prestige_awards[key] = true;
+  const granted = Math.max(0, Math.min(desired, ITEM_PRESTIGE_CAP - s.item_prestige_total));
+  s.item_prestige_total += granted;
+  let gems = 0, earnedBadge = null;
+  if (granted < desired) {
+    gems = 5;
+    s.gems = safeInteger(s.gems, 0, 0, null) + gems;
+    earnedBadge = badge;
+    if (badge && !s.item_badges.includes(badge)) s.item_badges.push(badge);
+  }
+  return { prestige: granted, gems, badge: earnedBadge };
+}
 
 // شخصيات منزل العائلة بأسمائها الفعلية — منح المكافأة يخصم ويُحفظ.
 const CHARACTERS = [
@@ -1560,10 +1646,7 @@ function normalizeState(input) {
   }
   s.rewards = isPlainObject(s.rewards) ? s.rewards : {};
   for (const k of Object.keys(s.rewards)) s.rewards[k] = safeInteger(s.rewards[k], 0, 0, null);
-  s.items = Array.isArray(s.items) ? [...new Set(s.items.filter((x) => typeof x === "string"))] : [];
-  s.item_levels = isPlainObject(s.item_levels) ? s.item_levels : {};
-  for (const k of Object.keys(s.item_levels))
-    s.item_levels[k] = safeInteger(s.item_levels[k], 1, 1, 10);
+  normalizeItemsState(s);
   s.hospital_injured = safeInteger(s.hospital_injured, 0, 0, null);
   s.hospital_units = isPlainObject(s.hospital_units) ? s.hospital_units : {};
   for (const k of Object.keys(s.hospital_units)) {
@@ -1707,6 +1790,13 @@ function newState() {
     loyalty: 50,
     applicants: {},
     items: [],
+    item_levels: {},
+    item_balance_version: ITEM_BALANCE_VERSION,
+    item_prestige_total: 0,
+    item_prestige_cap: ITEM_PRESTIGE_CAP,
+    item_prestige_awards: {},
+    item_badges: [],
+    item_legacy_levels: {},
     rewards: {},
     char_levels: {},
     char_skills: {},
@@ -1828,12 +1918,30 @@ function pub(p) {
     loyalty: s.loyalty,
     applicants: applicantViews,
     scenario: (() => { const sc = SCENARIOS[safeInteger(s.scenario, 0, 0, null) % SCENARIOS.length]; const flags = s.flags || {}; const text = sc.id === 6 && flags.wise_killed ? 'يا زعيم، اللي جايين على القصر دول أهل الحكيم طالبين الثأر. نهاجمهم بره ولا نعملهم كمين جوه؟' : sc.id === 5 && flags.betrayal_forgiven ? 'العيلة المنافسة سمعت إنك سامحت رجالتك، وجاية تتفاوض باحترام. نتفاوض من قوة ولا نفرض شروطنا؟' : sc.text; return { id: sc.id, title: sc.title, from: sc.from, text, choices: sc.choices, step: (safeInteger(s.scenario, 0, 0, null) % SCENARIOS.length) + 1, total: SCENARIOS.length }; })(),
+    item_prestige_total: s.item_prestige_total,
+    item_prestige_cap: ITEM_PRESTIGE_CAP,
+    item_prestige_remaining: Math.max(0, ITEM_PRESTIGE_CAP - s.item_prestige_total),
+    item_badges: s.item_badges || [],
     items: ITEMS.map((it) => { const owned = (s.items || []).includes(it.id);
       const lvl = owned ? safeInteger((s.item_levels || {})[it.id], 1, 1, 10) : 0;
-      return { ...it, owned, level: lvl, gem_price: it.price >= 150000 ? 50 : it.price >= 90000 ? 30 : it.price >= 60000 ? 20 : null,
-        upgrade_cost: owned && lvl < 10 ? Math.round(it.price * 0.25 * lvl) : null,
-        upgrade_prestige: 1,
-        image: "/img/item-" + it.id + ".webp?v=28" }; }),
+      const legacy = owned && lvl > it.max_level;
+      const nextLevel = owned && lvl < it.max_level ? lvl + 1 : null;
+      const milestone = nextLevel ? (it.milestone_prestige[nextLevel] || 0) : 0;
+      const prestigeRemaining = Math.max(0, ITEM_PRESTIGE_CAP - s.item_prestige_total);
+      return { ...it, owned, level: lvl, legacy,
+        display_level: owned ? lvl + "/" + it.max_level : "0/" + it.max_level,
+        unlocked: owned || effLevel >= it.unlock_level,
+        unlock_level: it.unlock_level,
+        gem_price: it.gem_price || null,
+        upgrade_cost: nextLevel ? it.upgrade_costs[lvl - 1] : null,
+        upgrade_prestige: Math.min(milestone, prestigeRemaining),
+        upgrade_milestone_prestige: milestone,
+        upgrade_badge_gems: milestone > prestigeRemaining ? 5 : 0,
+        next_level: nextLevel,
+        level_desc_current: owned ? it.level_desc[itemImageLevel(it, lvl) - 1] : it.level_desc[0],
+        next_level_desc: nextLevel ? it.level_desc[nextLevel - 1] : null,
+        image: itemImagePath(it, owned ? lvl : 1),
+        next_image: nextLevel ? itemImagePath(it, nextLevel) : null }; }),
     income_per_hour: incomeRatePerHour(s),
     income_pending: incomePendingAmount(s, nowSec),
     income_cap: incomeCapAmount(s),
@@ -2520,34 +2628,51 @@ async function handleAction(request, db, path) {
   } else if (path === "/api/buy-item") {
     const item = ITEMS.find((x) => x.id === d.item);
     if (!item) return errorJson("المقتنى ده مش موجود", 400);
-    s.items = s.items || [];
+    normalizeItemsState(s);
     if (s.items.includes(item.id)) return errorJson(item.name + " عندك بالفعل يا زعيم، ما اتخصمش أي حاجة", 400);
     if (d.pay !== undefined && d.pay !== "money" && d.pay !== "gems")
       return errorJson("طريقة الدفع غير معروفة يا زعيم، اختار فلوس أو جواهر — ما اتخصمش أي حاجة",
         400, { code: "invalid_pay" });
-    const gemPrice = item.price >= 150000 ? 50 : item.price >= 90000 ? 30 : item.price >= 60000 ? 20 : null;
+    const effLevelNow = Math.max(level, levelFromXp(s.xp));
+    if (effLevelNow < item.unlock_level)
+      return errorJson(item.name + " مقفولة 🔒 — تتفتح عند مستوى لاعب " + item.unlock_level +
+        " وانت مستوى " + effLevelNow + "، وما اتخصمش أي حاجة", 400,
+        { code: "item_locked", unlock_level: item.unlock_level, level: effLevelNow });
+    const gemPrice = item.gem_price || null;
     if (d.pay === "gems") {
-      if (!gemPrice) return errorJson(item.name + " مش مقتنى نادر بالجواهر يا زعيم، اشتريها بالفلوس", 400);
+      if (!gemPrice) return errorJson(item.name + " شراؤها بالفلوس بس يا زعيم، الجواهر للهليكوبتر واليخت والطيارة بس — ما اتخصمش أي حاجة", 400, { code: "gems_not_accepted" });
       if ((s.gems || 0) < gemPrice) return errorJson("الجواهر مش كفاية لـ" + item.name + ": تمنها " + gemPrice + " 💎 ومعاك " + (s.gems || 0) + " — ما اتخصمش أي حاجة", 400, { need: gemPrice, have: s.gems || 0, code: "insufficient_gems" });
       s.gems -= gemPrice;
-    } else if (money < item.price) {
-      return errorJson("الفلوس مش كفاية لـ" + item.name + ": تمنها " + item.price.toLocaleString("en-US") +
+    } else {
+      if (money < item.price) return errorJson("الفلوس مش كفاية لـ" + item.name + ": تمنها " + item.price.toLocaleString("en-US") +
         " ومعاك " + money.toLocaleString("en-US") + " — ما اتخصمش أي حاجة", 400, { need: item.price, have: money, code: "insufficient_money" });
+      money -= item.price;
     }
-    if (d.pay !== "gems") money -= item.price;
-    prestige += item.prestige;
+    const award = awardItemPrestige(s, "buy:" + item.id, item.prestige, "شارة شراء " + item.name);
+    prestige += award.prestige;
     s.xp += 40;
     s.items.push(item.id);
-    s.item_levels = s.item_levels || {}; s.item_levels[item.id] = 1;
-    msg = "مبروك يا زعيم! " + item.name + " نزلت في مقتنياتك مستوى 1 👑 هيبة +" + item.prestige;
+    s.item_levels[item.id] = 1;
+    normalizeItemsState(s);
+    msg = "مبروك يا زعيم! " + item.name + " نزلت في مقتنياتك مستوى 1/" + item.max_level +
+      (award.prestige ? " 👑 هيبة +" + award.prestige : " 👑 وصلت حد هيبة المقتنيات +" + ITEM_PRESTIGE_CAP) +
+      (award.gems ? " وخدت " + award.badge + " و+" + award.gems + " 💎 بدل الهيبة" : "");
   } else if (path === "/api/upgrade-item") {
     const item = ITEMS.find((x) => x.id === d.item);
     if (!item) return errorJson("المقتنى ده مش موجود", 400);
-    s.items = s.items || []; s.item_levels = s.item_levels || {};
+    normalizeItemsState(s);
+    if (d.pay !== undefined && d.pay !== "money")
+      return errorJson("تطوير المقتنيات بالفلوس بس يا زعيم، حتى لو اشتريتها بالجواهر — ما اتخصمش أي حاجة",
+        400, { code: "upgrade_money_only" });
     if (!s.items.includes(item.id)) return errorJson(item.name + " لسه مش من مقتنياتك يا زعيم، اشتريها من المتجر الأول", 400);
     const lvl = s.item_levels[item.id] || 1;
-    if (lvl >= 10) return errorJson(item.name + " وصلت أعلى مستوى 10 يا زعيم", 400);
-    const cost = Math.round(item.price * 0.25 * lvl);
+    if (lvl > item.max_level)
+      return errorJson(item.name + " عندك مستوى إرثي " + lvl + "/" + item.max_level +
+        " يا زعيم، محفوظ كامل ومفيش تطوير جديد لحد ما الحد يرتفع فوق مستواك — ما اتخصمش أي حاجة",
+        400, { code: "item_legacy_level", level: lvl, max_level: item.max_level });
+    if (lvl >= item.max_level) return errorJson(item.name + " وصلت أعلى مستوى " + item.max_level + " يا زعيم", 400,
+      { code: "item_max_level", level: lvl, max_level: item.max_level });
+    const cost = item.upgrade_costs[lvl - 1];
     if (money < cost) {
       return errorJson("الفلوس مش كفاية لتطوير " + item.name + ": محتاج " + cost.toLocaleString("en-US") +
         " ومعاك " + money.toLocaleString("en-US") + " — ما اتخصمش أي حاجة", 400, { need: cost, have: money, code: "insufficient_money" });
@@ -2555,9 +2680,14 @@ async function handleAction(request, db, path) {
     money -= cost;
     s.xp += 20;
     s.item_levels[item.id] = lvl + 1;
-    const pGain = 1;
-    prestige += pGain;
-    msg = "⬆️ " + item.name + " بقت مستوى " + (lvl + 1) + " 👑 الهيبة +" + pGain + " بس، من غير قوة";
+    const milestone = item.milestone_prestige[lvl + 1] || 0;
+    const award = awardItemPrestige(s, "upgrade:" + item.id + ":" + (lvl + 1), milestone,
+      "شارة " + item.name + " مستوى " + (lvl + 1));
+    prestige += award.prestige;
+    normalizeItemsState(s);
+    msg = "⬆️ " + item.name + " بقت مستوى " + (lvl + 1) + "/" + item.max_level +
+      (award.prestige ? " 👑 هيبة +" + award.prestige : milestone ? " 👑 وصلت حد هيبة المقتنيات +" + ITEM_PRESTIGE_CAP : " من غير هيبة إضافية في المستوى ده") +
+      (award.gems ? " وخدت " + award.badge + " و+" + award.gems + " 💎 بدل الهيبة" : "");
   } else if (path === "/api/reward") {
     const ch = CHARACTERS.find((x) => x.id === d.character);
     if (!ch) return errorJson("الشخصية دي مش من العائلة", 400);
@@ -2849,7 +2979,7 @@ async function handleImage(kv, path) {
     key = "img:cover";
     type = "image/jpeg";
   } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/icon-boss.webp" || path === "/img/map-v2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker-(riders|attackers|asphalt-falcons|road-wolves|night-knights|engine-ghosts|legend|asphalt-kings)|mercenary-(mercenaries|snipers|shadow-soldiers|breach-pros|elite-snipers|storm-squad|throne-forces|black-guard))\.webp$/.test(path) ||
-             ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
+             ITEMS.some((it) => path === "/img/item-" + it.id + ".webp" || /^\/img\/item-[a-z]+-l(?:[1-9]|10)\.webp$/.test(path) && ITEMS.some((x) => path.startsWith("/img/item-" + x.id + "-l") && Number(path.match(/-l(\d+)\.webp$/)[1]) <= x.max_level))) {
     key = "img:" + path.slice(5, -5).replace(/-v342$/, "-v341");
     type = "image/webp";
   } else {
@@ -2861,6 +2991,18 @@ async function handleImage(kv, path) {
   }
   if (!key) return errorJson("الصورة غير موجودة", 404);
   // صور القوات مضمّنة في الكود حتى يعمل فرع نظيف وينشر دون رفع KV مسبق.
+  const collectible = /^\/img\/(item-(?:lion-l2|yacht-l3)\.webp)$/.exec(path);
+  if (collectible) {
+    const bytes = embeddedCollectibleImage(collectible[1]);
+    if (bytes) return new Response(bytes, {
+      headers: {
+        "Content-Type": "image/webp",
+        "Content-Length": String(bytes.byteLength),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "ETag": '"' + collectible[1] + "-" + bytes.byteLength + '"',
+      },
+    });
+  }
   const embedded = /^\/img\/(unit-(?:biker-(?:riders|attackers|asphalt-falcons|road-wolves|night-knights|engine-ghosts|legend|asphalt-kings)|mercenary-(?:mercenaries|snipers|shadow-soldiers|breach-pros|elite-snipers|storm-squad|throne-forces|black-guard))\.webp)$/.exec(path);
   const legacy = /^\/img\/(faces1|faces2|icon-boss|map-v2|roco|victor)\.webp$/.exec(path);
   if (embedded || legacy) {
@@ -4053,6 +4195,101 @@ button:disabled{opacity:.62!important}
  #buildingOverlay #bFace,#scenarioOverlay .char-face,.approved-char-face{height:min(20dvh,180px)!important}
  .panel-head h3{font-size:16px!important}.close-x{width:42px!important;height:42px!important}
 }
+
+/* v3.39 نموذج «بعد انبثاق الرد» المعتمد من محمد:
+   الاختيارات الثلاثة كاملة قبل الضغط، وبعد الضغط تختفي ويظهر رد
+   الزعيم ورد الشخصية كاملين وزر موافق تحتهما في تدفق البطاقة.
+   المربعات على قدر النص، والصورة كاملة contain بلا قص، ولا طبقة
+   ثابتة أو زر يغطي الكلام. أزرار المهمات خارج هذا النطاق تمامًا. */
+#listOverlay .panel.dialogue-panel,#scenarioOverlay .panel,#cineOverlay .panel.dialogue-panel{
+ height:calc(100dvh - 12px)!important;max-height:calc(100dvh - 12px)!important;
+ width:min(520px,100%)!important;padding:8px!important;
+}
+#listOverlay .panel.dialogue-panel .panel-head,#scenarioOverlay .panel-head,#cineOverlay .panel-head{
+ margin:-8px -8px 4px!important;padding:7px 9px 6px!important;gap:8px!important;flex:none!important;
+}
+#listOverlay .panel.dialogue-panel .panel-head h3,#scenarioOverlay .panel-head h3,#cineOverlay .panel-head h3{
+ font-size:17px!important;line-height:1.35!important;overflow-wrap:anywhere!important;
+}
+#listOverlay .panel.dialogue-panel .close-x,#scenarioOverlay .close-x,#cineOverlay .close-x{
+ width:42px!important;height:42px!important;min-height:42px!important;flex:none!important;
+}
+#listOverlay .panel.dialogue-panel #listBody,#scenarioOverlay .panel-scroll,#cineOverlay .panel-scroll{
+ flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+ padding:2px 1px 4px!important;scroll-padding-bottom:8px!important;
+}
+#listOverlay .panel.dialogue-panel .info-line{font-size:13.5px!important;line-height:1.45!important;margin:0!important;padding:0!important;text-align:center!important}
+#listOverlay .panel.dialogue-panel .dlg-prestige{gap:7px!important;margin:3px 0 5px!important;font-size:14px!important;line-height:1.3!important}
+#listOverlay .panel.dialogue-panel .dlg-prestige .crown{font-size:21px!important;line-height:1!important}
+#listOverlay .panel.dialogue-panel .dlg-bar{height:12px!important}
+#listOverlay .panel.dialogue-panel .cine-stage.approved-dialogue-stage{border-radius:14px!important}
+#listOverlay .panel.dialogue-panel .dlg-hero.cine-char.approved-dialogue-hero,
+#cineOverlay .dlg-hero.cine-char,#scenarioOverlay .char-face{
+ height:min(23dvh,205px)!important;width:auto!important;max-width:100%!important;
+ aspect-ratio:640/500!important;margin-inline:auto!important;flex:none!important;
+ background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;
+}
+#listOverlay .panel.dialogue-panel .cine-bar,#cineOverlay .cine-bar{padding:8px 10px 9px!important}
+#listOverlay .panel.dialogue-panel .cine-bar .cine-name,#cineOverlay .cine-bar .cine-name{
+ margin:-18px auto 5px!important;padding:5px 22px!important;font-size:16px!important;line-height:1.35!important;
+}
+#listOverlay .panel.dialogue-panel .cine-bar .cine-text,#cineOverlay .cine-bar .cine-text{
+ font-size:15px!important;line-height:1.45!important;min-height:0!important;overflow-wrap:anywhere!important;
+}
+#listOverlay .panel.dialogue-panel .typing-dots{font-size:12.5px!important;line-height:1.35!important;margin-top:2px!important}
+#listOverlay .panel.dialogue-panel .chat-log,#scenarioOverlay .chat-log,#cineOverlay .chat-log{
+ display:grid!important;gap:6px!important;margin-top:6px!important;min-height:0!important;
+}
+#listOverlay .panel.dialogue-panel .chat-msg,#scenarioOverlay .chat-msg,#cineOverlay .chat-msg{
+ width:100%!important;max-width:100%!important;min-height:0!important;height:auto!important;
+ padding:8px 11px!important;border-radius:13px!important;font-size:15px!important;line-height:1.45!important;
+ overflow-wrap:anywhere!important;box-shadow:0 4px 12px rgba(0,0,0,.38)!important;
+}
+#listOverlay .panel.dialogue-panel .dlg-choose{margin:6px 0 0!important;font-size:14px!important;line-height:1.35!important}
+#listOverlay .panel.dialogue-panel #listActions,#scenarioOverlay #scChoices{
+ position:static!important;inset:auto!important;flex:none!important;z-index:auto!important;
+ display:flex!important;flex-direction:column!important;gap:6px!important;
+ margin-top:6px!important;padding:0!important;background:transparent!important;
+}
+#listOverlay .panel.dialogue-panel #listActions:empty,#scenarioOverlay #scChoices:empty{display:none!important}
+#listOverlay .panel.dialogue-panel #listActions .decision-btn,#scenarioOverlay #scChoices .decision-btn{
+ width:100%!important;min-height:52px!important;height:auto!important;padding:6px 10px!important;
+ border-radius:13px!important;font-size:15px!important;line-height:1.35!important;
+}
+#listOverlay .panel.dialogue-panel #listActions .decision-btn.wide-choice{
+ display:flex!important;align-items:center!important;gap:9px!important;text-align:start!important;
+}
+#listOverlay .panel.dialogue-panel #listActions .decision-btn.wide-choice .ic{
+ width:32px!important;height:32px!important;min-width:32px!important;font-size:16px!important;
+}
+#listOverlay .panel.dialogue-panel #listActions .decision-btn.wide-choice small{
+ display:block!important;font-size:11.5px!important;line-height:1.25!important;margin-top:1px!important;
+}
+#listOverlay .panel.dialogue-panel #listActions .decision-btn.wide-choice .arr{font-size:21px!important;line-height:1!important}
+#listOverlay .panel.dialogue-panel #listActions .ok-gold-btn,#scenarioOverlay #scChoices .ok-gold-btn,
+#cineOverlay .cine-bar .ok-gold-btn{
+ position:static!important;width:100%!important;min-height:58px!important;height:auto!important;
+ margin:0!important;padding:8px 12px!important;border-radius:14px!important;
+ font-size:24px!important;line-height:1.25!important;
+}
+#cineOverlay .cine-choices{width:100%!important;margin:6px 0 0!important;gap:6px!important}
+#cineOverlay .cine-choices .decision-btn{width:100%!important;min-height:52px!important;padding:6px 10px!important;font-size:15px!important;line-height:1.35!important}
+@media (max-height:720px){
+ #listOverlay .panel.dialogue-panel .dlg-hero.cine-char.approved-dialogue-hero,
+ #cineOverlay .dlg-hero.cine-char,#scenarioOverlay .char-face{height:min(19dvh,165px)!important}
+ #listOverlay .panel.dialogue-panel .panel-head h3,#scenarioOverlay .panel-head h3,#cineOverlay .panel-head h3{font-size:15.5px!important}
+ #listOverlay .panel.dialogue-panel .cine-bar .cine-text,#cineOverlay .cine-bar .cine-text{font-size:14.5px!important}
+ #listOverlay .panel.dialogue-panel #listActions .decision-btn,#scenarioOverlay #scChoices .decision-btn{min-height:48px!important;font-size:14.5px!important}
+ #listOverlay .panel.dialogue-panel #listActions .ok-gold-btn,#scenarioOverlay #scChoices .ok-gold-btn,
+ #cineOverlay .cine-bar .ok-gold-btn{min-height:54px!important;font-size:22px!important}
+}
+@media (max-width:380px){
+ #listOverlay .panel.dialogue-panel,#scenarioOverlay .panel,#cineOverlay .panel.dialogue-panel{padding:7px!important}
+ #listOverlay .panel.dialogue-panel .panel-head,#scenarioOverlay .panel-head,#cineOverlay .panel-head{margin:-7px -7px 4px!important}
+ #listOverlay .panel.dialogue-panel .chat-msg,#scenarioOverlay .chat-msg,#cineOverlay .chat-msg{font-size:14.5px!important;padding:7px 9px!important}
+}
+/* v3.40 صور المقتنيات: خانة 4:3 مالية بالكامل، الصورة 640×480 بنفس النسبة فلا قص ولا فراغات */
+.item-card img{width:100%!important;height:auto!important;aspect-ratio:4/3!important;object-fit:cover!important;object-position:center!important;display:block!important;background:transparent!important}
 </style>
 </head>
 <body>
@@ -4351,7 +4588,7 @@ dialogueReturn={type:'map'},resultReturn={type:'map'},charCardReturn={type:'map'
 function ratio(a,b){return '\u2066'+a+' / '+b+'\u2069'}
 function resetPanelScroll(id){var o=el(id);if(!o)return;var box=o.querySelector('.panel-scroll,#listBody');if(box)box.scrollTop=0;var panel=o.querySelector('.panel');if(panel)panel.scrollTop=0}
 function hideMsg(){var m=el('msg');if(m){m.classList.remove('show');m.textContent=''}document.querySelectorAll('.inline-msg').forEach(function(x){x.remove()});if(msgTimer){clearTimeout(msgTimer);msgTimer=null}}
-function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}hideMsg();if(!t)return;var open=document.querySelector('.overlay.open:not(#loginOverlay)');var box=open?open.querySelector('.panel-scroll,#listBody'):null;if(box){var d=document.createElement('div');d.className='inline-msg'+(err?' err':'');d.setAttribute('role','status');d.textContent=t;box.insertBefore(d,box.firstChild);box.scrollTop=0;msgTimer=setTimeout(hideMsg,5000);return}var m=el('msg');m.textContent=t;m.className=(err?'err ':'')+'show';msgTimer=setTimeout(hideMsg,5000)}
+function setMsg(t,err){if(dialogueBusy||pendingResult||(el('resultOverlay')&&el('resultOverlay').classList.contains('open'))){hideMsg();return}hideMsg();if(!t)return;var open=document.querySelector('.overlay.open:not(#loginOverlay)');var box=open?open.querySelector('.panel-scroll,#listBody'):null;if(box&&!keepListScroll){var d=document.createElement('div');d.className='inline-msg'+(err?' err':'');d.setAttribute('role','status');d.textContent=t;box.insertBefore(d,box.firstChild);if(!keepListScroll)box.scrollTop=0;msgTimer=setTimeout(hideMsg,5000);return}var m=el('msg');m.textContent=t;m.className=(err?'err ':'')+'show';msgTimer=setTimeout(hideMsg,5000)}
 async function api(p,m,b){
  var r=await fetch(p,{method:m||'GET',headers:{'Content-Type':'application/json','Authorization':'Bearer '+(tok||'')},
   body:b?JSON.stringify(b):undefined});
@@ -4455,8 +4692,12 @@ async function act(p,b,sound){
 function scrollLogInside(log){
  if(!log)return;
  var box=log.closest? (log.closest('.panel-scroll')||log.closest('#listBody')) : null;
- if(!box||box.scrollHeight<=box.clientHeight+4)return;
- setTimeout(function(){box.scrollTo({top:box.scrollHeight,behavior:'smooth'})},30);
+ if(!box)return;
+ /* بعد انبثاق الرد يتغير ارتفاع منطقة الأزرار؛ ننتظر اكتمال التخطيط
+    ثم ننزل لآخر رد كامل بدل بقائه مقصوصًا عند حافة التمرير. */
+ requestAnimationFrame(function(){requestAnimationFrame(function(){
+  if(box.scrollHeight>box.clientHeight+4)box.scrollTo({top:box.scrollHeight,behavior:'smooth'});
+ })});
 }
 /* نتيجة موحدة لكل حوار: تظهر دائمًا حتى لو كل التأثيرات صفر،
    وبالمؤشرات الخمسة كلها وقيم الزعيم الحالية بعد الحفظ. */
@@ -4504,10 +4745,12 @@ function captureDialogueReturn(fallback){
  return fallback||{type:'map'};
 }
 function queueResult(logId,actionsId,from,reply,effects,message){
- appendReply(logId,from||'الرد',reply||message||'اتحفظ القرار يا زعيم');
  pendingResult={from:from,reply:reply,effects:effects,message:message,returnTo:dialogueReturn||{type:'map'}};
  var actions=el(actionsId);
  if(actions)actions.innerHTML='<button class="ok-gold-btn" type="button" onclick="closeDialogue()">موافق</button>';
+ /* زر موافق يدخل التخطيط أولًا، ثم ينبثق رد الشخصية وينزل التمرير
+    لآخره؛ فلا يغطي الزر الرد ولا يبقى الرد مقصوصًا تحته. */
+ appendReply(logId,from||'الرد',reply||message||'اتحفظ القرار يا زعيم');
  hideMsg();syncPaused();
 }
 function closeDialogue(){
@@ -6697,16 +6940,35 @@ async function chooseScenario(i){
 }
 /* لوحات جانبية */
 function setListBg(x,y){var p=document.querySelector('#listOverlay .panel');if(p){p.style.setProperty('--bgx',x+'%');p.style.setProperty('--bgy',y+'%')}}
-function openList(title,body,actions,scene){
+var keepListScroll=false;
+function captureItemAnchor(id){
+ var box=el('listBody');if(!box)return null;
+ var card=box.querySelector('[data-item-id="'+id+'"]');
+ if(!card)return {scrollTop:box.scrollTop,itemId:id,offset:null};
+ return {scrollTop:box.scrollTop,itemId:id,offset:card.getBoundingClientRect().top-box.getBoundingClientRect().top};
+}
+function restoreItemAnchor(anchor){
+ var box=el('listBody');if(!box||!anchor)return;
+ var apply=function(){
+  var card=anchor.itemId?box.querySelector('[data-item-id="'+anchor.itemId+'"]'):null;
+  if(card&&anchor.offset!=null){
+   var delta=(card.getBoundingClientRect().top-box.getBoundingClientRect().top)-anchor.offset;
+   box.scrollTop+=delta;
+  }else if(anchor.scrollTop!=null)box.scrollTop=anchor.scrollTop;
+ };
+ apply();setTimeout(apply,0);setTimeout(apply,80);
+}
+function openList(title,body,actions,scene,keepScroll){
   var panel=document.querySelector('#listOverlay .panel');
  panel.style.width='';
  panel.classList.toggle('dialogue-panel',/chat-log|dlg-hero/.test(body||''));
  panel.classList.toggle('character-card-panel',/char-row|chars-grid|gang-grid|gang-head|applicant-card/.test(body||''));
  if(scene)panel.setAttribute('data-scene',scene);else panel.removeAttribute('data-scene');
  el('listTitle').textContent=title;
+ var anchor=(keepScroll&&typeof keepScroll==='object')?keepScroll:(keepScroll?{scrollTop:el('listBody').scrollTop}:null);
  el('listBody').innerHTML=body;
  el('listActions').innerHTML=actions||'';
- closePanelsSilent();el('listOverlay').classList.add('open');resetPanelScroll('listOverlay');syncPaused();sfx('click');
+ closePanelsSilent();el('listOverlay').classList.add('open');if(anchor)restoreItemAnchor(anchor);else resetPanelScroll('listOverlay');syncPaused();sfx('click');
 }
 
 /* منزل العائلة: كل الشخصيات بأسمائها الفعلية وصورها، والضغط على الصورة
@@ -6965,26 +7227,28 @@ function openEvents(){
  openList('🎯 الأحداث',body,(player.level_dialogue&&!player.level_dialogue.completed?'<button class="decision-btn wide" type="button" onclick="openLevelDialogue()">⭐ افتح حوار المستوى '+player.level_dialogue.level+'</button>':'')+'<button class="gold-btn wide" type="button" onclick="openScenario()">📜 افتح المهمة الحالية</button>');
  setListBg(80.3,87.9);
 }
-function openShop(){
+function openShop(keepScroll){
  if(!player)return;
  var cm=currentMission();
  var body=(cm&&missionDest(cm)==='shop'&&!cm.done?'<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+ratio(cm.progress,cm.target)+')<br>اشتري مقتنى من اللي تحت وتخلص المهمة.</div>':'')
-  +'<div class="list-row"><div class="rank">📝</div><div><b>توظيف الحراس والقوات</b><small>الحراس والقناصة وحراس الميناء ومشغلو الاتصالات والهاكر بيقدموا على وظيفة في مبانيهم، والدراجون والمرتزقة بيتجندوا بأعداد</small></div><b>قبول/رفض</b></div>'
-;
+  +'<div class="list-row"><div class="rank">📝</div><div><b>توظيف الحراس والقوات</b><small>الحراس والقناصة وحراس الميناء ومشغلو الاتصالات والهاكر بيقدموا على وظيفة في مبانيهم، والدراجون والمرتزقة بيتجندوا بأعداد</small></div><b>قبول/رفض</b></div>';
  var actions='<button class="ghost-btn wide" type="button" onclick="closePanels()">🗺️ ارجع للخريطة</button>';
- body+='<div class="info-line" style="margin-top:10px"><b>💎 رصيد جواهرك: '+(player.gems||0)+' جوهرة نادرة</b> — تتكسب من الحوارات الصح والتحديات والمستويات، وتتصرف في المقتنيات النادرة والمهارات وتسريع التطوير</div>'
-  +'<div class="info-line"><b>مقتنيات الزعيم للشراء</b> — اشتريها من هنا وتنزل في مقتنياتك مستوى 1</div>'
+ body+='<div class="info-line" style="margin-top:10px"><b>💎 رصيد جواهرك: '+(player.gems||0)+' جوهرة نادرة</b> — شراء الجواهر للهليكوبتر واليخت والطيارة بس، وكل تطوير المقتنيات بالفلوس بس</div>'
+  +'<div class="info-line"><b>مقتنيات الزعيم للشراء</b> — هيبة المقتنيات عندك +'+(player.item_prestige_total||0)+' من حد +'+(player.item_prestige_cap||24)+' مدى الحياة</div>'
   +'<div class="items-grid">'+player.items.map(function(it){
-   return '<div class="item-card"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
-    +'<div class="it-body"><b>'+esc(it.name)+'</b><small>'+esc(it.desc)+'</small>'
-    +'<small>التمن '+it.price.toLocaleString('en-US')+' 💵 • هيبة +'+it.prestige+'</small>'
+   var locked=!it.owned&&!it.unlocked;
+   return '<div class="item-card" data-item-id="'+it.id+'"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
+    +'<div class="it-body"><b>'+esc(it.name)+'</b>'
+    +'<small>المستوى '+(it.display_level||((it.level||0)+'/'+it.max_level))+'</small><small>هيبة +'+it.prestige+'</small>'
     +(it.owned
-      ? '<button class="ghost-btn" type="button" onclick="openPossessions()">👑 في مقتنياتك مستوى '+it.level+'</button>'
-      : '<button class="gold-btn" type="button" onclick="buyItem(\\''+it.id+'\\')">اشتري بـ '+it.price.toLocaleString('en-US')+' 💵</button>'
-      +(it.gem_price?'<button class="ghost-btn" type="button" onclick="buyItemGems(\\''+it.id+'\\')">💎 نادر: اشتري بـ '+it.gem_price+' جوهرة</button>':''))
+      ? '<button class="ghost-btn" type="button" onclick="openPossessions()">👑 في مقتنياتك مستوى '+it.display_level+(it.legacy?' إرثي':'')+'</button>'
+      : locked
+        ? '<button class="ghost-btn" type="button" disabled>🔒 يتفتح عند مستوى لاعب '+it.unlock_level+'</button>'
+        : '<button class="gold-btn" type="button" onclick="buyItem(\\''+it.id+'\\')">اشتري بـ '+it.price.toLocaleString('en-US')+' 💵</button>'
+          +(it.gem_price?'<button class="ghost-btn" type="button" onclick="buyItemGems(\\''+it.id+'\\')">💎 اشتري بـ '+it.gem_price+' جوهرة</button>':''))
     +'</div></div>';
   }).join('')+'</div>';
- openList('🛒 المتجر — فلوسك '+player.money.toLocaleString('en-US')+' • جواهرك 💎 '+(player.gems||0),body,actions);
+ openList('🛒 المتجر — فلوسك '+player.money.toLocaleString('en-US')+' • جواهرك 💎 '+(player.gems||0),body,actions,null,keepScroll);
  setListBg(18.7,27.6);
  document.querySelector('#listOverlay .panel').style.width='min(620px,94vw)';
 }
@@ -7012,45 +7276,47 @@ function openChat(){
  openList('💬 دردشة العيلة',body,'<button class="gold-btn wide" type="button" onclick="openScenario()">✉️ افتح رسالة المهمة</button>');
  setListBg(80.3,62.7);
 }
-function openPossessions(){
+function openPossessions(keepScroll){
  if(!player)return;
  var owned=player.items.filter(function(it){return it.owned});
  var body;
  if(!owned.length){
-  body='<p class="info-line" style="text-align:center;padding:18px 6px">💎 مقتنياتك فاضية لسه يا زعيم.<br>اشتري أول مقتنى من المتجر، وهينزل هنا مستوى 1 وتطوّره بعد كده بالهيبة بس.</p>';
+  body='<p class="info-line" style="text-align:center;padding:18px 6px">💎 مقتنياتك فاضية لسه يا زعيم.<br>اشتري أول مقتنى من المتجر، وهينزل هنا مستوى 1 وتطوّره بالفلوس بس لحد حده.</p>';
  }else{
-  body='<div class="items-grid">'+owned.map(function(it){
-   return '<div class="item-card"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
-    +'<div class="it-body"><b>'+esc(it.name)+'</b> <small>مستوى '+ratio(it.level,10)+'</small><small>'+esc(it.desc)+'</small>'
+  body='<div class="info-line"><b>هيبة المقتنيات +'+(player.item_prestige_total||0)+' / +'+(player.item_prestige_cap||24)+'</b> — الهيبة في الشراء والمراحل الكبرى بس، وبعد الحد شارة و5 💎 بدل الهيبة</div>'
+   +'<div class="items-grid">'+owned.map(function(it){
+   return '<div class="item-card" data-item-id="'+it.id+'"><img loading="lazy" src="'+it.image+'" alt="'+esc(it.name)+'">'
+    +'<div class="it-body"><b>'+esc(it.name)+'</b>'
+    +'<small>المستوى '+it.display_level+'</small><small>هيبة +'+(it.upgrade_prestige||0)+'</small>'
     +(it.upgrade_cost
-      ? '<small>التطوير لمستوى '+(it.level+1)+' بـ '+it.upgrade_cost.toLocaleString('en-US')+' 💵 • هيبة +'+it.upgrade_prestige+' بس</small>'
-        +'<button class="gold-btn" type="button" onclick="upgradeItem(\\''+it.id+'\\')">⬆️ طوّر بـ '+it.upgrade_cost.toLocaleString('en-US')+'</button>'
-      : '<button class="ghost-btn" type="button" disabled>👑 أعلى مستوى</button>')
+      ? '<button class="gold-btn" type="button" onclick="upgradeItem(\\''+it.id+'\\')">⬆️ طوّر بـ '+it.upgrade_cost.toLocaleString('en-US')+' 💵</button>'
+      : '<button class="ghost-btn" type="button" disabled>'+(it.legacy?'👑 مستوى إرثي محفوظ كامل':'👑 أعلى مستوى '+it.max_level)+'</button>')
     +'</div></div>';
   }).join('')+'</div>';
  }
  openList('💎 مقتنيات الزعيم — فلوسك '+player.money.toLocaleString('en-US')+' • جواهرك '+(player.gems||0),body,
-  '<button class="gold-btn wide" type="button" onclick="openShop()">🛒 اشتري من المتجر</button>');
+  '<button class="gold-btn wide" type="button" onclick="openShop()">🛒 اشتري من المتجر</button>',null,keepScroll);
  setListBg(18.7,27.6);
  document.querySelector('#listOverlay .panel').style.width='min(620px,94vw)';
 }
 async function upgradeItem(id){
  var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
  if(it&&it.upgrade_cost&&!moneyCheck(it.upgrade_cost,'تطوير '+it.name))return;
- var j=await act('/api/upgrade-item',{item:id},'upgrade');
- if(j)openPossessions();
+ var anchor=captureItemAnchor(id);keepListScroll=true;var j=await act('/api/upgrade-item',{item:id},'upgrade');keepListScroll=false;
+ if(j)openPossessions(anchor);
 }
 async function buyItemGems(id){
  var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
  if(it&&it.gem_price&&(player.gems||0)<it.gem_price){showMoneyPopup(0,'الجواهر مش كفاية لـ'+it.name+' — محتاج '+it.gem_price+' 💎 ومعاك '+(player.gems||0));return}
- var j=await act('/api/buy-item',{item:id,pay:'gems'},'collect');
- if(j)openShop();
+ var anchor=captureItemAnchor(id);keepListScroll=true;var j=await act('/api/buy-item',{item:id,pay:'gems'},'collect');keepListScroll=false;
+ if(j)openShop(anchor);
 }
 async function buyItem(id){
  var it=null;player.items.forEach(function(x){if(x.id===id)it=x});
+ if(it&&!it.unlocked){showMoneyPopup(0,it.name+' مقفولة — تتفتح عند مستوى لاعب '+it.unlock_level);return}
  if(it&&!moneyCheck(it.price,'شراء '+it.name))return;
- var j=await act('/api/buy-item',{item:id},'collect');
- if(j)openShop();
+ var anchor=captureItemAnchor(id);keepListScroll=true;var j=await act('/api/buy-item',{item:id},'collect');keepListScroll=false;
+ if(j)openShop(anchor);
 }
 
 /* v3.23 فصل المقدمة والمهام + حوار سينمائي + كاميرا تطير */
@@ -7635,7 +7901,7 @@ function typeSend(logId,text){
  return new Promise(function(resolve){
   var log=el(logId);if(!log){resolve(null);return}
   var msg=document.createElement('div');msg.className='chat-msg out';
-  msg.style.minHeight=Math.min(150,44+Math.max(0,Math.ceil(String(text).length/30)-1)*24)+'px';
+  msg.style.minHeight='0';
   msg.innerHTML='<b>أنا:</b> <span class="typing"></span>';
   log.appendChild(msg);scrollLogInside(log);
   var span=msg.querySelector('.typing');var i=0;
@@ -7649,12 +7915,12 @@ function typeSend(logId,text){
 function retypeSend(msg,text){
  return new Promise(function(resolve){
   if(!msg){resolve();return}
-  msg.style.minHeight=Math.min(150,44+Math.max(0,Math.ceil(String(text).length/30)-1)*24)+'px';
+  msg.style.minHeight='0';
   var span=msg.querySelector('span');if(!span){resolve();return}
   span.className='typing';span.textContent='';var i=0;
   var timer=setInterval(function(){
    i++;span.textContent=text.slice(0,i);
-   if(i>=text.length){clearInterval(timer);span.classList.remove('typing');resolve()}
+   if(i>=text.length){clearInterval(timer);span.classList.remove('typing');scrollLogInside(msg.closest('.chat-log'));resolve()}
   },28);
  });
 }
@@ -8360,7 +8626,7 @@ export default {
       return json({
         ok: true,
         game: "DONDARO",
-        version: "cloudflare-v3.38-calm-intro-integration",
+        version: "cloudflare-v3.40-collectibles-full-images-name-level",
         storage: db ? "ok" : "missing",
       });
     }
