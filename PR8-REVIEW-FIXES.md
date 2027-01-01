@@ -108,3 +108,7 @@ https://dondaro-integration-preview.m01144940711.workers.dev
 - تجربة محمد على موبايله للحركة والصور والأداء والوضوح.
 - مراجعة ChatGPT النهائية بعد تحديث PR.
 - لا Merge ولا نشر إنتاج قبل ذلك وموافقة محمد الصريحة.
+- محاولة رفع `.github/workflows/test.yml` عبر GitHub App رُفضت
+  بـ403 `Resource not accessible by integration`، فلم يصل Workflow
+  إلى الفرع ولم تبدأ Actions. تفعيل CI يحتاج صلاحية Workflows للتطبيق
+  أو إضافة الملف من حساب محمد، ثم التحقق من Check Runs فعليًا.
