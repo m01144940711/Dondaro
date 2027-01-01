@@ -46,12 +46,9 @@ test("24 بوابة مرتبطة بالمباني الصحيحة وبمواضع 
   assert.deepEqual(PEOPLE_GATE_BY_ID.fuel.point, [83, 62]);
   for (const gate of PEOPLE_GATES) assert.ok(validatePeopleGate(net, gate), gate.id);
   assert.equal(validatePeopleGate(net, { x: 50, y: 10 }), false);
-  assert.deepEqual(
-    PEOPLE_GATES.filter(g => g.entranceAlignment === "APPROVED_BY_MOHAMED").map(g => g.id),
-    ["hospital"], "اعتماد محمد الصريح للمستشفى فقط");
   assert.equal(PEOPLE_GATES.filter(g =>
-    g.entranceAlignment === "VISUALLY_CHECKED_ON_ASPHALT_ENTRANCE_UNAPPROVED").length, 23,
-    "باقي البوابات مراجعة بصرية على الأسفلت، لا اعتماد مدخل من محمد");
+    g.entranceAlignment === "APPROVED_BY_MOHAMED").length, 24,
+    "محمد اعتمد صورة بوابات الخريطة الحالية، فالـ24 كلها معتمدة");
 });
 
 test("بصمة الشخص 9×18 فعلًا عند مرجع خريطة 1152px", () => {
