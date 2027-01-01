@@ -444,12 +444,16 @@ test("v2.1 أحجام الأصول المضغوطة أصغر من v2", async () 
   const manifest = JSON.parse(readFileSync(
     new URL("../assets/asset-sizes-manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.referenceVersion, "v2");
+  const { embeddedUnitImage, embeddedLegacyAsset } = await import("../src/unit-images.js");
   for (const [file, info] of Object.entries(manifest.assets)) {
-    const bytes = readFileSync(new URL("../assets/" + file, import.meta.url));
-    const now = statSync(new URL("../assets/" + file, import.meta.url)).size;
-    assert.equal(now, info.currentBytes, file + " الحجم الموثق");
+    assert.equal(info.delivery, "embedded-base64-in-src/unit-images.js", file);
+    const bytes = embeddedUnitImage(file) || embeddedLegacyAsset(file);
+    assert.ok(bytes, file + " مضمّنة في الكود");
+    assert.equal(bytes.length, info.currentBytes, file + " الحجم الموثق");
     assert.equal(createHash("sha256").update(bytes).digest("hex"), info.sha256, file + " البصمة");
-    assert.ok(now < info.referenceBytes, file + " " + now + " < " + info.referenceBytes);
+    if (info.referenceBytes)
+      assert.ok(bytes.length < info.referenceBytes,
+        file + " " + bytes.length + " < " + info.referenceBytes);
   }
 });
 

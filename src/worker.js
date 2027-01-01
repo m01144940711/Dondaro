@@ -8,6 +8,8 @@
 // ملحوظة مختبرة حيًا: KV وحده فقد تحديثات متتالية بسبب الاتساق النهائي،
 // فانتقلت بيانات اللاعبين إلى D1.
 
+import { embeddedUnitImage, embeddedLegacyAsset } from "./unit-images.js";
+
 // مدينة واحدة فقط بقرار محمد: المصدر المركزي الوحيد لاسم المدينة،
 // وWORLD_INFO والتسجيل واللاعبون القدامى كلهم يرجعون له.
 const CITY = "فيرونا نوار";
@@ -2474,7 +2476,7 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker|mercenary)-[a-z-]+\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/icon-boss.webp" || path === "/img/map-v2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker|mercenary)-[a-z-]+\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
     key = "img:" + path.slice(5, -5).replace(/-v342$/, "-v341");
     type = "image/webp";
@@ -2486,6 +2488,19 @@ async function handleImage(kv, path) {
     }
   }
   if (!key) return errorJson("الصورة غير موجودة", 404);
+  // صور القوات مضمّنة في الكود حتى يعمل فرع نظيف وينشر دون رفع KV مسبق.
+  const embedded = /^\/img\/(unit-(?:biker|mercenary)-[a-z-]+\.webp)$/.exec(path);
+  const legacy = /^\/img\/(faces1|faces2|icon-boss|map-v2|roco|victor)\.webp$/.exec(path);
+  if (embedded || legacy) {
+    const bytes = embedded ? embeddedUnitImage(embedded[1]) : embeddedLegacyAsset(legacy[1] + ".webp");
+    if (bytes) return new Response(bytes, {
+      headers: {
+        "Content-Type": "image/webp",
+        "Content-Length": String(bytes.byteLength),
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
   if (!kv) return storageMissing();
   let buf = await kv.get(key, { type: "arrayBuffer" });
   if (!buf) {
@@ -5105,7 +5120,12 @@ const PEOPLE_GATES = Object.freeze(GATE_ROWS.map((r, i) => Object.freeze({
   exitPoint: Object.freeze([r[2], r[3]]),
   allowedPersonTypes: Object.freeze(r[4].slice()),
   unlockLevel: r[5],
-  entranceAlignment: r[0] === "hospital" ? "APPROVED_BY_MOHAMED" : "UNVERIFIED",
+  // مراجعة بصرية 2027-01-01 على map-v333: كل النقاط على أسفلت بجوار مبناها.
+  // هذا إثبات موضع على الطريق فقط، وليس اعتماد محمد لمحاذاة مدخل بعينه؛
+  // الاعتماد الصريح الوحيد المسجل هو بوابة المستشفى.
+  entranceAlignment: r[0] === "hospital"
+    ? "APPROVED_BY_MOHAMED"
+    : "VISUALLY_CHECKED_ON_ASPHALT_ENTRANCE_UNAPPROVED",
 })));
 const PEOPLE_GATE_BY_ID = Object.freeze(Object.fromEntries(PEOPLE_GATES.map(g => [g.id, g])));
 

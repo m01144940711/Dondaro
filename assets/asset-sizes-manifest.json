@@ -1,1 +1,125 @@
-{"assets":{"faces1.webp":{"currentBytes":43820,"referenceBytes":139188,"sha256":"cbb20b7fe3a48fba0ef7749855263495d50a7ed85f5b64869013d376db588427"},"faces2.webp":{"currentBytes":37074,"referenceBytes":131056,"sha256":"1bae456735dfe0c684b1f90d6cfdf79791a4b8a6df885c2464e493d0096201be"},"icon-boss.webp":{"currentBytes":17770,"referenceBytes":60038,"sha256":"3a77427baef6f2b4ca3e2ff1a02331046fae879e1d96c194430b3b7c5ca5ee9c"},"map-v2.webp":{"currentBytes":259760,"referenceBytes":580468,"sha256":"c98b90b5fc6545bf6f32cea1c4a4d504d494d853476c374af6b4e99d607bb4dd"},"roco.webp":{"currentBytes":15964,"referenceBytes":74878,"sha256":"1d66213ba24894e2e596a4f58e8fc421b9e91f471d3855bc9b60abda102afe93"},"victor.webp":{"currentBytes":12590,"referenceBytes":56662,"sha256":"f013587085b15e55c362293f13d0d39b6fe4d1451f0aa0f830a7a11894b516c9"}},"referenceVersion":"v2","source":"Actual approved local assets served by the worker from KV; copied from workspace/dondaro-cloudflare/assets on 2027-01-01 after verifying each file and size.","version":"v2.1"}
+{
+  "assets": {
+    "faces1.webp": {
+      "currentBytes": 43820,
+      "referenceBytes": 139188,
+      "sha256": "cbb20b7fe3a48fba0ef7749855263495d50a7ed85f5b64869013d376db588427",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "faces2.webp": {
+      "currentBytes": 37074,
+      "referenceBytes": 131056,
+      "sha256": "1bae456735dfe0c684b1f90d6cfdf79791a4b8a6df885c2464e493d0096201be",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "icon-boss.webp": {
+      "currentBytes": 17770,
+      "referenceBytes": 60038,
+      "sha256": "3a77427baef6f2b4ca3e2ff1a02331046fae879e1d96c194430b3b7c5ca5ee9c",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "map-v2.webp": {
+      "currentBytes": 259760,
+      "referenceBytes": 580468,
+      "sha256": "c98b90b5fc6545bf6f32cea1c4a4d504d494d853476c374af6b4e99d607bb4dd",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "roco.webp": {
+      "currentBytes": 15964,
+      "referenceBytes": 74878,
+      "sha256": "1d66213ba24894e2e596a4f58e8fc421b9e91f471d3855bc9b60abda102afe93",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "victor.webp": {
+      "currentBytes": 12590,
+      "referenceBytes": 56662,
+      "sha256": "f013587085b15e55c362293f13d0d39b6fe4d1451f0aa0f830a7a11894b516c9",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-asphalt-falcons.webp": {
+      "currentBytes": 51016,
+      "sha256": "81085e3c2aa21129b5151633cdb6a9356aac4f77f0157840fa957ada176a62bf",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-asphalt-kings.webp": {
+      "currentBytes": 53972,
+      "sha256": "7602d63dfa1eeb4ba31fbc48a6017ffed957dfb4a4815d0f323a4bac385149e4",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-attackers.webp": {
+      "currentBytes": 54294,
+      "sha256": "5ddfc88fd4ac516a7aca90501d841c475e76397b63baaaed08ec48617d3392ef",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-engine-ghosts.webp": {
+      "currentBytes": 50838,
+      "sha256": "9639f65059b3d0b17cfcf0d5f0a30f4b66fb4b210d2e15c19fe7685686b513fd",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-legend.webp": {
+      "currentBytes": 51876,
+      "sha256": "142e68e4fcb6929fddb51b893d44137be5a6b3524a2af06ec1fd392cd543551e",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-night-knights.webp": {
+      "currentBytes": 50702,
+      "sha256": "9e64a0e5af558a483b273c305beb991bbdc533eb46415c088518d86fb1645550",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-riders.webp": {
+      "currentBytes": 52428,
+      "sha256": "365781c307a19a9c779903906774ed34bc281fc5e2d89d4060177e2db60b7b32",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-biker-road-wolves.webp": {
+      "currentBytes": 51108,
+      "sha256": "4417e8bac778234f3d945edcc694d74e510e0faa562f6b04a6fddb3e3757890b",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-black-guard.webp": {
+      "currentBytes": 41600,
+      "sha256": "d475646bdb3676a7813579fa5fd0ad07301c8d5c151b062574b50cdb0512ed31",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-breach-pros.webp": {
+      "currentBytes": 51138,
+      "sha256": "620ba60c7acf9958a808773170031ef642ad709edd6743fd7dd2796a5c27b1b8",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-elite-snipers.webp": {
+      "currentBytes": 58104,
+      "sha256": "7851d3fee95f0fa2fb6e2dbfd7a3b1f563a10c94936f0c821690509275221168",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-mercenaries.webp": {
+      "currentBytes": 45152,
+      "sha256": "eb6382e9f7be2f93acd26ed280d16cf0aa317735a4d7b3d9683d1de617cc4589",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-shadow-soldiers.webp": {
+      "currentBytes": 44420,
+      "sha256": "e1b0932d14f1a2f3eda5f14811713699f8a97166f428cea2a16e8d04b66cdd60",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-snipers.webp": {
+      "currentBytes": 45460,
+      "sha256": "a271d60db4ebe32fadd9bc176aa84622372deb05666e434d87e6116d2e244268",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-storm-squad.webp": {
+      "currentBytes": 50452,
+      "sha256": "64d03430658c1eb88f395ba5719256f0ee482bb4167e7ec485b2941107a5e098",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    },
+    "unit-mercenary-throne-forces.webp": {
+      "currentBytes": 45600,
+      "sha256": "98b02abe3207bdebd2e37035b5f5df4315691181b2dd101b95ab8613d2522355",
+      "delivery": "embedded-base64-in-src/unit-images.js"
+    }
+  },
+  "referenceVersion": "v2",
+  "source": "Actual approved local assets served by the worker from KV; copied from workspace/dondaro-cloudflare/assets on 2027-01-01 after verifying each file and size.",
+  "version": "v2.1",
+  "unitImagesDelivery": "16 WebP files embedded as Base64 in src/unit-images.js because the GitHub connector accepts UTF-8 text only; Worker serves embedded bytes before KV fallback.",
+  "legacyAssetsDelivery": "6 legacy WebP files embedded as Base64 in src/unit-images.js so a clean GitHub branch passes asset tests without binary files."
+}

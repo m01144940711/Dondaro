@@ -59,7 +59,12 @@ export const PEOPLE_GATES = Object.freeze(GATE_ROWS.map((r, i) => Object.freeze(
   exitPoint: Object.freeze([r[2], r[3]]),
   allowedPersonTypes: Object.freeze(r[4].slice()),
   unlockLevel: r[5],
-  entranceAlignment: r[0] === "hospital" ? "APPROVED_BY_MOHAMED" : "UNVERIFIED",
+  // مراجعة بصرية 2027-01-01 على map-v333: كل النقاط على أسفلت بجوار مبناها.
+  // هذا إثبات موضع على الطريق فقط، وليس اعتماد محمد لمحاذاة مدخل بعينه؛
+  // الاعتماد الصريح الوحيد المسجل هو بوابة المستشفى.
+  entranceAlignment: r[0] === "hospital"
+    ? "APPROVED_BY_MOHAMED"
+    : "VISUALLY_CHECKED_ON_ASPHALT_ENTRANCE_UNAPPROVED",
 })));
 export const PEOPLE_GATE_BY_ID = Object.freeze(Object.fromEntries(PEOPLE_GATES.map(g => [g.id, g])));
 

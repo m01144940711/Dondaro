@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import worker from "../src/worker.js";
+import { UNIT_IMAGE_BASE64, embeddedUnitImage } from "../src/unit-images.js";
 
 class FakeKV {
   constructor() { this.map = new Map(); }
@@ -141,19 +143,28 @@ test("صور أشخاص الدراجين والمرتزقة: 16 صورة ممي�
   ]);
   const units = [...bikers.units, ...mercenaries.units];
   assert.equal(new Set(units.map((u) => u.image)).size, 16, "كل نوع بصورة مميزة");
+  assert.equal(Object.keys(UNIT_IMAGE_BASE64).length, 16,
+    "الصور الست عشرة مضمّنة نصيًا حتى ينجح فرع GitHub النظيف دون ملفات WebP ثنائية");
+  const manifest = JSON.parse(readFileSync(
+    new URL("../assets/asset-sizes-manifest.json", import.meta.url), "utf8"));
   for (const u of units) {
     assert.match(u.image, /^\/img\/unit-(biker|mercenary)-[a-z-]+\.webp\?v=1$/, u.name);
-    const file = new URL("../assets/" + u.image.split("/").pop().split("?")[0], import.meta.url);
-    assert.ok(existsSync(file), u.image);
-    const bytes = readFileSync(file);
+    const fileName = u.image.split("/").pop().split("?")[0];
+    const bytes = embeddedUnitImage(fileName);
+    assert.ok(bytes, u.image + " موجودة مضمّنة في الكود");
     assert.ok(bytes.length > 10000, u.image + " صورة فعلية لا أيقونة");
-    assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
-    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
-    const key = "img:" + u.image.split("/").pop().split("?")[0].replace(/\.webp$/, "");
-    await env.DONDARO_KV.put(key, new Uint8Array(bytes));
+    assert.equal(new TextDecoder().decode(bytes.subarray(0, 4)), "RIFF");
+    assert.equal(new TextDecoder().decode(bytes.subarray(8, 12)), "WEBP");
+    assert.equal(manifest.assets[fileName].currentBytes, bytes.length, fileName);
+    assert.equal(manifest.assets[fileName].sha256,
+      createHash("sha256").update(bytes).digest("hex"), fileName);
+    assert.equal(manifest.assets[fileName].delivery,
+      "embedded-base64-in-src/unit-images.js", fileName);
+    // KV فارغة عمدًا: النشر من الفرع وحده لازم يقدم الصورة.
     const img = await call(env, u.image);
     assert.equal(img.status, 200, u.image);
     assert.equal(img.res.headers.get("content-type"), "image/webp");
+    assert.equal(Number(img.res.headers.get("content-length")), bytes.length);
   }
 });
 
