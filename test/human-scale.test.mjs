@@ -13,24 +13,24 @@ import {
 const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
 const wk = readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
 
-test("مقياس مرجعي: 1152 -> شخص 24x12 (2.083% x 1.042%)", () => {
+test("مقياس مرجعي: 1152 -> شخص 18x9 ثابت", () => {
   const d = getHumanDimensions(1152);
-  assert.equal(d.height, 24);
-  assert.equal(d.width, 12);
-  assert.ok(Math.abs(HUMAN_HEIGHT_RATIO - 0.02083) < 0.00001);
+  assert.equal(d.height, 18);
+  assert.equal(d.width, 9);
+  assert.ok(Math.abs(HUMAN_HEIGHT_RATIO - 0.015625) < 0.00001);
   assert.deepEqual(
     [getHumanDimensions(900).height, getHumanDimensions(900).width],
-    [18.75, 9.375]);
+    [14.0625, 7.03125]);
   assert.deepEqual(
     [getHumanDimensions(1440).height, getHumanDimensions(1440).width],
-    [30, 15]);
+    [22.5, 11.25]);
 });
 
-test("اختلاف محدود فقط 85%-115% على الأساس", () => {
-  assert.ok(Math.abs(getHumanDimensions(1152, 0.9).height - 21.6) < 1e-9);
-  assert.ok(Math.abs(getHumanDimensions(1152, 1.1).height - 26.4) < 1e-9);
-  assert.equal(clampHumanVariant(0.5), 0.85);
-  assert.equal(clampHumanVariant(2), 1.15);
+test("حجم ثابت بلا اختلاف بين الأشخاص", () => {
+  assert.ok(Math.abs(getHumanDimensions(1152, 0.9).height - 18) < 1e-9);
+  assert.ok(Math.abs(getHumanDimensions(1152, 1.1).height - 18) < 1e-9);
+  assert.equal(clampHumanVariant(0.5), 1);
+  assert.equal(clampHumanVariant(2), 1);
   assert.equal(clampHumanVariant(undefined), 1);
 });
 
@@ -61,13 +61,13 @@ test("السحب يزيح الموضع فقط ولا يغير الأبعاد", (
 });
 
 test("تناسب مع المركبات: أصغر من طول السيارة والدراجة وأضيق من عرضهما", () => {
-  const person = getHumanDimensions(1152); // 24x12
+  const person = getHumanDimensions(1152); // 18x9
   const car = { length: 1152 * 0.025, width: 1152 * 0.013 }; // 28.8x15
   const bike = { length: 1152 * 0.019, width: 1152 * 0.0086 }; // 21.9x9.9
   assert.ok(person.height < car.length, "الشخص أصغر بوضوح من طول السيارة");
   assert.ok(person.width < car.width);
   assert.ok(person.height / car.length < 0.85);
-  assert.ok(person.width > bike.width, "عرض الشخص منطقي بجوار الدراجة");
+  assert.ok(person.width < bike.width, "عرض الشخص أضيق من الدراجة");
   // قطعة مبنى نموذجية ~10% من ارتفاع الخريطة 2048 = 205px
   assert.ok(person.height < 2048 * 0.1 * 0.15, "لا يغطي واجهة مبنى");
 });
@@ -78,53 +78,34 @@ test("الواجهة تستخدم الدالة المركزية وحدها بل�
     assert.match(page, /getHumanDimensions\(displayedMapWidth,w\.def\.heightVariant\)/);
     assert.doesNotMatch(page, /personH=Math\.min\(/);
     assert.doesNotMatch(page, /mapScale\*0\.0085/);
-    assert.match(page, /heightVariant:0\.9/);
-    assert.match(page, /heightVariant:1\.1/);
+    assert.doesNotMatch(page, /heightVariant:0\.9/);
+    assert.doesNotMatch(page, /heightVariant:1\.1/);
     assert.match(page, /Bottom Center/);
     assert.match(page, /Depth Sorting/);
   }
 });
 
-test("مسارات المشي لا تعبر مباني وكل العقد داخل حدود الخريطة", () => {
-  const grab = (name) => {
-    const m = ui.match(new RegExp("var " + name + "=(\\{[\\s\\S]*?\\n\\}|\\[[\\s\\S]*?\\n\\]);"));
-    assert.ok(m, name);
-    return Function("return " + m[1])();
-  };
-  const nodes = grab("WALK_NODES");
-  const edges = grab("WALK_EDGES");
-  const obstacles = grab("WALK_OBSTACLES");
-  for (const [x, y] of Object.values(nodes)) {
-    assert.ok(x >= 3 && x <= 97 && y >= 3 && y <= 98, "عقدة داخل الحدود");
-  }
-  for (const [a, b] of edges) {
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      const x = nodes[a][0] + (nodes[b][0] - nodes[a][0]) * t;
-      const y = nodes[a][1] + (nodes[b][1] - nodes[a][1]) * t;
-      for (const o of obstacles) {
-        assert.ok(!(x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h),
-          `مسار ${a}-${b} لا يعبر مبنى عند ${x},${y}`);
-      }
-    }
-  }
+test("مسارات الأشخاص بوابات أسفلت بلا شبكة عشوائية", () => {
+  assert.match(ui, /PEOPLE_GATES/);
+  assert.match(ui, /PeopleGateSim/);
+  assert.doesNotMatch(ui, /WALK_NODES|WALK_EDGES|WALK_OBSTACLES/);
 });
 
 
 test("HUMAN_SCALE المجمد والمستويات الأربعة الإلزامية", () => {
   assert.deepEqual({ ...HUMAN_SCALE }, {
     referenceMapWidth: 1152,
-    referenceHeight: 24,
-    referenceWidth: 12,
-    heightRatio: 24 / 1152,
-    widthRatio: 12 / 1152,
+    referenceHeight: 18,
+    referenceWidth: 9,
+    heightRatio: 18 / 1152,
+    widthRatio: 9 / 1152,
   });
   assert.ok(Object.isFrozen(HUMAN_SCALE));
   for (const [mapWidth, width, height] of [
-    [576, 6, 12],
-    [1152, 12, 24],
-    [1728, 18, 36],
-    [2304, 24, 48],
+    [576, 4.5, 9],
+    [1152, 9, 18],
+    [1728, 13.5, 27],
+    [2304, 18, 36],
   ]) {
     const d = getHumanDimensions(mapWidth);
     assert.equal(d.width, width);
@@ -143,7 +124,7 @@ test("شاشات 360x640 و390x844 و430x932: الحجم من عرض الخري�
     const minScale = screenW / worldW;
     const atMin = getHumanScreenDimensions(worldW, minScale);
     const atDouble = getHumanScreenDimensions(worldW, minScale * 2);
-    assert.ok(Math.abs(atMin.height - screenW * 24 / 1152) < 1e-9);
+    assert.ok(Math.abs(atMin.height - screenW * 18 / 1152) < 1e-9);
     assert.ok(Math.abs(atDouble.height - atMin.height * 2) < 1e-9);
     assert.ok(Math.abs(atDouble.width - atMin.width * 2) < 1e-9);
   }
@@ -161,7 +142,7 @@ test("سحب أربع اتجاهات وزوايا: الموضع يتحرك وا�
     const [x, y] = humanWorldToScreen(corner, view);
     assert.ok(Number.isFinite(x) && Number.isFinite(y));
   }
-  assert.equal(getHumanDimensions(1728).height, 36);
+  assert.equal(getHumanDimensions(1728).height, 27);
 });
 
 test("الواجهة: Bounding Box وارتكاز قدمين ونماذج ثلاثة وfallback", () => {

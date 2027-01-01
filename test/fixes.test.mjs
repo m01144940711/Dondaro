@@ -9,10 +9,7 @@ test("فتح المبنى مرة واحدة: pointerup فقط بلا onclick", (
   assert.ok(!ui.includes('onclick="openBuilding'));
   assert.equal((ui.match(/openBuilding\(b\.getAttribute/g) || []).length, 1);
 });
-test("الشخصيات تتوقف Idle أثناء اللقاء", () => {
-  assert.match(ui, /pauseUntil=meetUntil/);
-  assert.match(ui, /meetingPause[\s\S]*idle\.setEffectiveWeight\(1\)/);
-});
+// سلوك لقاء Idle المحجوز مختبر فعليًا في test/people-gates.test.mjs.
 test("مضلعات 24 مبنى والضغط على كامل القطعة clip-path", () => {
   const m = ui.match(/var BUILDING_POLYGONS=(\{.*?\});\nvar hotspotSig/);
   assert.ok(m); assert.equal(Object.keys(JSON.parse(m[1])).length, 24);

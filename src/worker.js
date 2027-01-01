@@ -18,64 +18,126 @@ const CITY = "فيرونا نوار";
 // وظيفة بقبول/رفض (APPLICANT_ROLES تحت). وباقي الشخصيات فريدة بكروت
 // فقط بلا خانات تدريب.
 const BUILDINGS = [
-  { id: "palace", name: "قصر زعيم المافيا", income: 300, units: [], max_level: 50,
+  { id: "palace", unlock_level: 1, implemented: true, development_enabled: true, name: "قصر زعيم المافيا", income: 300, units: [], max_level: 50,
     staff: ["الزعيم دون أدريان", "فيفيان كروس — السكرتيرة"] },
-  { id: "training", name: "منزل العائلة", income: 200, units: [],
+  { id: "training", unlock_level: 1, implemented: true, development_enabled: true, name: "منزل العائلة", income: 200, units: [],
     staff: ["الشخصيات الفريدة كلها — كروت بس بلا تجنيد"] },
-  { id: "bikers", name: "نادي الدراجين", income: 225,
+  { id: "bikers", unlock_level: 1, implemented: true, development_enabled: true, name: "نادي الدراجين", income: 225,
     units: [
-      { name: "الدراجين", cost: 100, tier: 1, power: 1, req: 1, icon: "🏍️" },
-      { name: "دراجون هجوميون", cost: 200, tier: 1, power: 2, req: 1, icon: "🔥" },
-      { name: "صقور الأسفلت", cost: 350, tier: 2, power: 3, req: 2, icon: "🦅" },
-      { name: "ذئاب الطريق", cost: 500, tier: 2, power: 4, req: 2, icon: "🐺" },
-      { name: "فرسان الليل", cost: 800, tier: 3, power: 6, req: 3, icon: "🌙" },
-      { name: "أشباح المحركات", cost: 1100, tier: 3, power: 8, req: 3, icon: "👻" },
-      { name: "أسطورة الدراجين", cost: 1800, tier: 4, power: 12, req: 5, icon: "👑" },
-      { name: "ملوك الأسفلت", cost: 2500, tier: 4, power: 16, req: 5, icon: "⚜️" }],
+      { name: "الدراجين", image: "/img/unit-biker-riders.webp?v=1", cost: 100, tier: 1, power: 1, req: 1, icon: "🏍️" },
+      { name: "دراجون هجوميون", image: "/img/unit-biker-attackers.webp?v=1", cost: 200, tier: 1, power: 2, req: 1, icon: "🔥" },
+      { name: "صقور الأسفلت", image: "/img/unit-biker-asphalt-falcons.webp?v=1", cost: 350, tier: 2, power: 3, req: 2, icon: "🦅" },
+      { name: "ذئاب الطريق", image: "/img/unit-biker-road-wolves.webp?v=1", cost: 500, tier: 2, power: 4, req: 2, icon: "🐺" },
+      { name: "فرسان الليل", image: "/img/unit-biker-night-knights.webp?v=1", cost: 800, tier: 3, power: 6, req: 3, icon: "🌙" },
+      { name: "أشباح المحركات", image: "/img/unit-biker-engine-ghosts.webp?v=1", cost: 1100, tier: 3, power: 8, req: 3, icon: "👻" },
+      { name: "أسطورة الدراجين", image: "/img/unit-biker-legend.webp?v=1", cost: 1800, tier: 4, power: 12, req: 5, icon: "👑" },
+      { name: "ملوك الأسفلت", image: "/img/unit-biker-asphalt-kings.webp?v=1", cost: 2500, tier: 4, power: 16, req: 5, icon: "⚜️" }],
     staff: ["روكو — زعيم الدراجين"] },
-  { id: "mercenaries", name: "مجمع المرتزقة", income: 275,
+  { id: "mercenaries", unlock_level: 1, implemented: true, development_enabled: true, name: "مجمع المرتزقة", income: 275,
     units: [
-      { name: "المرتزقة", cost: 150, tier: 1, power: 1, req: 1, icon: "🪖" },
-      { name: "قناصة مرتزقة", cost: 300, tier: 1, power: 2, req: 1, icon: "🎯" },
-      { name: "جنود الظل", cost: 500, tier: 2, power: 4, req: 2, icon: "🌑" },
-      { name: "محترفو الاقتحام", cost: 700, tier: 2, power: 5, req: 2, icon: "💥" },
-      { name: "قناصة النخبة", cost: 1200, tier: 3, power: 8, req: 3, icon: "🔭" },
-      { name: "فرقة العاصفة", cost: 1600, tier: 3, power: 10, req: 3, icon: "⚡" },
-      { name: "قوات العرش", cost: 2600, tier: 4, power: 15, req: 5, icon: "👑" },
-      { name: "الحرس الأسود", cost: 3600, tier: 4, power: 20, req: 5, icon: "🖤" }],
+      { name: "المرتزقة", image: "/img/unit-mercenary-mercenaries.webp?v=1", cost: 150, tier: 1, power: 1, req: 1, icon: "🪖" },
+      { name: "قناصة مرتزقة", image: "/img/unit-mercenary-snipers.webp?v=1", cost: 300, tier: 1, power: 2, req: 1, icon: "🎯" },
+      { name: "جنود الظل", image: "/img/unit-mercenary-shadow-soldiers.webp?v=1", cost: 500, tier: 2, power: 4, req: 2, icon: "🌑" },
+      { name: "محترفو الاقتحام", image: "/img/unit-mercenary-breach-pros.webp?v=1", cost: 700, tier: 2, power: 5, req: 2, icon: "💥" },
+      { name: "قناصة النخبة", image: "/img/unit-mercenary-elite-snipers.webp?v=1", cost: 1200, tier: 3, power: 8, req: 3, icon: "🔭" },
+      { name: "فرقة العاصفة", image: "/img/unit-mercenary-storm-squad.webp?v=1", cost: 1600, tier: 3, power: 10, req: 3, icon: "⚡" },
+      { name: "قوات العرش", image: "/img/unit-mercenary-throne-forces.webp?v=1", cost: 2600, tier: 4, power: 15, req: 5, icon: "👑" },
+      { name: "الحرس الأسود", image: "/img/unit-mercenary-black-guard.webp?v=1", cost: 3600, tier: 4, power: 20, req: 5, icon: "🖤" }],
     staff: ["فيكتور الذئب — قائد المرتزقة"] },
-  { id: "hospital", name: "المستشفى", income: 150, units: [],
+  { id: "hospital", unlock_level: 1, implemented: true, development_enabled: true, name: "المستشفى", income: 150, units: [],
     staff: ["الدكتورة صوفيا", "كلارا مينديز — الممرضة"] },
-  { id: "garage", name: "المرآب", income: 175, units: [],
+  { id: "garage", unlock_level: 1, implemented: true, development_enabled: true, name: "المرآب", income: 175, units: [],
     staff: ["كايرو — سائق الهروب (شخصية فريدة، مفيش تجنيد سائقين)"] },
-  { id: "range", name: "ميدان الرماية", income: 215, units: [],
+  { id: "range", unlock_level: 1, implemented: true, development_enabled: true, name: "ميدان الرماية", income: 215, units: [],
     staff: ["أناستازيا — مدربة القناصة"] },
-  { id: "tower", name: "برج الاتصالات", income: 240, units: [],
+  { id: "tower", unlock_level: 1, implemented: true, development_enabled: true, name: "برج الاتصالات", income: 240, units: [],
     staff: ["زيرو — الهاكر (شخصية فريدة)"] },
-  { id: "casino", name: "الكازينو", income: 500, units: [],
+  { id: "casino", unlock_level: 1, implemented: true, development_enabled: true, name: "الكازينو", income: 500, units: [],
     staff: ["فاليريا — مديرة الكازينو", "الشيف"] },
-  { id: "bank", name: "البنك", income: 375, units: [],
+  { id: "bank", unlock_level: 1, implemented: true, development_enabled: true, name: "البنك", income: 375, units: [],
     staff: ["ماركو — مدير البنك"] },
-  { id: "port", name: "الميناء", income: 450, units: [],
+  { id: "port", unlock_level: 1, implemented: true, development_enabled: true, name: "الميناء", income: 450, units: [],
     staff: ["فيني — مسؤول الميناء", "برونو كوستا — حارس البوابة"] },
-  { id: "police", name: "قسم الشرطة", income: 0, units: [],
+  { id: "police", unlock_level: 1, implemented: true, development_enabled: true, name: "قسم الشرطة", income: 0, units: [],
     staff: ["الضابط دييجو — قسم الشرطة"] },
-  { id: "court", name: "المحكمة", income: 0, units: [],
+  { id: "court", unlock_level: 1, implemented: true, development_enabled: true, name: "المحكمة", income: 0, units: [],
     staff: ["القاضي فولكوف — المحكمة"] },
   // v3.33 مباني الخريطة الطولية الجديدة: مقفولة بمستوى، دخل صفر،
   // بلا تطوير أو تدريب أو أي أثر اقتصادي لحد تفعيل وظائفها لاحقًا.
-  { id: "training_center", name: "مركز التدريب", income: 0, units: [], locked_until: 30, staff: [] },
-  { id: "residence", name: "المسكن", income: 0, units: [], locked_until: 32, staff: [] },
-  { id: "heliport", name: "مهبط الطائرات", income: 0, units: [], locked_until: 34, staff: [] },
-  { id: "market", name: "السوق", income: 0, units: [], locked_until: 36, staff: [] },
-  { id: "workshop", name: "ورشة السيارات", income: 0, units: [], locked_until: 38, staff: [] },
-  { id: "fuel", name: "محطة الوقود", income: 0, units: [], locked_until: 40, staff: [] },
-  { id: "safehouse", name: "البيت الآمن", income: 0, units: [], locked_until: 42, staff: [] },
-  { id: "weapons", name: "مخزن السلاح", income: 0, units: [], locked_until: 44, staff: [] },
-  { id: "prison", name: "السجن", income: 0, units: [], locked_until: 46, staff: [] },
-  { id: "power", name: "محطة الكهرباء", income: 0, units: [], locked_until: 48, staff: [] },
-  { id: "station", name: "محطة القطار", income: 0, units: [], locked_until: 50, staff: [] },
+  { id: "training_center", unlock_level: 30, implemented: false, development_enabled: false, name: "مركز التدريب", income: 0, units: [], locked_until: 30, staff: [] },
+  { id: "residence", unlock_level: 32, implemented: false, development_enabled: false, name: "المسكن", income: 0, units: [], locked_until: 32, staff: [] },
+  { id: "heliport", unlock_level: 34, implemented: false, development_enabled: false, name: "مهبط الطائرات", income: 0, units: [], locked_until: 34, staff: [] },
+  { id: "market", unlock_level: 36, implemented: false, development_enabled: false, name: "السوق", income: 0, units: [], locked_until: 36, staff: [] },
+  { id: "workshop", unlock_level: 38, implemented: false, development_enabled: false, name: "ورشة السيارات", income: 0, units: [], locked_until: 38, staff: [] },
+  { id: "fuel", unlock_level: 40, implemented: false, development_enabled: false, name: "محطة الوقود", income: 0, units: [], locked_until: 40, staff: [] },
+  { id: "safehouse", unlock_level: 42, implemented: false, development_enabled: false, name: "البيت الآمن", income: 0, units: [], locked_until: 42, staff: [] },
+  { id: "weapons", unlock_level: 44, implemented: false, development_enabled: false, name: "مخزن السلاح", income: 0, units: [], locked_until: 44, staff: [] },
+  { id: "prison", unlock_level: 46, implemented: false, development_enabled: false, name: "السجن", income: 0, units: [], locked_until: 46, staff: [] },
+  { id: "power", unlock_level: 48, implemented: false, development_enabled: false, name: "محطة الكهرباء", income: 0, units: [], locked_until: 48, staff: [] },
+  { id: "station", unlock_level: 50, implemented: false, development_enabled: false, name: "محطة القطار", income: 0, units: [], locked_until: 50, staff: [] },
 ];
+
+// المباني المنفذة وظيفيًا فقط تدخل المهام. مباني locked_until الحالية
+// أماكن مستقبلية بلا وظيفة مفعلة بعد؛ بلوغ مستوى الفتح وحده لا يبدأ
+// مهامها حتى تُنفذ وظيفتها وتُضاف هنا صراحة.
+const FUNCTIONAL_BUILDING_IDS = new Set([
+  "palace", "training", "bikers", "mercenaries", "hospital", "garage",
+  "range", "tower", "casino", "bank", "port", "police", "court",
+]);
+// محرك الأهلية المركزي الوحيد لمهام التطوير وAPI التطوير.
+// locked_until وحدها لا تكفي أبدًا: يلزم كتالوج + بلوغ unlock + فتح
+// فعلي + وظيفة منفذة + تطوير مفعّل + قابلية تنفيذ من API (ليس حدًا أقصى).
+function buildingDevelopmentEligibility(building, playerLevel, buildingLevel) {
+  if (!building || !BUILDINGS.some((b) => b.id === building.id))
+    return { eligible: false, reason: "not_in_catalog" };
+  const unlock = Number(building.unlock_level || building.locked_until || 1);
+  if (playerLevel < unlock) return { eligible: false, reason: "unlock_not_reached", unlock_level: unlock };
+  if (building.implemented !== true || !FUNCTIONAL_BUILDING_IDS.has(building.id))
+    return { eligible: false, reason: "not_implemented", unlock_level: unlock };
+  if (building.development_enabled !== true)
+    return { eligible: false, reason: "development_disabled", unlock_level: unlock };
+  const open = playerLevel >= unlock && building.implemented === true && building.development_enabled === true;
+  if (!open) return { eligible: false, reason: "not_open", unlock_level: unlock };
+  const max = building.max_level || 10;
+  if (Number(buildingLevel || 1) >= max)
+    return { eligible: false, reason: "max_level", unlock_level: unlock };
+  return { eligible: true, reason: "eligible", unlock_level: unlock, open: true };
+}
+function buildingMissionReady(building, playerLevel, buildingLevel) {
+  return buildingDevelopmentEligibility(building, playerLevel, buildingLevel).eligible;
+}
+
+// مصدر الحقيقة الوحيد لعرض حالة كل مبنى في الخريطة والكارت والمهام.
+// locked تعني غير مفتوح فعليًا، سواء لم يبلغ اللاعب مستوى الفتح أو
+// بلغته وظيفة المبنى غير منفذة/تطويره غير مفعّل. بلوغ المستوى وحده
+// لا يجعل المبنى مفتوحًا ولا يعرض مستوى تطوير قديمًا كأنه مستوى حالي.
+function buildingState(building, playerLevel, buildingLevel) {
+  const unlock = Number(building.unlock_level || building.locked_until || 1);
+  const levelReached = playerLevel >= unlock;
+  const implemented = building.implemented === true && FUNCTIONAL_BUILDING_IDS.has(building.id);
+  const developmentEnabled = building.development_enabled === true;
+  const open = levelReached && implemented && developmentEnabled;
+  const eligibility = buildingDevelopmentEligibility(building, playerLevel, buildingLevel);
+  const status = !levelReached ? "locked_level"
+    : !implemented ? "locked_unimplemented"
+    : !developmentEnabled ? "locked_development_disabled"
+    : eligibility.reason === "max_level" ? "open_max_level"
+    : "open";
+  const reason = status === "locked_level" ? "يفتح عند مستوى " + unlock
+    : status === "locked_unimplemented" ? "وصلت مستوى الفتح " + unlock + "، لكن وظيفة المبنى غير منفذة بعد"
+    : status === "locked_development_disabled" ? "وظيفة المبنى موجودة لكن تطويره غير مفعّل بعد"
+    : status === "open_max_level" ? "مفتوح ووصل أعلى مستوى تطوير"
+    : "مفتوح ومنفذ وظيفيًا ومؤهل للتطوير";
+  return {
+    status, reason, unlock_level: unlock, level_reached: levelReached,
+    implemented, development_enabled: developmentEnabled,
+    open, locked: !open, future: !!building.locked_until,
+    development_eligible: eligibility.eligible,
+    mission_ready: eligibility.eligible,
+    mission_eligibility: eligibility.reason,
+    display_level: open ? Number(buildingLevel || 1) : unlock,
+  };
+}
 
 // السيناريوهات بالترتيب المتفق عليه من مصادر المشروع: فيني وفيفيان،
 // ثم الحكيم وسط الحرب (قبول/رفض/قتل بعواقب scenarios.json)، ثم
@@ -870,9 +932,11 @@ function buildingMissionCandidates(s, ctx, sim) {
   const counts = sim && sim.counts ? sim.counts : ((s.chapter || {}).building_mission_counts || {});
   const last = sim && sim.last ? sim.last : ((s.chapter || {}).building_mission_last || {});
   const seq = sim && sim.seq != null ? sim.seq : (((s.chapter || {}).generated_seq || 0) + 1);
+  const rotationIndex = sim && sim.rotation_index != null ? sim.rotation_index
+    : ((s.chapter || {}).building_mission_rotation_index || 0);
   const eligible = BUILDINGS.filter((b) => {
     const lvl = levels[b.id] || 1;
-    return (!b.locked_until || c.level >= b.locked_until) && lvl < (b.max_level || 10);
+    return buildingMissionReady(b, c.level, lvl) && BUILDING_MISSION_META[b.id];
   });
   if (!eligible.length) return [];
   const avg = eligible.reduce((n,b)=>n+(levels[b.id]||1),0) / eligible.length;
@@ -891,25 +955,161 @@ function buildingMissionCandidates(s, ctx, sim) {
       meta.impact.loyalty*needs.loyalty + meta.impact.heat*needs.heat + meta.impact.income*needs.income;
     const decisionImpact = Math.round(impactRaw * 4 * 10) / 10;
     const weakest = Math.round(((maxLvl - lvl) * 9 + Math.max(0, avg - lvl) * 7) * 10) / 10;
+    const catalogIndex = BUILDINGS.findIndex((x) => x.id === b.id);
+    const rotationDistance = (catalogIndex - rotationIndex + BUILDINGS.length) % BUILDINGS.length;
     const age = Math.max(0, seq - (last[b.id] || 0));
     const rotation = Math.min(90, age * 7) + ((counts[b.id] || 0) === 0 ? 35 : 0);
     const levelFit = b.locked_until && c.level - b.locked_until <= 2 ? 18 : 0;
     const total = Math.round((meta.importance + decisionImpact + weakest + rotation + levelFit) * 10) / 10;
     return { building:b, meta, level:lvl, target:lvl+1, age, counts:counts[b.id]||0,
+      catalog_index:catalogIndex, rotation_distance:rotationDistance,
       ranking:{ importance:meta.importance, decision_impact:decisionImpact, weakest, rotation,
+        rotation_index:rotationIndex, rotation_distance:rotationDistance,
         level_fit:levelFit, total, needs:{...needs}, impact:{...meta.impact} } };
-  }).sort((a,b)=>b.ranking.total-a.ranking.total || b.meta.importance-a.meta.importance || a.building.id.localeCompare(b.building.id));
+  }).sort((a,b)=>a.level-b.level || a.rotation_distance-b.rotation_distance ||
+    a.counts-b.counts || a.catalog_index-b.catalog_index);
 }
 function chooseBuildingMission(s, ctx, sim) {
   const candidates = buildingMissionCandidates(s, ctx, sim);
-  if (!candidates.length) return null;
-  // ضمان التناوب: أي مبنى مفتوح لم يدخل منذ دورة كاملة يتقدم فورًا،
-  // والأقدم أولًا، فلا يختفي مبنى خلف الأهمية أو التأثير.
-  const neverEntered = candidates.filter((x)=>x.counts === 0);
-  if (neverEntered.length) return neverEntered[0];
-  const overdue = candidates.filter((x)=>x.age >= candidates.length)
-    .sort((a,b)=>b.age-a.age || b.ranking.total-a.ranking.total);
-  return overdue[0] || candidates[0];
+  if (!candidates.length) return null; // انتظار مناسب: لا مؤهل حاليًا
+  // أضعف مؤهل أولًا؛ التعادل بمؤشر التناوب المحفوظ ثم العداد ثم الكتالوج.
+  // لا عشوائية، والمبنى الجديد غير الأضعف لا يسرق الدور.
+  return candidates[0];
+}
+function generatedMissionReward(building, target) {
+  const meta = BUILDING_MISSION_META[building.id] || { importance: 50 };
+  return {
+    money: Math.round((1200 + meta.importance * 35 + target * 650) / 100) * 100,
+    gems: Math.max(4, Math.round(meta.importance / 8) + target),
+    prestige: target % 3 === 0 ? 3 : 2,
+  };
+}
+function linkedMissionProgress(s, stored) {
+  const counter = stored.counter || "char_missions_total";
+  const current = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
+    : counter === "scenario_total" ? (s.scenario || 0)
+    : ((s.counters || {}).char_missions_total || 0);
+  return Math.max(0, Math.min(1, current - (stored.baseline || 0)));
+}
+function linkedMissionReward(building, level) {
+  const meta = BUILDING_MISSION_META[building.id] || { importance: 50 };
+  return { money: Math.round((900 + meta.importance * 25 + level * 350) / 100) * 100,
+    gems: Math.max(3, Math.round(meta.importance / 10)), prestige: 2 };
+}
+function queuePendingMissionReward(s, pending) {
+  s.chapter = s.chapter || {};
+  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
+    ? s.chapter.pending_mission_rewards : [];
+  if (!s.chapter.pending_mission_rewards.some((x) => x.id === pending.id)) {
+    s.chapter.pending_mission_rewards.push(pending);
+  }
+}
+function recordBuildingMissionCompletion(s, buildingId, seq, target) {
+  s.chapter = s.chapter || {};
+  s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
+  s.chapter.building_mission_last = s.chapter.building_mission_last || {};
+  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+  if (!Number.isInteger(s.chapter.building_mission_rotation_index))
+    s.chapter.building_mission_rotation_index = 0;
+  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+  s.chapter.building_mission_counts[buildingId] = (s.chapter.building_mission_counts[buildingId] || 0) + 1;
+  s.chapter.building_mission_last[buildingId] = seq || 0;
+  const rec = s.chapter.building_mission_records[buildingId] ||
+    { count:0, last_seq:0, last_target:null, completed:0 };
+  rec.count = (rec.count || 0) + 1;
+  rec.completed = (rec.completed || 0) + 1;
+  rec.last_seq = seq || 0;
+  rec.last_target = target || null;
+  s.chapter.building_mission_records[buildingId] = rec;
+  const idx = BUILDINGS.findIndex((b) => b.id === buildingId);
+  if (idx >= 0) s.chapter.building_mission_rotation_index = (idx + 1) % BUILDINGS.length;
+}
+function sanitizeStoredBuildingMissions(s, ctx) {
+  const c = missionContext(s, ctx);
+  s.chapter = s.chapter || {};
+  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
+    ? s.chapter.pending_mission_rewards.filter((x) => x && x.id && x.reward) : [];
+  // ترحيل حفظ قديم idempotent بإصدار صريح: مرة واحدة فقط، بلا تصفير
+  // claimed أو مستويات أو XP أو عملات، والمكافأة المستحقة مرة واحدة.
+  const migrationVersion = Number(s.chapter.building_missions_migration_version || 0);
+  if (migrationVersion < 1) {
+    const seenPending = new Set();
+    s.chapter.pending_mission_rewards = s.chapter.pending_mission_rewards.filter((x) => {
+      if (seenPending.has(x.id)) return false;
+      seenPending.add(x.id); return true;
+    });
+    s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+    for (const b of BUILDINGS) {
+      const rec = s.chapter.building_mission_records[b.id] || {};
+      s.chapter.building_mission_records[b.id] = {
+        count: Math.max(0, Math.floor(rec.count || ((s.chapter.building_mission_counts || {})[b.id] || 0))),
+        last_seq: Math.max(0, Math.floor(rec.last_seq || ((s.chapter.building_mission_last || {})[b.id] || 0))),
+        last_target: rec.last_target || null,
+        completed: Math.max(0, Math.floor(rec.completed || 0)),
+      };
+    }
+    if (!Number.isInteger(s.chapter.building_mission_rotation_index))
+      s.chapter.building_mission_rotation_index = 0;
+    s.chapter.building_missions_migration_version = 1;
+  }
+  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+  for (const b of BUILDINGS) {
+    if (!s.chapter.building_mission_records[b.id])
+      s.chapter.building_mission_records[b.id] = { count:0, last_seq:0, last_target:null, completed:0 };
+  }
+
+  const generated = s.chapter.generated_mission;
+  if (generated) {
+    const b = BUILDINGS.find((x) => x.id === generated.building);
+    const target = Math.floor(generated.target || 0);
+    const buildingLevel = b ? ((s.buildings || {})[b.id] || 1) : 1;
+    const valid = b && buildingMissionReady(b, c.level, Math.min(buildingLevel, target - 1)) && BUILDING_MISSION_META[b.id] &&
+      target >= 2 && target <= (b.max_level || 10) &&
+      (target <= buildingLevel || target === buildingLevel + 1);
+    if (!valid) {
+      if (b && target >= 2 && target <= buildingLevel) {
+        queuePendingMissionReward(s, {
+          id: "pending-gen-" + (generated.seq || 0) + "-" + b.id + "-" + target,
+          source_id: "gen-" + (generated.seq || 0) + "-" + b.id + "-" + target,
+          kind: "generated", seq: generated.seq || 0, building: b.id, target,
+          title: "مكافأة مستحقة عن تطوير " + b.name + " لمستوى " + target,
+          reward: generatedMissionReward(b, target),
+        });
+      }
+      s.chapter.generated_mission = null;
+    }
+  }
+
+  const linked = s.chapter.linked_mission;
+  if (linked) {
+    const b = BUILDINGS.find((x) => x.id === linked.building);
+    const valid = b && buildingMissionReady(b, c.level, (s.buildings || {})[b.id] || 1) && BUILDING_MISSION_META[b.id];
+    if (!valid) {
+      if (b && linkedMissionProgress(s, linked) >= 1) {
+        queuePendingMissionReward(s, {
+          id: "pending-linked-" + (linked.seq || 0) + "-" + b.id,
+          source_id: "linked-" + (linked.seq || 0) + "-" + b.id,
+          kind: "linked", seq: linked.seq || 0, building: b.id,
+          target: Math.max(1, Math.floor(linked.level || 1)),
+          title: "مكافأة مستحقة عن مهمة مرتبطة بـ" + b.name,
+          reward: linkedMissionReward(b, Math.max(1, Math.floor(linked.level || 1))),
+        });
+      }
+      s.chapter.linked_mission = null;
+    }
+  }
+}
+function pendingMissionRewardView(s) {
+  const pending = ((s.chapter || {}).pending_mission_rewards || [])[0];
+  if (!pending) return null;
+  return {
+    id: pending.id, generated: true, pending_reward: true, seq: pending.seq || 0,
+    chapter: 3, stage: pending.seq || 1, difficulty: "سهلة", type: "reward",
+    target: 1, building: pending.building, char: "فيفيان كروس",
+    title: pending.title, desc: "المكافأة مستحقة ومحفوظة، واستلامها لا يحتاج الذهاب لمبنى مقفول.",
+    reward: pending.reward, progress: 1, done: true, claimed: false, locked: false,
+    chapter_title: "مهام مستمرة: تطوير المدينة", chapter_goal: "المكافآت المستحقة محفوظة ولا تضيع عند إعادة حساب المهام",
+  };
 }
 function generatedMissionView(s, ctx, stored) {
   const seq = stored && stored.seq ? stored.seq : (((s.chapter || {}).generated_seq || 0) + 1);
@@ -921,11 +1121,7 @@ function generatedMissionView(s, ctx, stored) {
   if (!choice) choice = chooseBuildingMission(s, ctx);
   if (!choice) return null;
   const b = choice.building, meta = choice.meta, target = choice.target;
-  const reward = {
-    money: Math.round((1200 + meta.importance * 35 + target * 650) / 100) * 100,
-    gems: Math.max(4, Math.round(meta.importance / 8) + target),
-    prestige: target % 3 === 0 ? 3 : 2,
-  };
+  const reward = generatedMissionReward(b, target);
   const impactText = "هيبة " + meta.impact.prestige + " • قوة " + meta.impact.power +
     " • ولاء " + meta.impact.loyalty + " • حرارة الشرطة " + meta.impact.heat + " • دخل " + meta.impact.income;
   return {
@@ -933,37 +1129,35 @@ function generatedMissionView(s, ctx, stored) {
     chapter:3, stage:seq, difficulty: target>=8?"صعبة":target>=5?"متوسطة":"سهلة",
     type:"building", target, building:b.id, char:meta.char,
     title:"طوّر " + b.name + " لمستوى " + target,
-    desc:"ترتيب ذكي حسب الأهمية وتأثير القرار: " + impactText + ". بعد التطوير تتفتح مهمة مرتبطة: " + meta.linked + ".",
+    desc:"أضعف مبنى مؤهل أولًا والتعادل بتناوب محفوظ: " + impactText + ". بعد التطوير تتفتح مهمة مرتبطة: " + meta.linked + ".",
     linked_mission:meta.linked, ranking:choice.ranking, reward,
     progress:Math.min(target, (s.buildings || {})[b.id] || 1),
     done:((s.buildings || {})[b.id] || 1) >= target, claimed:false, locked:false,
-    chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"كل مبنى يدخل بالتناوب حسب الأهمية وتأثيره على قرارك، ولا مبنى يُنسى",
+    chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"أضعف مبنى مؤهل أولًا، والتعادل بمؤشر تناوب محفوظ، ولا مبنى مؤهل يُنسى",
   };
 }
-function linkedMissionView(s, stored) {
+function linkedMissionView(s, stored, ctx) {
   if (!stored || !stored.building) return null;
   const b = BUILDINGS.find((x)=>x.id===stored.building);
-  if (!b) return null;
+  if (!b || !buildingMissionReady(b, missionContext(s, ctx).level, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1))) return null;
   const meta = BUILDING_MISSION_META[b.id];
-  const counter = stored.counter || "char_missions_total";
-  const current = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
-    : counter === "scenario_total" ? (s.scenario || 0)
-    : ((s.counters || {}).char_missions_total || 0);
-  const progress = Math.max(0, Math.min(1, current - (stored.baseline || 0)));
+  if (!meta) return null;
+  const progress = linkedMissionProgress(s, stored);
   return {
     id:"linked-" + stored.seq + "-" + b.id, generated:true, linked:true, seq:stored.seq,
     chapter:3, stage:stored.seq, difficulty:"متوسطة", type:"linked", target:1,
     building:b.id, char:meta.char, title:"مهمة مرتبطة: " + meta.linked,
     desc:"اتفتحت بعد تطوير " + b.name + " لمستوى " + stored.level + ". نفّذها من مكانها وبعدين استلم المكافأة.",
-    reward:{ money:Math.round((900 + meta.importance * 25 + stored.level * 350)/100)*100,
-      gems:Math.max(3, Math.round(meta.importance/10)), prestige:2 },
+    reward:linkedMissionReward(b, stored.level),
     progress, done:progress>=1, claimed:false, locked:false,
     chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"كل تطوير يفتح مهمة مرتبطة بمبناه",
   };
 }
 function upcomingBuildingMissions(s, ctx, count) {
   const sim = { levels:{...(s.buildings || {})}, counts:{...((s.chapter || {}).building_mission_counts || {})},
-    last:{...((s.chapter || {}).building_mission_last || {})}, seq:((s.chapter || {}).generated_seq || 0) + 1 };
+    last:{...((s.chapter || {}).building_mission_last || {})},
+    rotation_index:((s.chapter || {}).building_mission_rotation_index || 0),
+    seq:((s.chapter || {}).generated_seq || 0) + 1 };
   const out = [];
   for (let i=0;i<(count||12);i++) {
     const choice = chooseBuildingMission(s, ctx, sim);
@@ -973,6 +1167,7 @@ function upcomingBuildingMissions(s, ctx, count) {
     sim.levels[choice.building.id] = choice.target;
     sim.counts[choice.building.id] = (sim.counts[choice.building.id] || 0) + 1;
     sim.last[choice.building.id] = sim.seq;
+    sim.rotation_index = (choice.catalog_index + 1) % BUILDINGS.length;
     sim.seq++;
   }
   return out;
@@ -1026,24 +1221,31 @@ function missionProgress(s, m) {
   return Math.min(m.target, Math.max(0, v));
 }
 function chapterView(s, ctx) {
+  sanitizeStoredBuildingMissions(s, ctx);
+  const c = missionContext(s, ctx);
   const claimed = (s.chapter && s.chapter.claimed) || [];
   let seenCurrent = false;
-  const missions = CHAPTER_MISSIONS.map((m) => {
-    const progress = missionProgress(s, m);
+  const missions = CHAPTER_MISSIONS.flatMap((m) => {
     const isClaimed = claimed.includes(m.id);
+    const building = BUILDINGS.find((b) => b.id === m.building);
+    // مهمة فصل لمبنى مقفول أو غير منفذ وظيفيًا لا تُعرض ولا تعلق
+    // التقدم؛ تدخل عند جاهزية مبناها، والمستلمة تبقى في السجل.
+    if (!isClaimed && building && !buildingMissionReady(building, c.level, Math.min((s.buildings || {})[building.id] || 1, (building.max_level || 10) - 1))) return [];
+    const progress = missionProgress(s, m);
     const locked = seenCurrent && !isClaimed;
     if (!isClaimed && !seenCurrent) seenCurrent = true;
-    return { ...m, reward: missionReward(m), progress, done: progress >= m.target,
+    return [{ ...m, reward: missionReward(m), progress, done: progress >= m.target,
              claimed: isClaimed, locked,
-             chapter_title: CHAPTER_INFO[m.chapter].title, chapter_goal: CHAPTER_INFO[m.chapter].goal };
+             chapter_title: CHAPTER_INFO[m.chapter].title, chapter_goal: CHAPTER_INFO[m.chapter].goal }];
   });
-  let current = missions.find((m) => !m.claimed) || null;
+  let current = pendingMissionRewardView(s) || missions.find((m) => !m.claimed) || null;
   let upcoming = [];
+  if (current && current.pending_reward) missions.push(current);
   if (!current) {
-    const linked = linkedMissionView(s, (s.chapter || {}).linked_mission);
+    const linked = linkedMissionView(s, (s.chapter || {}).linked_mission, ctx);
     const generated = linked ? null : generatedMissionView(s, ctx, (s.chapter || {}).generated_mission);
     current = linked || generated;
-    if (generated && !(s.chapter || {}).generated_mission) {
+    if (generated) {
       s.chapter = s.chapter || {};
       s.chapter.generated_mission = { seq:generated.seq, building:generated.building, target:generated.target };
     }
@@ -1056,6 +1258,7 @@ function chapterView(s, ctx) {
   return { title: info.title, goal: info.goal, missions,
            current: current ? current.id : null, upcoming_buildings: upcoming,
            continuous: !missions.some((m)=>!m.generated && !m.claimed),
+           waiting_for_eligible_building: !current && !missions.some((m)=>!m.generated && !m.claimed),
            takeover_done: !!(s.chapter && s.chapter.takeover) };
 }
 
@@ -1080,6 +1283,11 @@ function normalizeState(s) {
   s.chapter.claimed = Array.isArray(s.chapter.claimed) ? s.chapter.claimed : [];
   s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
   s.chapter.building_mission_last = s.chapter.building_mission_last || {};
+  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+  if (!Number.isInteger(s.chapter.building_mission_rotation_index))
+    s.chapter.building_mission_rotation_index = 0;
+  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
+    ? s.chapter.pending_mission_rewards : [];
   s.counters = s.counters || {};
   s.char_skills = s.char_skills || {};
   s.gang_members = Array.isArray(s.gang_members) ? s.gang_members : [];
@@ -1250,22 +1458,44 @@ function pub(p) {
     power_max: 100,
     challenge: challengeFor(s, clampPrestige(p.prestige), nowSec),
     heat: p.heat,
-    buildings: BUILDINGS.map((b) => ({
-      id: b.id, name: b.name, income: b.income,
-      troop: b.units.length ? b.units[0].name : null,
-      trainable: b.units.length > 0,
-      units: b.units.map((u) => ({ name: u.name, cost: u.cost, tier: u.tier || 1, power: u.power || 1, req: u.req || 1, icon: u.icon || "🪖", unlocked: ((s.buildings[b.id] || 1) >= (u.req || 1)), owned: s.troops[u.name] || 0 })),
-      applicants: applicantViews.filter((a) => a.building === b.id),
-      staff: b.staff,
-      locked_until: b.locked_until || null,
-      locked: !!(b.locked_until && effLevel < b.locked_until),
-      future: !!b.locked_until,
-      level: s.buildings[b.id] || 1,
-      max_level: b.max_level || 10,
-      upgrade_cost: 500 * (s.buildings[b.id] || 1),
-      characters: CHARACTERS.filter((ch) => CHARACTER_BUILDINGS[ch.id] === b.id).map((ch) => ch.id),
-      skill_max_rank: skillMaxRankForBuilding(s.buildings[b.id] || 1),
-    })),
+    buildings: BUILDINGS.map((b) => {
+      const state = buildingState(b, effLevel, s.buildings[b.id] || 1);
+      return {
+        id: b.id, name: b.name, income: state.open ? b.income : 0,
+        troop: state.open && b.units.length ? b.units[0].name : null,
+        trainable: state.open && b.units.length > 0,
+        units: state.open ? b.units.map((u) => ({
+          name: u.name, image: u.image || null, cost: u.cost, tier: u.tier || 1,
+          power: u.power || 1, req: u.req || 1, icon: u.icon || "🪖",
+          unlocked: ((s.buildings[b.id] || 1) >= (u.req || 1)),
+          owned: s.troops[u.name] || 0,
+        })) : [],
+        applicants: state.open ? applicantViews.filter((a) => a.building === b.id) : [],
+        staff: state.open ? b.staff : [],
+        locked_until: b.locked_until || null,
+        locked: state.locked,
+        future: state.future,
+        functional: state.implemented,
+        unlock_level: state.unlock_level,
+        level_reached: state.level_reached,
+        implemented: state.implemented,
+        development_enabled: state.development_enabled,
+        open: state.open,
+        state_status: state.status,
+        state_reason: state.reason,
+        development_eligible: state.development_eligible,
+        mission_ready: state.mission_ready,
+        mission_eligibility: state.mission_eligibility,
+        level: s.buildings[b.id] || 1,
+        display_level: state.display_level,
+        max_level: b.max_level || 10,
+        upgrade_cost: state.development_eligible ? 500 * (s.buildings[b.id] || 1) : null,
+        characters: state.open
+          ? CHARACTERS.filter((ch) => CHARACTER_BUILDINGS[ch.id] === b.id).map((ch) => ch.id)
+          : [],
+        skill_max_rank: state.open ? skillMaxRankForBuilding(s.buildings[b.id] || 1) : 0,
+      };
+    }),
     troops: s.troops,
     dispatch: s.dispatch || null,
     hospital_injured: s.hospital_injured || 0,
@@ -1627,9 +1857,14 @@ async function handleAction(request, db, path) {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b) return errorJson("مبنى غير معروف", 400);
     const effLevelNow = Math.max(level || 1, levelFromXp(s.xp || 0));
-    if (b.locked_until && effLevelNow < b.locked_until) return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + b.locked_until + " وانت مستوى " + effLevelNow + "، وما اتخصمش أي حاجة", 400);
-    const bMax = b.max_level || 10;
-    if ((s.buildings[b.id] || 1) >= bMax) return errorJson(b.name + " وصل أعلى مستوى " + bMax + " يا زعيم لحد التحديث القادم", 400);
+    const eligibility = buildingDevelopmentEligibility(b, effLevelNow, s.buildings[b.id] || 1);
+    if (!eligibility.eligible) {
+      if (eligibility.reason === "max_level")
+        return errorJson(b.name + " وصل أعلى مستوى " + (b.max_level || 10) + " يا زعيم لحد التحديث القادم", 400, { code: "building_not_eligible", reason: eligibility.reason });
+      if (eligibility.reason === "unlock_not_reached")
+        return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + eligibility.unlock_level + " وانت مستوى " + effLevelNow + "، وما اتخصمش أي حاجة", 400, { code: "building_not_eligible", reason: eligibility.reason });
+      return errorJson(b.name + " وظيفته لسه مش منفذة أو تطويره مش مفعّل، فمش مفتوح فعليًا وما اتخصمش أي حاجة", 400, { code: "building_not_eligible", reason: eligibility.reason });
+    }
     const cost = 500 * (s.buildings[b.id] || 1);
     if (d.pay === "gems") {
       const gemCost = (s.buildings[b.id] || 1) * 3;
@@ -1784,8 +2019,16 @@ async function handleAction(request, db, path) {
       if (!m || !DECISION_MISSIONS[m.id]) return errorJson("مهمة قرار غير معروفة", 400);
       s.chapter.decisions = s.chapter.decisions || {};
       if (s.chapter.decisions[m.id]) return errorJson("المهمة دي اتحسمت خلاص يا زعيم، كمّل اللي بعدها", 400);
+      const decisionBuilding = BUILDINGS.find((b) => b.id === m.building);
+      const decisionLevel = Math.max(level || 1, levelFromXp(s.xp || 0));
+      if (decisionBuilding && !buildingMissionReady(decisionBuilding, decisionLevel, Math.min((s.buildings || {})[decisionBuilding.id] || 1, (decisionBuilding.max_level || 10) - 1))) {
+        return errorJson("مهمة " + decisionBuilding.name + " تبدأ بعد فتح المبنى وتفعيل وظيفته يا زعيم", 400);
+      }
       const prev = CHAPTER_MISSIONS.slice(0, CHAPTER_MISSIONS.indexOf(m));
-      if (prev.some((x) => !s.chapter.claimed.includes(x.id))) {
+      if (prev.some((x) => {
+        const b = BUILDINGS.find((building) => building.id === x.building);
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, decisionLevel, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+      })) {
         return errorJson("لسه بدري على «" + m.title + "» يا زعيم: خلّص المهام اللي قبلها واستلم مكافآتها الأول", 400);
       }
       const outcomes = DECISION_MISSIONS[m.id].outcomes;
@@ -1802,15 +2045,30 @@ async function handleAction(request, db, path) {
       msg = eff.msg + " — استلم مكافأة المهمة من الشريط تحت 🎁";
       dialogue = { from: DECISION_MISSIONS[m.id].from, boss: eff.boss, reply: eff.reply,
         effects: { prestige: eff.prestige, power: eff.power || 0, heat: eff.heat || 0, money: eff.money || 0, loyalty: eff.loyalty || 0, gems: eff.gems || 0 } };
-    } else if (typeof d.id === "string" && (d.id.startsWith("gen-") || d.id.startsWith("linked-"))) {
-      if (CHAPTER_MISSIONS.some((x)=>!s.chapter.claimed.includes(x.id))) {
-        return errorJson("خلّص مهام الفصول الأول يا زعيم، وبعدها المهام المستمرة تتفتح", 400);
-      }
+    } else if (typeof d.id === "string" && (d.id.startsWith("gen-") || d.id.startsWith("linked-") || d.id.startsWith("pending-"))) {
       const ctx = { level:Math.max(level || 1, levelFromXp(s.xp || 0)), prestige:prestigeStart,
         power:powerStart, loyalty:s.loyalty, heat, money };
-      if (d.id.startsWith("linked-")) {
+      sanitizeStoredBuildingMissions(s, ctx);
+      const pendingIndex = (s.chapter.pending_mission_rewards || [])
+        .findIndex((x) => x.id === d.id || x.source_id === d.id);
+      if (pendingIndex >= 0) {
+        const pending = s.chapter.pending_mission_rewards.splice(pendingIndex, 1)[0];
+        if (pending.kind === "generated") {
+          s.chapter.generated_seq = Math.max(s.chapter.generated_seq || 0, pending.seq || 0);
+          recordBuildingMissionCompletion(s, pending.building, pending.seq || 0, pending.target);
+        }
+        money += pending.reward.money; s.gems = (s.gems || 0) + pending.reward.gems;
+        prestige += pending.reward.prestige; s.xp += pending.kind === "linked" ? 60 : 70;
+        msg = "مكافأة «" + pending.title + "»: +" + pending.reward.money.toLocaleString("en-US") +
+          " 💵 و+" + pending.reward.gems + " 💎 وهيبة +" + pending.reward.prestige + " 👑";
+      } else if (CHAPTER_MISSIONS.some((x) => {
+        const b = BUILDINGS.find((building) => building.id === x.building);
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, ctx.level, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+      })) {
+        return errorJson("خلّص مهام الفصول الأول يا زعيم، وبعدها المهام المستمرة تتفتح", 400);
+      } else if (d.id.startsWith("linked-")) {
         const stored = s.chapter.linked_mission;
-        const m = linkedMissionView(s, stored);
+        const m = linkedMissionView(s, stored, ctx);
         if (!m || m.id !== d.id) return errorJson("المهمة المرتبطة دي مش هي الحالية يا زعيم", 400);
         if (!m.done) return errorJson("المهمة المرتبطة لسه ما خلصتش يا زعيم: نفّذها من مكانها الأول", 400);
         s.chapter.linked_mission = null;
@@ -1824,15 +2082,12 @@ async function handleAction(request, db, path) {
         if (!m || m.id !== d.id) return errorJson("المهمة المستمرة اتحدثت بالترتيب الذكي يا زعيم، حدّث الشاشة وشوف الحالية", 400);
         if (!m.done) return errorJson("المهمة لسه ما خلصتش يا زعيم: طوّر المبنى لمستوى " + m.target + " الأول", 400);
         s.chapter.generated_seq = m.seq;
-        s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
-        s.chapter.building_mission_last = s.chapter.building_mission_last || {};
-        s.chapter.building_mission_counts[m.building] = (s.chapter.building_mission_counts[m.building] || 0) + 1;
-        s.chapter.building_mission_last[m.building] = m.seq;
+        recordBuildingMissionCompletion(s, m.building, m.seq, m.target);
         s.chapter.generated_mission = null;
-        const counter = (m.building === "bikers" || m.building === "mercenaries") ? "dispatch_claims"
-          : BUILDINGS.find((x)=>x.id===m.building).locked_until ? "scenario_total" : "char_missions_total";
-        const baseline = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
-          : counter === "scenario_total" ? (s.scenario || 0)
+        const counter = (m.building === "bikers" || m.building === "mercenaries")
+          ? "dispatch_claims" : "char_missions_total";
+        const baseline = counter === "dispatch_claims"
+          ? ((s.counters || {}).dispatch_claims || 0)
           : ((s.counters || {}).char_missions_total || 0);
         s.chapter.linked_mission = { seq:m.seq, building:m.building, level:m.target, counter, baseline };
         money += m.reward.money; s.gems = (s.gems || 0) + m.reward.gems;
@@ -1843,9 +2098,17 @@ async function handleAction(request, db, path) {
     } else {
       const m = CHAPTER_MISSIONS.find((x) => x.id === d.id);
       if (!m) return errorJson("مهمة غير معروفة", 400);
+      const missionBuilding = BUILDINGS.find((b) => b.id === m.building);
+      const effLevelNow = Math.max(level || 1, levelFromXp(s.xp || 0));
+      if (missionBuilding && !buildingMissionReady(missionBuilding, effLevelNow, Math.min((s.buildings || {})[missionBuilding.id] || 1, (missionBuilding.max_level || 10) - 1))) {
+        return errorJson("مهمة " + missionBuilding.name + " تبدأ بعد فتح المبنى وتفعيل وظيفته يا زعيم", 400);
+      }
       if (s.chapter.claimed.includes(m.id)) return errorJson("مكافأة المهمة دي اتاخدت قبل كده يا زعيم", 400);
       const prev = CHAPTER_MISSIONS.slice(0, CHAPTER_MISSIONS.indexOf(m));
-      if (prev.some((x) => !s.chapter.claimed.includes(x.id))) {
+      if (prev.some((x) => {
+        const b = BUILDINGS.find((building) => building.id === x.building);
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, effLevelNow, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+      })) {
         return errorJson("المكافآت بالترتيب يا زعيم: استلم مكافأة المرحلة اللي قبلها الأول", 400);
       }
       if (missionProgress(s, m) < m.target) return errorJson("المهمة لسه ما خلصتش يا زعيم: تقدمك " + missionProgress(s, m) + " من " + m.target, 400);
@@ -2211,7 +2474,7 @@ async function handleImage(kv, path) {
   if (path === "/img/cover.jpg") {
     key = "img:cover";
     type = "image/jpeg";
-  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) ||
+  } else if (path === "/img/map-v333.webp" || path === "/img/map-v333-lo.webp" || /^\/img\/map-v333-t[0-7]\.webp$/.test(path) || path === "/img/map-v329.webp" || path === "/img/map-v329-lo.webp" || /^\/img\/map-v329-t[0-7]\.webp$/.test(path) || path === "/img/map-v328.webp" || path === "/img/map-v328-lo.webp" || /^\/img\/map-v328-t[0-7]\.webp$/.test(path) || path === "/img/map-v327.webp" || path === "/img/map-v327-lo.webp" || /^\/img\/map-v327-t[0-7]\.webp$/.test(path) || path === "/img/map.webp" || path === "/img/map-lo.webp" || path === "/img/map-wide-lo.webp" || path === "/img/map-wide.webp" || path === "/img/map-hi.webp" || /^\/img\/map-t[0-7]\.webp$/.test(path) || path === "/img/icon.webp" || path === "/img/guard-car.webp" || path === "/img/bike-rider.webp" || path === "/img/faces1.webp" || path === "/img/faces2.webp" || path === "/img/roco.webp" || path === "/img/victor.webp" || path === "/img/diego.webp" || path === "/img/volkov.webp" || path === "/img/wise.webp" || /^\/img\/char-[a-z]+-v330\.webp$/.test(path) || /^\/img\/hero-(don|roco|victor|sofia|cairo|anastasia|zero|vivian|clara|fini|bruno|chef|valeria|marco|diego|volkov|lawyer|wise|giuseppe|silvano|renata|gabriel|armsdealer)-v342\.webp$/.test(path) || /^\/img\/unit-(biker|mercenary)-[a-z-]+\.webp$/.test(path) ||
              ITEMS.some((it) => path === "/img/item-" + it.id + ".webp")) {
     key = "img:" + path.slice(5, -5).replace(/-v342$/, "-v341");
     type = "image/webp";
@@ -2836,7 +3099,7 @@ font-weight:900;font-size:13px;pointer-events:none;animation:bubblePulse 1.8s ea
 .tier-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tier-card{border:1.5px solid #f5c542;border-radius:14px;padding:9px;background:linear-gradient(180deg,rgba(61,6,13,.96),rgba(12,6,10,.97));color:#fff8e1}
 .tier-card.locked{filter:grayscale(.85);opacity:.72}
-.tier-card .tc-icon{font-size:30px;line-height:1.2}
+.tier-card .tc-icon{font-size:30px;line-height:1.2}.tier-card .tc-photo{position:relative;width:100%;aspect-ratio:4/5;border-radius:11px;overflow:hidden;background:#05051f;border:1px solid rgba(245,197,66,.65);margin-bottom:7px}.tier-card .tc-photo img{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.tier-card .tc-lock{position:absolute;inset-inline-end:6px;top:6px;background:rgba(5,5,20,.88);border:1px solid #f5c542;border-radius:999px;padding:2px 7px;font-size:15px;line-height:1.3}
 .tier-card b{color:#ffd968;display:block;line-height:1.5}
 .tier-card small{display:block;color:#ffe9a8;line-height:1.6;font-weight:700}
 .tier-card input{width:100%;min-height:44px;margin:6px 0 0;text-align:center;font-size:17px;font-weight:900}
@@ -3719,7 +3982,7 @@ var BUILDING_POLYGONS={"training_center":{"polygon":[[9.4,4.2],[45.2,4.2],[46.2,
 var hotspotSig='';
 function renderHotspots(){
  var cur=player.chapter&&player.chapter.missions?player.chapter.missions.find(function(m){return m.id===player.chapter.current}):null;
- var sig=player.level+'|'+player.buildings.map(function(b){return b.id+b.level+(b.locked?'L':'')}).join(',')+'|'+(cur?cur.id+cur.done+cur.claimed:'');
+ var sig=player.level+'|'+player.buildings.map(function(b){return b.id+b.level+(b.locked?'L':'O')+(b.state_status||'')+(b.display_level||b.level)}).join(',')+'|'+(cur?cur.id+cur.done+cur.claimed:'');
  if(sig===hotspotSig)return;
  hotspotSig=sig;
  var html='';
@@ -3730,8 +3993,8 @@ function renderHotspots(){
   var clip=pg?'clip-path:polygon('+pg.polygon.map(function(q){return ((q[0]-bx)/bw*100)+'% '+((q[1]-by)/bh*100)+'%'}).join(',')+');':'';
   html+='<button type="button" class="hotspot" data-building="'+b.id+'" aria-label="'+esc(b.name)+'"'
    +' style="left:'+bx+'%;top:'+by+'%;width:'+bw+'%;height:'+bh+'%;'+clip+'"></button>'
-   +'<div class="b-label'+(b.locked?' locked':'')+'" style="left:'+(pg?pg.label[0]:s.lx)+'%;top:'+(pg?pg.label[1]:s.ly)+'%">'+esc(s.label||b.name)+'<small>'+(b.locked?'🔒'+b.locked_until:'★'+b.level)+'</small></div>'
-   +(cur&&cur.building===b.id&&cur.dest!=='shop'&&!cur.claimed?'<div class="quest-mark" style="left:'+s.lx+'%;top:'+(s.ly+2.4)+'%">!</div>'
+   +'<div class="b-label'+(b.locked?' locked':'')+'" style="left:'+(pg?pg.label[0]:s.lx)+'%;top:'+(pg?pg.label[1]:s.ly)+'%">'+esc(s.label||b.name)+'<small>'+(b.locked?'🔒'+(b.unlock_level||b.locked_until):'★'+(b.display_level||b.level))+'</small></div>'
+   +(cur&&cur.building===b.id&&b.mission_ready&&cur.dest!=='shop'&&!cur.claimed?'<div class="quest-mark" style="left:'+s.lx+'%;top:'+(s.ly+2.4)+'%">!</div>'
      +(!localStorage.getItem('dondaro_finger_seen')?'<div class="quest-finger" style="left:'+s.lx+'%;top:'+(s.ly+4.4)+'%">👆</div>':''):'');
  });
  el('hotspots').innerHTML=html;
@@ -3912,14 +4175,14 @@ function moneyCheck(cost,label){
 }
 function shopFromPopup(){hideMoneyPopup();openShop()}
 async function upgradeBuildingGems(id){
- var b=buildingById(id);if(!b)return;
+ var b=buildingById(id);if(!b||!b.development_eligible)return;
  var cost=(b.level||1)*3;
  if(player&&(player.gems||0)<cost){showMoneyPopup(0,'الجواهر مش كفاية لتسريع التطوير — محتاج '+cost+' 💎 ومعاك '+(player.gems||0));return}
  var j=await act('/api/upgrade',{building:id,pay:'gems'},'upgrade');
  if(j)fillBuilding(id);
 }
 async function upgradeBuilding(id){
- var b=buildingById(id);if(!b)return;
+ var b=buildingById(id);if(!b||!b.development_eligible)return;
  if(!moneyCheck(b.upgrade_cost,'تطوير '+b.name))return;
  var j=await act('/api/upgrade',{building:id},'upgrade');
  if(j)fillBuilding(id);
@@ -3955,46 +4218,50 @@ function openBuilding(id){
 function fillBuilding(id){
  var b=buildingById(id),s=SPOTS[id];if(!b||!s)return;
  var bp=document.querySelector('#buildingOverlay .panel');if(bp){bp.style.setProperty('--bgx',s.lx+'%');bp.style.setProperty('--bgy',s.ly+'%')}
- el('bTitle').textContent=(s.label||b.name)+(b.future&&b.locked?' — 🔒 مستوى '+b.locked_until:' — مستوى '+b.level);
+ var buildingName=s.label||b.name;
+ var cleanChar=String(s.char||buildingName).replace(/^🔒\s*/,'');
+ el('bTitle').textContent=buildingName+(b.locked?' — 🔒 يفتح عند مستوى '+(b.unlock_level||b.locked_until):' — مستوى '+(b.display_level||b.level));
  el('bFace').setAttribute('style',s.faceImg?('background-image:url('+s.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f'):faceStyle(s.face));
- el('bChar').textContent=s.char;
- el('bSpeech').textContent=s.say[Math.min(2,Math.floor((b.level-1)/3))];
- if(b.future&&b.locked){
-  el('bChar').textContent='🔒 '+(s.label||b.name);
-  el('bSpeech').textContent='المبنى ده يتفتح عند مستوى '+b.locked_until+' يا زعيم، وانت مستوى '+player.level+'. أول ما توصله يدخل نظام المهمات والتطوير.';
-  el('bInfo').innerHTML='👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • ⭐ مستواك <b>'+player.level+'</b>';
-  el('bChars').innerHTML='';el('bApplicants').innerHTML='<div class="locked-note">🔒 مقفول لحد مستوى '+b.locked_until+'<br>مفيش تطوير هنا دلوقتي، وتقدمك ودخلك زي ما هما.</div>';
+ if(b.locked){
+  el('bChar').textContent='🔒 '+buildingName;
+  el('bSpeech').textContent=b.state_status==='locked_unimplemented'
+   ?'وصلت مستوى فتح المبنى يا زعيم، لكن وظيفته لسه غير منفذة، فهو مقفول فعليًا. مهام تطويره تبدأ أول ما تتنفذ وظيفته ويتفتح رسميًا.'
+   :'المبنى مقفول يا زعيم ويفتح عند مستوى '+(b.unlock_level||b.locked_until)+'، وانت مستوى '+player.level+'. مهام تطويره تبدأ بعد بلوغ المستوى وتنفيذ وظيفته وتفعيل تطويره وفتحه فعليًا.';
+  el('bInfo').innerHTML='🔒 <b>'+esc(b.state_reason||'المبنى مقفول')+'</b><br>⭐ مستواك <b>'+player.level+'</b> • مستوى الفتح <b>'+(b.unlock_level||b.locked_until)+'</b>';
+  el('bChars').innerHTML='';
+  el('bApplicants').innerHTML='<div class="locked-note">🔒 المبنى مقفول<br>'+esc(b.state_reason||'')+'<br>مفيش مهمة أو تطوير أو تسريع أو مهارات أو شخصيات هنا دلوقتي، وتقدمك ودخلك زي ما هما.</div>';
+  el('unitRows').innerHTML='';
   el('bUpgrade').classList.add('hidden');el('bUpgradeGems').classList.add('hidden');
   el('bTrainBox').classList.add('hidden');el('bTrain').classList.add('hidden');return;
  }
- if(b.future&&!b.locked){
-  el('bChar').textContent=s.char;
-  el('bSpeech').textContent='المبنى اتفتح يا زعيم ودخل نظام المهمات المستمر. طوّره، وكل تطوير يفتح مهمة مرتبطة به.';
- }
- el('bUpgrade').classList.remove('hidden');el('bUpgradeGems').classList.remove('hidden');
- el('bInfo').innerHTML='<b>'+esc((b.staff||[]).map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • 💪 قوة <b>'+ratio(player.power==null?10:player.power,100)+'</b><br>🌳 مهارات لحد رتبة <b>'+ratio(b.skill_max_rank||1,5)+'</b> — دوس شخصية لتطويرها.';
- var bMax=b.max_level||10;el('bUpgrade').disabled=b.level>=bMax;el('bUpgradeGems').disabled=b.level>=bMax;el('bUpgrade').textContent=b.level>=bMax?'👑 أعلى مستوى '+bMax+' لحد التحديث القادم':'⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+b.upgrade_cost.toLocaleString('en-US')+' 💵';
+ el('bChar').textContent=cleanChar;
+ el('bSpeech').textContent=b.future
+  ?'المبنى اتفتح يا زعيم ودخل نظام المهمات المستمر. طوّره، وكل تطوير يفتح مهمة مرتبطة به.'
+  :s.say[Math.min(2,Math.floor(((b.display_level||b.level)-1)/3))];
+ el('bUpgrade').classList.toggle('hidden',!b.development_eligible&&b.state_status!=='open_max_level');el('bUpgradeGems').classList.toggle('hidden',!b.development_eligible);
+ el('bInfo').innerHTML=((b.staff&&b.staff.length)?'<b>'+esc(b.staff.map(function(x){return String(x).split(' — ')[0]}).join(' • '))+'</b><br>':'')+'👑 هيبة <b>'+ratio(player.prestige,100)+'</b> • 💪 قوة <b>'+ratio(player.power==null?10:player.power,100)+'</b>'+((b.characters&&b.characters.length)?'<br>🌳 مهارات لحد رتبة <b>'+ratio(b.skill_max_rank||1,5)+'</b> — دوس شخصية لتطويرها.':'');
+ var bMax=b.max_level||10;el('bUpgrade').disabled=!b.development_eligible;el('bUpgradeGems').disabled=!b.development_eligible;el('bUpgrade').textContent=b.level>=bMax?'👑 أعلى مستوى '+bMax+' لحد التحديث القادم':'⬆️ طوّر لمستوى '+(b.level+1)+' بـ '+Number(b.upgrade_cost||0).toLocaleString('en-US')+' 💵';
  el('bUpgrade').onclick=function(){upgradeBuilding(id)};
  el('bUpgradeGems').textContent='💎 سرّع التطوير بـ '+((b.level||1)*3)+' جوهرة (معاك '+(player.gems||0)+')';
  el('bUpgradeGems').onclick=function(){upgradeBuildingGems(id)};
  renderFamilyChars(id);
  renderApplicants(b);
  var cm=currentMission();
- if(cm&&missionDest(cm)===id&&!cm.done&&cm.type!=='takeover'&&cm.type!=='decision'){
+ if(b.open&&cm&&missionDest(cm)===id&&!cm.done&&cm.type!=='takeover'&&cm.type!=='decision'){
   var hint=cm.type==='building'?'طوّر المبنى من زر التطوير تحت.':cm.type==='linked'?(id==='bikers'||id==='mercenaries'?'نفّذ مهمة القوات من هنا واستلم نتيجتها.':b.future?'افتح رسالة مهمة من قائمة المهمات واحسم قرارها.':'دوس صورة شخصية من المبنى ونفّذ مهمتها الخاصة.'):cm.type==='troops'?'اكتب العدد قدام النوع ودوس بدء التدريب.':cm.type==='hired'?'اقبل طلبات التوظيف اللي تحت.':cm.type==='dialogues'?'دوس صورة أي شخصية وافتح حوارها.':'نفّذ المطلوب من الشاشة دي.';
   el('bApplicants').innerHTML='<div class="mission-banner">🎯 <b>مهمتك هنا:</b> '+esc(cm.title)+' ('+ratio(cm.progress,cm.target)+')<br>'+hint+'</div>'+el('bApplicants').innerHTML;
  }
- if(cm&&cm.building===id&&!cm.done&&(cm.type==='takeover'||cm.type==='decision')){
+ if(b.open&&cm&&cm.building===id&&!cm.done&&(cm.type==='takeover'||cm.type==='decision')){
   el('bApplicants').innerHTML='<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="'+(cm.type==='takeover'?'startTakeover()':'startDecisionMission(\\''+cm.id+'\\')')+'">'+(cm.type==='takeover'?'⚔️ ابدأ الاستيلاء على مجمع الدراجين':'🎬 ابدأ مهمة: '+esc(cm.title))+'</button>'+el('bApplicants').innerHTML;
  }
  if(cm&&cm.building===id&&cm.done&&!cm.claimed){
   el('bApplicants').innerHTML='<button class="gold-btn" type="button" style="width:100%;min-height:48px" onclick="claimMission(\\''+cm.id+'\\',true)">🎁 استلم مكافأة: '+esc(cm.title)+'</button>'+el('bApplicants').innerHTML;
  }
- if(id==='police'){
+ if(b.open&&id==='police'){
   el('bApplicants').innerHTML+='<div class="info-line">🔥 حرارة الشرطة دلوقتي <b>'+player.heat+'</b> — الرشوة بتنزلها 10 نقاط بـ 1,500 💵</div>'
    +'<button class="gold-btn" type="button" style="width:100%" onclick="payBribe()">💸 ادفع رشوة 1,500 💵</button>';
  }
- var trainable=!!(b.units&&b.units.length);
+ var trainable=!!(b.open&&b.trainable&&b.units&&b.units.length);
  el('bTrainBox').classList.toggle('hidden',!trainable);
  el('bTrain').classList.toggle('hidden',!trainable);
  var campHtml=trainable?'<div class="camp-line">🏕️ سعة المعسكر: <b>'+ratio(player.camp_used||0,player.camp_capacity||500)+'</b> — طوّر نادي الدراجين ومجمع المرتزقة لتوسيع السعة وفتح درجات قوات أعلى</div>':'';
@@ -4003,7 +4270,7 @@ function fillBuilding(id){
   if(!cards.length)return '';
   return '<div class="tier-head">الأعضاء T'+tier+'</div><div class="tier-grid">'+cards.map(function(u){
    var locked=u.unlocked===false;
-   return '<div class="tier-card'+(locked?' locked':'')+'"><div class="tc-icon">'+(locked?'🔒':esc(u.icon||'🪖'))+'</div>'
+   return '<div class="tier-card'+(locked?' locked':'')+'"><div class="tc-photo"><img src="'+esc(u.image||'')+'" alt="'+esc(u.name)+'" loading="lazy" decoding="async">'+(locked?'<span class="tc-lock">🔒</span>':'')+'</div>'
     +'<b>'+esc(u.name)+'</b><div class="tc-stats"><span>العدد عندك <bdi dir="ltr">'+u.owned+'</bdi></span><span>قوة الفرد <bdi dir="ltr">'+(u.power||1)+'</bdi></span><span>سعر الفرد <bdi dir="ltr">'+u.cost.toLocaleString('en-US')+'</bdi> 💵</span>'
     +(locked?'<span>🔒 تتفتح عند مستوى مبنى <bdi dir="ltr">'+u.req+'</bdi></span>':'')+'</div>'
     +'<label>العدد <input type="number" inputmode="numeric" min="0" max="100" step="1" value="0" '+(locked?'disabled ':'')
@@ -4776,6 +5043,976 @@ function getRoadPath(net, from, to, vehicle = VEHICLE_CONFIG.bike) {
   return route;
 }
 
+// ── src/people-gates.js ──
+// شبكة بوابات ومسارات أشخاص DONDARO: بوابة لبوابة على الأسفلت فقط.
+// يعيد استخدام A* الحالي، بلا اختيار جار أو وجهة عشوائي.
+
+
+
+// بصمة جسم الشخص عند مرجع خريطة 1152px: عرض 9px عمودي على اتجاه
+// المشي وطول 18px على اتجاه المشي. القيم هنا % من عرض الخريطة،
+// وهي الوحدة التي تستخدمها هندسة الطرق والمركبات.
+const PEOPLE_BODY_WIDTH_PX = 9;
+const PEOPLE_BODY_LENGTH_PX = 18;
+const PEOPLE_BODY_SAFETY_GAP_PX = 1;
+const PEOPLE_FOOTPRINT = Object.freeze({
+  width: PEOPLE_BODY_WIDTH_PX / 1152 * 100,
+  length: PEOPLE_BODY_LENGTH_PX / 1152 * 100,
+});
+const PEOPLE_MAX_TOTAL = 12;
+const PEOPLE_MAX_ACTIVE = 8;
+// عدالة طابور التفعيل: يجوز تجاوز منتظر محجوب مؤقتًا حتى لا يعطل
+// النظام كله، لكن بعد حد التجاوز أو الانتظار يُحجز أول مكان شاغر له
+// وحده، فلا يتأخر بلا حد بسبب ظروف بوابته.
+const PEOPLE_QUEUE_MAX_SKIPS = 8;
+const PEOPLE_QUEUE_AGING_SECONDS = 20;
+const PEOPLE_EXIT_FIRST_STEP_PX = 12;
+
+// [id, buildingId, x, y, allowedTypes, unlockLevelCurrentCode]
+const GATE_ROWS = [
+  ["training_center","training_center",27.5,15.6,["family","mercenaries"],30],
+  ["bikers","bikers",56.4,15.6,["bikers","family"],null],
+  ["mercenaries","mercenaries",77,15.6,["mercenaries","family"],null],
+  ["residence","residence",27,26.2,["family","civilian"],32],
+  ["hospital","hospital",56.5,26.2,["family","bikers","mercenaries","civilian"],null],
+  ["heliport","heliport",66.5,20.9,["family","mercenaries"],34],
+  ["market","market",20,38.3,["family","civilian","bikers"],36],
+  ["palace","palace",55,38.3,["family","mercenaries"],null],
+  ["casino","casino",80,38.3,["family","civilian"],null],
+  ["family_home","training",20,50.4,["family"],null],
+  ["bank","bank",52.5,50.4,["family","civilian"],null],
+  ["court","court",80,50.4,["family","civilian"],null],
+  ["garage","garage",20,62,["family","bikers"],null],
+  ["workshop","workshop",52.5,62,["family","bikers"],38],
+  ["fuel","fuel",83,62,["family","bikers","civilian"],40],
+  ["safehouse","safehouse",20,73.8,["family","mercenaries"],42],
+  ["weapons","weapons",49.5,73.8,["mercenaries","family"],44],
+  ["tower","tower",80,73.8,["family"],null],
+  ["police","police",20,87.4,["family","civilian"],null],
+  ["prison","prison",49.5,87.4,["family","mercenaries"],46],
+  ["power","power",80,87.4,["family"],48],
+  ["port","port",17,87.4,["family","bikers","mercenaries"],null],
+  ["station","station",46.5,87.4,["family","civilian","mercenaries"],50],
+  ["range","range",77,87.4,["mercenaries","family"],null],
+];
+const PEOPLE_GATES = Object.freeze(GATE_ROWS.map((r, i) => Object.freeze({
+  n: i + 1, id: r[0], buildingId: r[1], x: r[2], y: r[3],
+  point: Object.freeze([r[2], r[3]]),
+  // موضع دخول/انتظار وخروج واضح لكل بوابة على مركز الأسفلت المعتمد.
+  // الإخفاء وحده لا يعني دخول المبنى: عند الوصول تنقل الشخصية إلى
+  // entryPoint، وعند إعادة التفعيل تبدأ من exitPoint باتجاه مسارها.
+  entryPoint: Object.freeze([r[2], r[3]]),
+  exitPoint: Object.freeze([r[2], r[3]]),
+  allowedPersonTypes: Object.freeze(r[4].slice()),
+  unlockLevel: r[5],
+  entranceAlignment: r[0] === "hospital" ? "APPROVED_BY_MOHAMED" : "UNVERIFIED",
+})));
+const PEOPLE_GATE_BY_ID = Object.freeze(Object.fromEntries(PEOPLE_GATES.map(g => [g.id, g])));
+
+// جداول وجهات ثابتة لكل فئة؛ تُصفّى وقت التشغيل بحالة فتح المبنى.
+const PEOPLE_SCHEDULES = Object.freeze({
+  family: Object.freeze(["family_home","palace","bank","hospital","bikers","casino","court","garage","tower","police","port","range","family_home"]),
+  bikers: Object.freeze(["bikers","hospital","garage","port","bikers"]),
+  mercenaries: Object.freeze(["mercenaries","hospital","palace","port","range","mercenaries"]),
+  civilian: Object.freeze(["hospital","bank","casino","court","police","hospital"]),
+});
+
+function peopleGateEnabled(gate, opts = {}) {
+  if (!gate) return false;
+  if (opts.lockedBuildingIds && opts.lockedBuildingIds.has(gate.buildingId)) return false;
+  if (opts.unlockedBuildingIds && opts.unlockedBuildingIds.has(gate.buildingId)) return true;
+  const level = Number.isFinite(opts.level) ? opts.level : 1;
+  return gate.unlockLevel === null || level >= gate.unlockLevel;
+}
+
+function validatePeopleGate(net, gate) {
+  if (!gate || !Number.isFinite(gate.x) || !Number.isFinite(gate.y)) return false;
+  const m = roadMaskAt(net, gate.x, gate.y);
+  return m.inside && m.distPx <= 0.01;
+}
+
+// أركان مستطيل الجسم الموجّه 9×18 بإحداثيات % من الخريطة.
+function peopleBodyCorners(pos, heading) {
+  return footprintCorners(pos, heading, PEOPLE_FOOTPRINT);
+}
+
+// هندسة مقاطع الأسفلت بالبكسل تُحسب مرة واحدة لكل شبكة؛ فحص الجسم
+// يحدث كل إطار، وإعادة تحويل كل المقاطع في كل مرة هدر بلا فائدة.
+const PEOPLE_ROAD_GEOMETRY = new WeakMap();
+function peopleRoadGeometry(net) {
+  let geometry = PEOPLE_ROAD_GEOMETRY.get(net);
+  if (!geometry) {
+    geometry = net.edges.map(edge => {
+      const A = toPx(net.nodes[edge.a]), B = toPx(net.nodes[edge.b]);
+      const dx = B[0] - A[0], dy = B[1] - A[1];
+      return { A, B, dx, dy, len2: dx * dx + dy * dy, half: pctWidthToPx(edge.width) / 2 };
+    });
+    PEOPLE_ROAD_GEOMETRY.set(net, geometry);
+  }
+  return geometry;
+}
+
+// كامل مستطيل الجسم فوق الأسفلت، لا نقطة القدم أو المركز فقط.
+// شبكة عينات كل 2.5px على الأكثر على كامل المستطيل الموجّه 9×18،
+// شاملة الأركان الأربعة كنقاط طرفية للشبكة، وكل عينة يجب أن تقع
+// داخل اتحاد مقاطع الأسفلت الصالحة.
+function peopleBodyInsideRoad(net, pos, heading) {
+  if (!Array.isArray(pos) || !Number.isFinite(pos[0]) || !Number.isFinite(pos[1]) ||
+      !Number.isFinite(heading)) return false;
+  const center = toPx(pos);
+  const ux = Math.cos(heading), uy = Math.sin(heading);
+  const vx = -uy, vy = ux;
+  const diag = Math.hypot(PEOPLE_BODY_LENGTH_PX, PEOPLE_BODY_WIDTH_PX) / 2;
+  const candidates = [];
+  for (const edge of peopleRoadGeometry(net)) {
+    let t = edge.len2
+      ? ((center[0] - edge.A[0]) * edge.dx + (center[1] - edge.A[1]) * edge.dy) / edge.len2
+      : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(center[0] - (edge.A[0] + edge.dx * t),
+                         center[1] - (edge.A[1] + edge.dy * t));
+    if (d <= diag + edge.half) candidates.push(edge);
+  }
+  if (!candidates.length) return false;
+  const na = Math.ceil(PEOPLE_BODY_LENGTH_PX / 2.5);
+  const nb = Math.ceil(PEOPLE_BODY_WIDTH_PX / 2.5);
+  for (let i = 0; i <= na; i++) for (let j = 0; j <= nb; j++) {
+    const along = -PEOPLE_BODY_LENGTH_PX / 2 + PEOPLE_BODY_LENGTH_PX * i / na;
+    const across = -PEOPLE_BODY_WIDTH_PX / 2 + PEOPLE_BODY_WIDTH_PX * j / nb;
+    const px = center[0] + along * ux + across * vx;
+    const py = center[1] + along * uy + across * vy;
+    let inside = false;
+    for (const edge of candidates) {
+      let t = edge.len2
+        ? ((px - edge.A[0]) * edge.dx + (py - edge.A[1]) * edge.dy) / edge.len2
+        : 0;
+      t = Math.max(0, Math.min(1, t));
+      if (Math.hypot(px - (edge.A[0] + edge.dx * t),
+                     py - (edge.A[1] + edge.dy * t)) <= edge.half) {
+        inside = true; break;
+      }
+    }
+    if (!inside) return false;
+  }
+  return true;
+}
+
+// تداخل جسمين موجّهين باختبار المحاور الفاصلة SAT. لا توجد مسافة
+// مركزية واحدة: شخصان في الاتجاه نفسه يحتاجان 18px طوليًا، بينما
+// يكفي 9px عرضيًا عند السير جنبًا إلى جنب. safetyGapPx فجوة إضافية
+// بين الجسمين، وتوزع بالتساوي على المستطيلين قبل الفحص.
+function peopleBodiesOverlap(aPos, aHeading, bPos, bHeading,
+                                    safetyGapPx = PEOPLE_BODY_SAFETY_GAP_PX) {
+  const A = toPx(aPos), B = toPx(bPos);
+  const dx = B[0] - A[0], dy = B[1] - A[1];
+  const halfLength = PEOPLE_BODY_LENGTH_PX / 2 + safetyGapPx / 2;
+  const halfWidth = PEOPLE_BODY_WIDTH_PX / 2 + safetyGapPx / 2;
+  const bodies = [aHeading, bHeading].map(heading => ({
+    ux: Math.cos(heading), uy: Math.sin(heading),
+    vx: -Math.sin(heading), vy: Math.cos(heading),
+  }));
+  const axes = bodies.flatMap(body => [[body.ux, body.uy], [body.vx, body.vy]]);
+  for (const [ax, ay] of axes) {
+    const centerDistance = Math.abs(dx * ax + dy * ay);
+    let radius = 0;
+    for (const body of bodies) {
+      radius += halfLength * Math.abs(ax * body.ux + ay * body.uy) +
+                halfWidth * Math.abs(ax * body.vx + ay * body.vy);
+    }
+    if (centerDistance >= radius - 1e-9) return false;
+  }
+  return true;
+}
+
+function findPeopleGateRoute(net, fromGateId, toGateId) {
+  const from = PEOPLE_GATE_BY_ID[fromGateId], to = PEOPLE_GATE_BY_ID[toGateId];
+  if (!from || !to || from === to) return null;
+  if (!validatePeopleGate(net, from) || !validatePeopleGate(net, to)) return null;
+  const route = findRoute(net, from.point, to.point, PEOPLE_FOOTPRINT);
+  if (!route || route.length < 2) return null;
+  return route;
+}
+
+// وضع الجسم على المسار: مركز خط المنتصف، إزاحة الحارة اليمنى،
+// واتجاه ينتقل تدريجيًا حول الانعطاف بدل قفزة 90 درجة عند نقطة
+// التقاطع. الانتقال على 12px قبل النقطة و12px بعدها، والموضع
+// والاتجاه متصلان عند حدود المقاطع.
+const PEOPLE_TURN_BLEND_PX = 12;
+function peopleRoutePoseAt(route, lens, seg, segDist, laneOffsetPx = 6) {
+  const segmentPose = (index) => {
+    const A = toPx(route[index].point), B = toPx(route[index + 1].point);
+    const len = lens[index] || Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+    const ux = (B[0] - A[0]) / len, uy = (B[1] - A[1]) / len;
+    const off = peopleLaneOffsetPx(route[index + 1].edge || route[index].edge, laneOffsetPx);
+    return {
+      A, B, len, ux, uy, off,
+      heading: Math.atan2(uy, ux),
+      offsetVec: [-uy * off, ux * off],
+    };
+  };
+  const current = segmentPose(seg);
+  const t = Math.max(0, Math.min(1, segDist / current.len));
+  const centerPx = [
+    current.A[0] + (current.B[0] - current.A[0]) * t,
+    current.A[1] + (current.B[1] - current.A[1]) * t,
+  ];
+  let heading = current.heading;
+  let offsetVec = current.offsetVec.slice();
+  const blendWith = (other, amount) => {
+    let delta = other.heading - heading;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    heading += delta * amount;
+    offsetVec = [
+      offsetVec[0] + (other.offsetVec[0] - offsetVec[0]) * amount,
+      offsetVec[1] + (other.offsetVec[1] - offsetVec[1]) * amount,
+    ];
+  };
+  if (seg > 0 && segDist < PEOPLE_TURN_BLEND_PX) {
+    // عند بداية المقطع amount=0.5، ثم يصل إلى اتجاه المقطع الحالي.
+    const amount = 1 - (segDist + PEOPLE_TURN_BLEND_PX) / (PEOPLE_TURN_BLEND_PX * 2);
+    blendWith(segmentPose(seg - 1), amount);
+  } else if (seg + 1 < lens.length && segDist > current.len - PEOPLE_TURN_BLEND_PX) {
+    // عند نهاية المقطع amount=0.5، مطابقًا لبداية المقطع التالي.
+    const amount = (segDist - (current.len - PEOPLE_TURN_BLEND_PX)) /
+      (PEOPLE_TURN_BLEND_PX * 2);
+    blendWith(segmentPose(seg + 1), amount);
+  }
+  return {
+    center: fromPx(centerPx),
+    pos: fromPx([centerPx[0] + offsetVec[0], centerPx[1] + offsetVec[1]]),
+    heading, ux: Math.cos(heading), uy: Math.sin(heading),
+    off: Math.hypot(offsetVec[0], offsetVec[1]),
+  };
+}
+
+function validatePeopleRoute(net, route, laneOffsetPx = 6) {
+  if (!Array.isArray(route) || route.length < 2) return false;
+  const lens = [];
+  for (let i = 1; i < route.length; i++)
+    lens.push(dist(route[i - 1].point, route[i].point));
+  for (let seg = 0; seg < lens.length; seg++) {
+    const len = lens[seg];
+    if (!len) continue;
+    // عينة كل 4px على الأكثر، شاملة طرفي كل مقطع. عند كل عينة يجب
+    // أن يبقى مستطيل الجسم الكامل 9×18 داخل اتحاد الأسفلت، بالموضع
+    // والاتجاه الفعليين أثناء الانعطاف التدريجي حول التقاطع.
+    const steps = Math.max(2, Math.ceil(len / 4));
+    for (let s = 0; s <= steps; s++) {
+      const pose = peopleRoutePoseAt(route, lens, seg, len * s / steps, laneOffsetPx);
+      if (!peopleBodyInsideRoad(net, pose.pos, pose.heading)) return false;
+    }
+  }
+  return true;
+}
+
+function peopleLaneOffsetPx(edge, wanted = 6) {
+  if (!edge || !Number.isFinite(edge.width)) return 0;
+  // نصف عرض الأسفلت ناقص نصف عرض الجسم 4.5px وهامش 1px.
+  return Math.max(0, Math.min(wanted, pctWidthToPx(edge.width) / 2 - 5.5));
+}
+
+
+// فحص غير متزامن لصلاحية البوابات وكل المسارات الموجهة. رقم الإصدار
+// يمنع نتيجة فحص قديم من الكتابة فوق حالة شبكة طرق أحدث، وأي استثناء
+// ينهي الفحص بحالة complete وفشل صريح بدل بقائه pending للأبد.
+class PeopleCollisionValidator {
+  constructor(net, opts = {}) {
+    this.net = net;
+    this.gates = opts.gates || PEOPLE_GATES;
+    this.findRoute = opts.findRoute || findPeopleGateRoute;
+    this.validateRoute = opts.validateRoute || validatePeopleRoute;
+    this.validateGate = opts.validateGate || validatePeopleGate;
+    this.schedule = opts.schedule || (callback => setTimeout(callback, 0));
+    this.onUpdate = opts.onUpdate || null;
+    this.version = 0;
+    this.gatesValid = false;
+    this.routesValid = null;
+    this.collisionOk = false;
+    this.status = "pending";
+    this.error = null;
+  }
+  _emit() { if (this.onUpdate) this.onUpdate(this); }
+  _fail(version, error) {
+    if (version !== this.version) return false;
+    this.routesValid = false;
+    this.collisionOk = false;
+    this.status = "complete";
+    this.error = String(error && error.message || error);
+    this._emit();
+    return true;
+  }
+  start(net = this.net) {
+    const version = ++this.version;
+    this.net = net;
+    this.gatesValid = false;
+    this.routesValid = null;
+    this.collisionOk = false;
+    this.status = "pending";
+    this.error = null;
+    this._emit();
+    try {
+      this.gatesValid = this.gates.every(gate => this.validateGate(net, gate));
+    } catch (error) {
+      this._fail(version, error);
+      return version;
+    }
+    if (!this.gatesValid) {
+      this.routesValid = false;
+      this.collisionOk = false;
+      this.status = "complete";
+      this._emit();
+      return version;
+    }
+    let fromIndex = 0;
+    const batch = () => {
+      if (version !== this.version) return;
+      try {
+        for (let i = fromIndex;
+             i < Math.min(fromIndex + 4, this.gates.length); i++) {
+          for (let j = 0; j < this.gates.length; j++) {
+            if (i === j) continue;
+            const route = this.findRoute(net, this.gates[i].id, this.gates[j].id);
+            if (!route || !this.validateRoute(net, route)) {
+              this.routesValid = false;
+              this.collisionOk = false;
+              this.status = "complete";
+              this._emit();
+              return;
+            }
+          }
+        }
+        fromIndex += 4;
+        if (fromIndex >= this.gates.length) {
+          this.routesValid = true;
+          this.collisionOk = !!(this.gatesValid && this.routesValid);
+          this.status = "complete";
+          this._emit();
+        } else {
+          this.schedule(batch);
+        }
+      } catch (error) {
+        this._fail(version, error);
+      }
+    };
+    batch();
+    return version;
+  }
+  invalidate(net) { return this.start(net); }
+}
+
+function nextPeopleTarget(person, opts = {}) {
+  const schedule = PEOPLE_SCHEDULES[person.category] || [];
+  if (!schedule.length) return null;
+  for (let k = 1; k <= schedule.length; k++) {
+    const idx = (person.scheduleIndex + k) % schedule.length;
+    const gate = PEOPLE_GATE_BY_ID[schedule[idx]];
+    if (!gate || gate.id === person.currentGate) continue;
+    if (!gate.allowedPersonTypes.includes(person.category)) continue;
+    if (!peopleGateEnabled(gate, opts)) continue;
+    return { gateId: gate.id, scheduleIndex: idx };
+  }
+  return null;
+}
+
+function segLens(route) {
+  const out = [];
+  for (let i = 1; i < route.length; i++) out.push(dist(route[i - 1].point, route[i].point));
+  return out;
+}
+
+// محاكاة حتمية للأشخاص: مسار كامل قبل المشي، حارة يمينية، منع
+// تداخل أجسام 9×18 الموجّهة، وأولوية ثابتة عند التقاطعات والبوابات.
+// لا عشوائية، ولا يسمح لأي أولوية بالمرور عبر جسم شخص آخر.
+class PeopleGateSim {
+  constructor(net, people, opts = {}) {
+    this.net = net;
+    this.opts = opts;
+    this.time = 0;
+    this.agents = people.slice(0, PEOPLE_MAX_TOTAL).map((p, i) => ({
+      id: p.id || ("person_" + (i + 1)),
+      category: p.category,
+      priority: i,
+      currentGate: p.startGate,
+      targetGate: null,
+      scheduleIndex: Number.isFinite(p.scheduleIndex) ? p.scheduleIndex : i % 3,
+      route: null, seg: 0, segDist: 0, lens: [],
+      active: false, state: "QUEUED", idleRemaining: (p.idleDelay || 0) + i * 1.7,
+      speed: p.speed || 28,
+      distanceTravelled: 0, completedTrips: 0,
+      blockedById: null, blockedSeconds: 0, maxBlockedSeconds: 0,
+      yieldCooldown: 0, yieldWaitRemaining: 0,
+      pos: PEOPLE_GATE_BY_ID[p.startGate] ? PEOPLE_GATE_BY_ID[p.startGate].entryPoint.slice() : [0, 0],
+      centerPos: PEOPLE_GATE_BY_ID[p.startGate] ? PEOPLE_GATE_BY_ID[p.startGate].entryPoint.slice() : [0, 0],
+      insideGate: p.startGate || null,
+      entryPos: PEOPLE_GATE_BY_ID[p.startGate] ? PEOPLE_GATE_BY_ID[p.startGate].entryPoint.slice() : [0, 0],
+      exitPos: PEOPLE_GATE_BY_ID[p.startGate] ? PEOPLE_GATE_BY_ID[p.startGate].exitPoint.slice() : [0, 0],
+      pendingTargetGate: null, pendingRoute: null, pendingRouteKey: null,
+      queueSince: 0, queueReadyAt: 0, queueWaitSeconds: 0, maxQueueWaitSeconds: 0,
+      lastQueueWaitSeconds: 0, activationSkips: 0,
+      offsetVec: [0, 0], heading: 0, moving: false, waitReason: null,
+      meetingRemaining: 0, meetingPartnerId: null, meetingCenter: null, meetingRadiusPx: 0,
+      adult: true,
+      weaponVisible: p.category === "mercenaries",
+    }));
+    // مؤشران منفصلان المعنى: current لأقل مسافة مراكز في آخر إطار
+    // فقط، وever لأقل مسافة تاريخية منذ إنشاء المحاكاة. الاسم القديم
+    // minCenterGapPx محفوظ كمرادف للمؤشر الحالي لا التاريخي.
+    this.currentMinCenterGapPx = Infinity;
+    this.minCenterGapEverPx = Infinity;
+    this.minCenterGapPx = Infinity;
+    this.zones = new Map();
+    this.externalWaitIds = new Set();
+    this.activationQueue = this.agents.map(agent => agent.id);
+    this._promoteQueued();
+    for (const agent of this.agents)
+      if (!agent.active) agent.waitReason = "activation-queue";
+  }
+  activeCount() { return this.agents.filter(agent => agent.active).length; }
+  _pendingRouteKey(agent) {
+    const locked = this.opts.lockedBuildingIds
+      ? [...this.opts.lockedBuildingIds].sort().join(",") : "";
+    const unlocked = this.opts.unlockedBuildingIds
+      ? [...this.opts.unlockedBuildingIds].sort().join(",") : "";
+    return [agent.currentGate, agent.scheduleIndex, this.opts.level || "",
+      locked, unlocked].join("|");
+  }
+  _activationPlan(agent) {
+    const gate = PEOPLE_GATE_BY_ID[agent.currentGate];
+    if (!gate) return null;
+    const exitPos = gate.exitPoint.slice();
+    const key = this._pendingRouteKey(agent);
+    if (agent.pendingRouteKey !== key) {
+      agent.pendingRouteKey = key;
+      agent.pendingTargetGate = null;
+      agent.pendingRoute = null;
+      const next = nextPeopleTarget(agent, this.opts);
+      if (next) {
+        const route = findPeopleGateRoute(this.net, agent.currentGate, next.gateId);
+        if (route && validatePeopleRoute(this.net, route)) {
+          agent.pendingTargetGate = next.gateId;
+          agent.pendingRoute = route;
+        }
+      }
+    }
+    if (agent.pendingRoute) {
+      const lens = segLens(agent.pendingRoute);
+      const total = lens.reduce((sum, len) => sum + len, 0);
+      const firstAdvance = Math.min(PEOPLE_EXIT_FIRST_STEP_PX, total);
+      // وضعية الخروج الأولى على المسار نفسه بعد أول خطوة قصيرة، لا
+      // نقطة الوقوف عند البوابة فقط.
+      let seg = 0, segDist = firstAdvance;
+      while (seg < lens.length && segDist >= lens[seg]) {
+        segDist -= lens[seg]; seg++;
+      }
+      if (seg >= lens.length) { seg = lens.length - 1; segDist = lens[seg]; }
+      const firstPose = peopleRoutePoseAt(agent.pendingRoute, lens, seg, segDist);
+      const exitHeading = peopleRoutePoseAt(agent.pendingRoute, lens, 0, 0).heading;
+      return {
+        gate, exitPos, heading: exitHeading,
+        targetGate: agent.pendingTargetGate, route: agent.pendingRoute,
+        lens, firstPose,
+      };
+    }
+    // لا وجهة مفتوحة حاليًا: خروج آمن للانتظار Idle عند البوابة فقط.
+    for (const heading of [agent.heading, 0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      if (peopleBodyInsideRoad(this.net, exitPos, heading))
+        return { gate, exitPos, heading, targetGate: null, route: null,
+          lens: [], firstPose: null };
+    }
+    return null;
+  }
+  _activationHeading(agent) {
+    const plan = this._activationPlan(agent);
+    return plan && this._activationPlanSafe(agent, plan) ? plan.heading : null;
+  }
+  _activationPlanSafe(agent, plan) {
+    if (!peopleBodyInsideRoad(this.net, plan.exitPos, plan.heading)) return false;
+    for (const other of this.agents) {
+      if (other === agent || !other.active) continue;
+      if (peopleBodiesOverlap(plan.exitPos, plan.heading, other.pos, other.heading))
+        return false;
+    }
+    if (this._meetingBlocker(agent, plan.exitPos)) return false;
+    if (!plan.firstPose) return true;
+    // فحص ممسوح كامل الجسم من موضع الخروج واتجاهه إلى وضعية أول
+    // خطوة على المسار، شاملًا التداخل وحجز اللقاء والتقاطع.
+    return !this._candidateBlocker(
+      agent, plan.firstPose.pos, plan.firstPose.heading,
+      { startPos: plan.exitPos, startHeading: plan.heading, route: plan.route });
+  }
+  _canActivate(agent) {
+    if (agent.active || this.time < agent.queueReadyAt) return false;
+    const plan = this._activationPlan(agent);
+    return !!plan && this._activationPlanSafe(agent, plan);
+  }
+  _queueAged(agent) {
+    return agent.queueWaitSeconds >= PEOPLE_QUEUE_AGING_SECONDS ||
+      agent.activationSkips >= PEOPLE_QUEUE_MAX_SKIPS;
+  }
+  _promoteQueued() {
+    let promoted = 0;
+    while (this.activeCount() < PEOPLE_MAX_ACTIVE && this.activationQueue.length) {
+      const head = this.agents.find(candidate =>
+        candidate.id === this.activationQueue[0]);
+      // بعد حد العدالة لا يتجاوز أحد رأس الطابور؛ يُحجز المكان
+      // الشاغر له حتى يتاح خروجه، فلا يتأخر بلا حد.
+      const candidates = head && this._queueAged(head)
+        ? [head]
+        : this.activationQueue.map(id =>
+            this.agents.find(candidate => candidate.id === id)).filter(Boolean);
+      const agent = candidates.find(candidate => this._canActivate(candidate));
+      if (!agent) break;
+      const index = this.activationQueue.indexOf(agent.id);
+      for (let i = 0; i < index; i++) {
+        const skipped = this.agents.find(candidate =>
+          candidate.id === this.activationQueue[i]);
+        if (skipped) skipped.activationSkips++;
+      }
+      this.activationQueue.splice(index, 1);
+      const plan = this._activationPlan(agent);
+      agent.pos = plan.exitPos.slice();
+      agent.centerPos = plan.gate.point.slice();
+      agent.exitPos = plan.exitPos.slice();
+      agent.entryPos = plan.gate.entryPoint.slice();
+      agent.insideGate = null;
+      agent.heading = plan.heading;
+      agent.active = true;
+      agent.state = agent.route ? "WALKING" : "IDLE";
+      agent.waitReason = null;
+      agent.lastQueueWaitSeconds = agent.queueWaitSeconds;
+      agent.maxQueueWaitSeconds = Math.max(
+        agent.maxQueueWaitSeconds, agent.queueWaitSeconds);
+      agent.queueWaitSeconds = 0;
+      agent.activationSkips = 0;
+      promoted++;
+    }
+    return promoted;
+  }
+  _deactivate(agent) {
+    if (!agent.active) return;
+    const gate = PEOPLE_GATE_BY_ID[agent.currentGate];
+    agent.active = false;
+    agent.state = "QUEUED";
+    agent.moving = false;
+    agent.route = null; agent.targetGate = null;
+    agent.pendingTargetGate = null; agent.pendingRoute = null;
+    agent.pendingRouteKey = null;
+    agent.blockedById = null; agent.blockedSeconds = 0;
+    agent.yieldWaitRemaining = 0;
+    agent.waitReason = "activation-queue";
+    agent.meetingRemaining = 0; agent.meetingPartnerId = null;
+    agent.meetingCenter = null; agent.meetingRadiusPx = 0;
+    if (gate) {
+      // دخول فعلي لموضع انتظار البوابة المعتمد، لا البقاء في آخر
+      // موضع على الطريق مخفيًا فقط.
+      agent.insideGate = gate.id;
+      agent.entryPos = gate.entryPoint.slice();
+      agent.exitPos = gate.exitPoint.slice();
+      agent.pos = gate.entryPoint.slice();
+      agent.centerPos = gate.point.slice();
+      if (!peopleBodyInsideRoad(this.net, agent.pos, agent.heading)) {
+        for (const heading of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          if (peopleBodyInsideRoad(this.net, agent.pos, heading)) {
+            agent.heading = heading; break;
+          }
+        }
+      }
+    }
+    agent.queueSince = this.time;
+    // البقاء داخل المبنى مدة idleRemaining قبل إعادة الخروج، حتى
+    // يتحرر مكان النشاط فعليًا لمنتظر آخر بدل إعادة تفعيل فورية.
+    agent.queueReadyAt = this.time + Math.max(0, agent.idleRemaining || 0);
+    agent.queueWaitSeconds = 0;
+    agent.activationSkips = 0;
+    for (const [key, owner] of this.zones)
+      if (owner === agent.id) this.zones.delete(key);
+    if (!this.activationQueue.includes(agent.id)) this.activationQueue.push(agent.id);
+  }
+  setOpts(opts) { this.opts = opts || {}; }
+  startMeeting(idA, idB, duration = 2.4) {
+    const a = this.agents.find(x => x.id === idA), b = this.agents.find(x => x.id === idB);
+    if (!a || !b || a === b || !a.active || !b.active ||
+        a.meetingRemaining > 0 || b.meetingRemaining > 0) return false;
+    // لا يبدأ لقاء فوق تداخل قائم أو بجسم خارج الأسفلت؛ يبقى الشخصان
+    // في نظام الحركة العادي حتى ينفصلا بأمان بدل تثبيت وضع خاطئ.
+    if (peopleBodiesOverlap(a.pos, a.heading, b.pos, b.heading)) return false;
+    if (!peopleBodyInsideRoad(this.net, a.pos, a.heading) ||
+        !peopleBodyInsideRoad(this.net, b.pos, b.heading)) return false;
+    const center = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
+    // الحجز يكفي نصف المسافة بين الشريكين + طول جسم القادم كاملًا
+    // وفجوة الأمان، فلا يدخل ثالث حتى يلامس جسمه جسم أحد الشريكين.
+    const radius = Math.max(32, dist(a.pos, b.pos) / 2 +
+      PEOPLE_BODY_LENGTH_PX + PEOPLE_BODY_SAFETY_GAP_PX);
+    for (const [agent, partner] of [[a, b], [b, a]]) {
+      agent.state = "IDLE"; agent.moving = false; agent.waitReason = "meeting";
+      agent.meetingRemaining = duration; agent.meetingPartnerId = partner.id;
+      agent.meetingCenter = center.slice(); agent.meetingRadiusPx = radius;
+    }
+    return true;
+  }
+  _meetingBlocker(agent, candidatePos) {
+    for (const other of this.agents) {
+      if (other === agent || !other.active || other.meetingRemaining <= 0 || !other.meetingCenter) continue;
+      if (other.meetingPartnerId === agent.id) continue;
+      if (dist(candidatePos, other.meetingCenter) < other.meetingRadiusPx) return other.id;
+    }
+    return null;
+  }
+  assign(agent) {
+    if (!agent.active) return false;
+    const next = nextPeopleTarget(agent, this.opts);
+    if (!next) { agent.state = "IDLE"; agent.waitReason = "no-unlocked-target"; agent.idleRemaining = 5; return false; }
+    const route = agent.pendingTargetGate === next.gateId && agent.pendingRoute
+      ? agent.pendingRoute
+      : findPeopleGateRoute(this.net, agent.currentGate, next.gateId);
+    if (!route || !validatePeopleRoute(this.net, route)) {
+      agent.state = "IDLE"; agent.waitReason = "no-valid-route"; agent.idleRemaining = 5; return false;
+    }
+    agent.scheduleIndex = next.scheduleIndex;
+    agent.targetGate = next.gateId;
+    agent.pendingTargetGate = null; agent.pendingRoute = null;
+    agent.pendingRouteKey = null;
+    agent.route = route; agent.lens = segLens(route);
+    agent.seg = 0; agent.segDist = 0; agent.state = "WALKING";
+    agent.waitReason = null; agent.blockedById = null; agent.blockedSeconds = 0;
+    return true;
+  }
+  _posAt(agent, seg, segDist) {
+    return peopleRoutePoseAt(agent.route, agent.lens, seg, segDist);
+  }
+  // موضع بعد التقدم advancePx على المسار الحالي. الوصول يكون عند
+  // نهاية حارة المقطع الأخير، ثم ينقل _deactivate الشخصية إلى
+  // entryPoint داخل المبنى. لا تعبر الشخصية جانبيًا إلى مركز البوابة
+  // وهي ظاهرة، حتى لا تصطدم بمن يخرج أو يصل في الحارة المقابلة.
+  _advancePosition(agent, advancePx) {
+    let remaining = 0;
+    for (let i = agent.seg; i < agent.lens.length; i++)
+      remaining += agent.lens[i] - (i === agent.seg ? agent.segDist : 0);
+    if (advancePx >= remaining) {
+      const last = agent.lens.length - 1;
+      const laneEnd = this._posAt(agent, last, agent.lens[last]);
+      const gate = PEOPLE_GATE_BY_ID[agent.targetGate];
+      return {
+        seg: last, segDist: agent.lens[last], arrived: true,
+        at: { ...laneEnd, center: gate ? gate.point.slice() : laneEnd.center },
+      };
+    }
+    let seg = agent.seg, segDist = agent.segDist + advancePx;
+    while (seg < agent.lens.length && segDist >= agent.lens[seg]) {
+      segDist -= agent.lens[seg]; seg++;
+    }
+    if (seg >= agent.lens.length) {
+      seg = agent.lens.length - 1; segDist = agent.lens[seg];
+    }
+    return { seg, segDist, arrived: false, at: this._posAt(agent, seg, segDist) };
+  }
+  _retreatPosition(agent, retreatPx) {
+    let seg = agent.seg, segDist = agent.segDist - retreatPx;
+    while (seg > 0 && segDist < 0) {
+      seg--; segDist += agent.lens[seg];
+    }
+    segDist = Math.max(0, segDist);
+    return { seg, segDist, arrived: false, at: this._posAt(agent, seg, segDist) };
+  }
+  // فحص ممسوح من الوضع الحالي إلى المرشح كل 2px على الأكثر، حتى لا
+  // يقفز الجسم فوق شخص أو خارج الأسفلت بين إطارين. يشمل كامل الجسم
+  // فوق الأسفلت، وتداخل الأجسام الموجّهة، وحجز مساحة اللقاء.
+  _candidateBlocker(agent, candidatePos, candidateHeading, opts = {}) {
+    const startPos = opts.startPos || agent.pos;
+    const startHeading = Number.isFinite(opts.startHeading)
+      ? opts.startHeading : agent.heading;
+    const travelPx = dist(startPos, candidatePos);
+    const steps = Math.max(1, Math.ceil(travelPx / 2));
+    let headingDelta = candidateHeading - startHeading;
+    while (headingDelta > Math.PI) headingDelta -= Math.PI * 2;
+    while (headingDelta < -Math.PI) headingDelta += Math.PI * 2;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps;
+      const pos = [
+        startPos[0] + (candidatePos[0] - startPos[0]) * t,
+        startPos[1] + (candidatePos[1] - startPos[1]) * t,
+      ];
+      const heading = startHeading + headingDelta * t;
+      if (!peopleBodyInsideRoad(this.net, pos, heading))
+        return { reason: "body-off-asphalt", blockedById: null };
+      const meetingBlocker = this._meetingBlocker(agent, pos);
+      if (meetingBlocker)
+        return { reason: "meeting-reservation", blockedById: meetingBlocker };
+      const zoneBlocker = this._zoneBlocker(agent, pos, { route: opts.route, currentPos: startPos });
+      if (zoneBlocker)
+        return { reason: "intersection-reservation", blockedById: zoneBlocker };
+      for (const other of this.agents) {
+        if (other === agent || !other.active) continue;
+        const safetyGapPx = Number.isFinite(opts.safetyGapPx)
+          ? opts.safetyGapPx : PEOPLE_BODY_SAFETY_GAP_PX;
+        if (!peopleBodiesOverlap(pos, heading, other.pos, other.heading,
+            safetyGapPx)) continue;
+        // إن كان الجسمان داخل فجوة الأمان أصلًا دون تداخل فعلي،
+        // اسمح فقط بحركة لا تقترب أكثر؛ بهذا يستطيع التراجع أن
+        // يبدأ الابتعاد بدل أن تحبسه الفجوة نفسها.
+        const separating = safetyGapPx > 0 &&
+          peopleBodiesOverlap(startPos, startHeading, other.pos, other.heading,
+            safetyGapPx) &&
+          !peopleBodiesOverlap(startPos, startHeading, other.pos, other.heading, 0) &&
+          !peopleBodiesOverlap(pos, heading, other.pos, other.heading, 0) &&
+          dist(pos, other.pos) >= dist(startPos, other.pos) - 1e-9;
+        if (!separating)
+          return { reason: "collision-avoidance", blockedById: other.id };
+      }
+    }
+    return null;
+  }
+  // دوران تدريجي في المكان عند بدء مسار باتجاه مختلف كثيرًا، بدل
+  // تدوير الجسم 9×18 أثناء قفزة جانبية إلى الحارة فيخرج عن الأسفلت.
+  _tryTurnInPlace(agent, desiredHeading, dt) {
+    let delta = desiredHeading - agent.heading;
+    while (delta > Math.PI) delta -= Math.PI * 2;
+    while (delta < -Math.PI) delta += Math.PI * 2;
+    if (Math.abs(delta) < 0.01) return false;
+    const turn = Math.max(-3 * dt, Math.min(3 * dt, delta));
+    const steps = Math.max(1, Math.ceil(Math.abs(turn) / 0.05));
+    for (let s = 1; s <= steps; s++) {
+      const heading = agent.heading + turn * s / steps;
+      if (!peopleBodyInsideRoad(this.net, agent.pos, heading)) return false;
+      if (this._meetingBlocker(agent, agent.pos)) return false;
+      if (this._zoneBlocker(agent, agent.pos, { turning: true })) return false;
+      for (const other of this.agents) {
+        if (other === agent || !other.active) continue;
+        if (peopleBodiesOverlap(agent.pos, heading, other.pos, other.heading))
+          return false;
+      }
+    }
+    agent.heading += turn;
+    agent.moving = true;
+    this._clearWait(agent);
+    agent.waitReason = "turning";
+    return true;
+  }
+  _recordWait(agent, dt, reason, blockedById) {
+    // الانتظار المتصل لا يتصفر لمجرد تغير الشخص الحاجب؛ وإلا تختبئ
+    // سلاسل الجمود الطويلة خلف تناوب أسباب الانتظار.
+    agent.waitReason = reason;
+    agent.blockedById = blockedById;
+    agent.blockedSeconds += dt;
+    agent.maxBlockedSeconds = Math.max(agent.maxBlockedSeconds, agent.blockedSeconds);
+  }
+  _clearWait(agent) {
+    agent.waitReason = null;
+    agent.blockedById = null;
+    agent.blockedSeconds = 0;
+  }
+  // فك جمود متبادل أو سلسلة انتظار طويلة: يتراجع صاحب الأولوية الأدنى
+  // على مساره نفسه إن كان التراجع آمنًا بالكامل، بدل بقاء الجميع واقفين
+  // أو السماح لأي شخص بالمرور عبر جسم آخر.
+  _tryYieldRetreat(agent, dt) {
+    if (!agent.route || agent.yieldCooldown > 0) return false;
+    const blocker = this.agents.find(other => other.id === agent.blockedById);
+    if (!blocker) return false;
+    const mutual = blocker.blockedById === agent.id;
+    const canRetreat = agent.seg > 0 || agent.segDist > 0;
+    const blockerCanRetreat = !!blocker.route &&
+      (blocker.seg > 0 || blocker.segDist > 0);
+    // صاحب الأولوية الأدنى يتراجع عادة، لكن إن كان عند بداية مساره
+    // ولا يستطيع التراجع، يتراجع الطرف الآخر بدل جمود الاثنين.
+    const shouldYield = canRetreat && (mutual
+      ? (!blockerCanRetreat || agent.priority > blocker.priority ||
+         agent.blockedSeconds >= 3)
+      : agent.blockedSeconds >= 8);
+    if (!shouldYield) return false;
+    const retreat = this._retreatPosition(agent, agent.speed * dt);
+    if (retreat.seg === agent.seg && Math.abs(retreat.segDist - agent.segDist) < 1e-9)
+      return false;
+    if (this._candidateBlocker(agent, retreat.at.pos, retreat.at.heading))
+      return false;
+    agent.seg = retreat.seg; agent.segDist = retreat.segDist;
+    agent.pos = retreat.at.pos; agent.centerPos = retreat.at.center;
+    agent.heading = retreat.at.heading;
+    this._claimZone(agent, agent.pos);
+    agent.moving = true; agent.yieldCooldown = 2;
+    agent.yieldWaitRemaining = 1;
+    this._clearWait(agent);
+    agent.waitReason = "yielding-reverse";
+    agent.blockedById = blocker.id;
+    return true;
+  }
+  _zoneKey(point) { return point[0].toFixed(3) + "," + point[1].toFixed(3); }
+  _releaseZones(agent) {
+    for (const [key, owner] of this.zones)
+      if (owner === agent.id) {
+        const point = key.split(",").map(Number);
+        if (dist(agent.pos, point) > 34 || agent.state !== "WALKING") this.zones.delete(key);
+      }
+  }
+  // خط انتظار التقاطع 28px من نقطة الانعطاف: جسم المنتظر طوله 18px،
+  // فتبقى مقدمته بعيدة عن مساحة دوران جسم يعبر التقاطع. القاعدة نفسها
+  // للتقدم والتراجع والدوران: لا دخول أعمق إلى منطقة محجوزة أو مشغولة
+  // لشخص آخر، بينما الخروج منها أو الابتعاد عن مركزها مسموح حتى لا
+  // يُحبس شخص داخلها. الدوران في المكان لا يُسمح به داخل حجز غيره.
+  _zoneBlocker(agent, candidatePos, opts = {}) {
+    const route = opts.route || agent.route;
+    if (!route) return null;
+    for (let i = 1; i + 1 < route.length; i++) {
+      const waypoint = route[i].point;
+      const candidateDist = dist(candidatePos, waypoint);
+      if (candidateDist > 28) continue;
+      const owner = this.zones.get(this._zoneKey(waypoint));
+      if (owner === agent.id) continue;
+      const currentDist = dist(opts.currentPos || agent.pos, waypoint);
+      const exiting = !opts.turning && currentDist <= 28 && candidateDist >= currentDist;
+      if (owner) {
+        if (!exiting) return owner;
+        continue;
+      }
+      for (const other of this.agents) {
+        if (other === agent || !other.active) continue;
+        if (dist(other.pos, waypoint) <= 28 && !exiting) return other.id;
+      }
+    }
+    return null;
+  }
+  _claimZone(agent, candidatePos) {
+    if (!agent.route) return;
+    for (let i = 1; i + 1 < agent.route.length; i++) {
+      const waypoint = agent.route[i].point;
+      if (dist(candidatePos, waypoint) > 28) continue;
+      const key = this._zoneKey(waypoint);
+      if (this.zones.has(key)) continue;
+      const occupied = this.agents.some(other => other !== agent && other.active &&
+        dist(other.pos, waypoint) <= 28);
+      if (!occupied) this.zones.set(key, agent.id);
+    }
+  }
+  step(dt) {
+    if (!(dt > 0)) return;
+    this.time += dt;
+    for (const agent of this.agents) {
+      if (!agent.active) {
+        agent.queueWaitSeconds += dt;
+        agent.maxQueueWaitSeconds = Math.max(
+          agent.maxQueueWaitSeconds, agent.queueWaitSeconds);
+      }
+    }
+    this._promoteQueued();
+    // ترتيب أولوية ثابت كل إطار، لكن الأولوية لا تسمح أبدًا بتداخل
+    // الأجسام؛ هي تحدد فقط من يتراجع عند جمود متبادل.
+    for (const agent of this.agents) {
+      agent.moving = false;
+      if (!agent.active) {
+        agent.state = "QUEUED"; agent.waitReason = "activation-queue";
+        continue;
+      }
+      agent.yieldCooldown = Math.max(0, agent.yieldCooldown - dt);
+      if (this.externalWaitIds.has(agent.id)) {
+        agent.waitReason = "vehicle-near"; agent.blockedById = null;
+        continue;
+      }
+      if (agent.meetingRemaining > 0) {
+        agent.meetingRemaining -= dt; agent.state = "IDLE"; agent.moving = false;
+        if (agent.meetingRemaining <= 0) {
+          agent.meetingRemaining = 0; agent.meetingPartnerId = null;
+          agent.meetingCenter = null; agent.meetingRadiusPx = 0;
+          this._clearWait(agent);
+          agent.state = agent.route ? "WALKING" : "IDLE";
+          if (!agent.route) agent.idleRemaining = 0;
+        }
+        continue;
+      }
+      if (agent.state === "IDLE") {
+        agent.idleRemaining -= dt;
+        if (agent.idleRemaining <= 0) this.assign(agent);
+        continue;
+      }
+      if (!agent.route || agent.seg >= agent.lens.length) {
+        agent.currentGate = agent.targetGate || agent.currentGate;
+        agent.route = null; agent.targetGate = null;
+        agent.state = "IDLE"; agent.idleRemaining = 3 + agent.priority * 0.7;
+        this._clearWait(agent);
+        continue;
+      }
+      if (agent.yieldWaitRemaining > 0) {
+        agent.yieldWaitRemaining -= dt;
+        const blocker = this.agents.find(other => other.id === agent.blockedById);
+        if (!blocker || blocker.blockedById !== agent.id ||
+            dist(agent.pos, blocker.pos) > 48)
+          agent.yieldWaitRemaining = 0;
+        if (agent.yieldWaitRemaining > 0) {
+          agent.waitReason = "yielding";
+          continue;
+        }
+        this._clearWait(agent);
+      }
+      if (this._tryYieldRetreat(agent, dt)) continue;
+      const advance = agent.speed * dt;
+      if (agent.seg === 0 && agent.segDist === 0) {
+        const desired = this._advancePosition(agent, advance).at.heading;
+        let delta = desired - agent.heading;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        if (Math.abs(delta) > 0.35 && this._tryTurnInPlace(agent, desired, dt))
+          continue;
+      }
+      let accepted = null, acceptedAdvance = 0, firstBlocker = null;
+      // تقدم جزئي آمن بدل الوقوف بعيدًا أو الاصطدام: يقترب الشخص
+      // حتى حدود جسم من أمامه أو حجز التقاطع، ثم يكمل فور تحرره.
+      for (const fraction of [1, 0.75, 0.5, 0.25, 0.125]) {
+        const candidateAdvance = advance * fraction;
+        const candidate = this._advancePosition(agent, candidateAdvance);
+        const blocker = this._candidateBlocker(agent, candidate.at.pos, candidate.at.heading);
+        if (!blocker) {
+          accepted = candidate; acceptedAdvance = candidateAdvance; break;
+        }
+        if (!firstBlocker) firstBlocker = blocker;
+      }
+      if (!accepted && firstBlocker && firstBlocker.reason === "body-off-asphalt" &&
+          this._tryTurnInPlace(agent, this._advancePosition(agent, advance).at.heading, dt))
+        continue;
+      if (!accepted) {
+        const reason = firstBlocker && firstBlocker.reason === "collision-avoidance" &&
+          agent.targetGate && dist(agent.pos, PEOPLE_GATE_BY_ID[agent.targetGate].point) <= 32
+          ? "gate-queue" : (firstBlocker ? firstBlocker.reason : "collision-avoidance");
+        this._recordWait(agent, dt, reason, firstBlocker ? firstBlocker.blockedById : null);
+        // ازدحام بوابات متقاربة: من لم يغادر بوابته بعد يعود للانتظار
+        // داخل المبنى وآخر الطابور بدل حبس سلسلة كاملة عند المدخل.
+        if (agent.seg === 0 && agent.segDist === 0 && agent.blockedSeconds >= 4) {
+          agent.idleRemaining = Math.max(agent.idleRemaining, 2);
+          this._deactivate(agent);
+          this._promoteQueued();
+        }
+        continue;
+      }
+      this._claimZone(agent, accepted.at.pos);
+      agent.seg = accepted.seg; agent.segDist = accepted.segDist;
+      agent.pos = accepted.at.pos; agent.centerPos = accepted.at.center;
+      agent.heading = accepted.at.heading;
+      agent.distanceTravelled += acceptedAdvance;
+      agent.moving = true;
+      this._clearWait(agent);
+      if (accepted.arrived) {
+        const gate = PEOPLE_GATE_BY_ID[agent.targetGate];
+        agent.centerPos = gate.point.slice();
+        agent.currentGate = agent.targetGate; agent.targetGate = null;
+        agent.route = null;
+        agent.idleRemaining = 3 + agent.priority * 0.7;
+        agent.completedTrips++;
+        // تحرير مكان النشاط فور دخول المبنى عند البوابة، والعودة إلى
+        // آخر طابور التفعيل؛ فيدخل المنتظر التالي بدل بقاء 12 نشطين.
+        this._deactivate(agent);
+      }
+    }
+    for (const agent of this.agents) this._releaseZones(agent);
+    this._promoteQueued();
+    this.currentMinCenterGapPx = Infinity;
+    const activeAgents = this.agents.filter(agent => agent.active);
+    for (let i = 0; i < activeAgents.length; i++)
+      for (let j = i + 1; j < activeAgents.length; j++)
+        this.currentMinCenterGapPx = Math.min(
+          this.currentMinCenterGapPx, dist(activeAgents[i].pos, activeAgents[j].pos));
+    this.minCenterGapEverPx = Math.min(this.minCenterGapEverPx, this.currentMinCenterGapPx);
+    this.minCenterGapPx = this.currentMinCenterGapPx;
+  }
+}
+
 // واجهة RoadSystem: isRoad / validatePath / getRoadPath
 function createRoadSystem(net) {
   return {
@@ -5007,6 +6244,7 @@ async function startTraining(){
    وقرار قبول/رفض محفوظ على السيرفر وله نتيجة في الهيبة والولاء. */
 function renderApplicants(b){
  var box=el('bApplicants');if(!box)return;
+ if(!b||!b.open){box.innerHTML='';return}
  var apps=b.applicants||[];
  if(!apps.length){box.innerHTML='';return}
  box.innerHTML='<div class="info-line"><b>📝 طلبات التوظيف</b> — متقدم جديد كل فترة، والقرار قرارك يا زعيم</div>'
@@ -5114,6 +6352,7 @@ var BUILDING_CHARS={
 };
 function charFaceStyle(c){return c.faceImg?('background-image:url('+c.faceImg+');background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#05051f'):faceStyle(c.face)}
 function renderFamilyChars(buildingId){
+ var building=buildingById(buildingId);if(!building||!building.open){el('bChars').innerHTML='';return}
  var ids=BUILDING_CHARS[buildingId];
  var list=ids?FAMILY.filter(function(c){return ids.indexOf(c.id)>=0}):(buildingId==='training'?FAMILY:[]);
  el('bChars').innerHTML='<div class="chars-grid">'+list.map(function(c){
@@ -5425,10 +6664,19 @@ async function buyItem(id){
 /* v3.23 فصل المقدمة والمهام + حوار سينمائي + كاميرا تطير */
 function currentMission(){
  if(!player||!player.chapter||!player.chapter.missions)return null;
- return player.chapter.missions.find(function(m){return m.id===player.chapter.current})||null;
+ var m=player.chapter.missions.find(function(x){return x.id===player.chapter.current})||null;
+ if(m&&!m.done&&!m.pending_reward&&!missionBuildingReady(m))return null;
+ return m;
+}
+function missionBuildingReady(m){
+ if(!m||m.pending_reward)return false;
+ var d=m.dest||(m.type==='items'?'shop':m.type==='dialogues'?'training':m.building);
+ if(d==='shop')return true;
+ var b=buildingById(d);
+ return !!(b&&b.mission_ready);
 }
 function missionDest(m){
- if(!m)return null;
+ if(!m||!missionBuildingReady(m))return null;
  if(m.dest)return m.dest;
  if(m.type==='items')return 'shop';
  if(m.type==='dialogues')return 'training';
@@ -5443,6 +6691,7 @@ function missionGoLabel(m){
 function goMissionDest(m){
  if(!m)return;
  var d=missionDest(m);
+ if(!d)return;
  if(d==='shop'){openShop();return}
  closePanelsSilent();flyToBuilding(d,2.25);sfx('click');
  setTimeout(function(){openBuilding(d)},950);
@@ -5450,7 +6699,7 @@ function goMissionDest(m){
 function renderMissionBar(){
  var bar=el('missionBar');if(!bar)return;
  var m=currentMission();
- if(!m){bar.classList.add('hidden');return}
+ if(!m||(!m.done&&!missionBuildingReady(m))){bar.classList.add('hidden');return}
  bar.classList.remove('hidden');
  el('missionBarText').innerHTML='<small>📜 '+esc(m.chapter_title||player.chapter.title)+' — مرحلة '+m.stage+' • '+esc(m.char||'')+'</small>'
   +esc(m.title)+' ('+ratio(m.progress,m.target)+')'+(m.done&&!m.claimed?' — خلصت! 🎁':'');
@@ -5492,12 +6741,13 @@ function openChapter(){
    var btn=m.claimed?'<b>✅ اتاخدت</b>'
     :m.locked?'<b>🔒 بعد اللي قبلها</b>'
     :m.done?'<button class="gold-btn" type="button" onclick="claimMission(\\''+m.id+'\\')">🎁 استلم المكافأة</button>'
+    :!missionBuildingReady(m)?'<b>🔒 بعد فتح المبنى</b>'
     :'<button class="gold-btn" type="button" onclick="goMissionById(\\''+m.id+'\\')">'+missionGoLabel(m)+'</button>';
    return head+'<div class="mission-row"><div class="rank">'+(m.main?'👑':m.claimed?'✅':'📜')+'</div><div><b>'+esc(m.title)+'</b>'
     +'<small>'+esc(m.desc||'')+'</small>'
     +'<small>مرحلة '+m.stage+' — '+esc(m.difficulty)+' • '+esc(m.char||'')+' • التقدم '+ratio(m.progress,m.target)+' • المكافأة '+m.reward.money.toLocaleString('en-US')+' 💵 + '+m.reward.gems+' 💎 + هيبة '+m.reward.prestige+' 👑</small></div>'+btn+'</div>';
   }).join('')
-  +((ch.upcoming_buildings&&ch.upcoming_buildings.length)?'<div class="info-line"><b>🔁 ترتيب المباني الجاي — أهمية + تأثير قرار + أضعف مبنى + تناوب عادل</b><br>كل مبنى مفتوح يدخل الدورة ولا يُنسى، والمقفول يدخل أول ما توصل مستواه.</div>'
+  +((ch.upcoming_buildings&&ch.upcoming_buildings.length)?'<div class="info-line"><b>🔁 ترتيب المباني الجاي — أضعف مبنى مؤهل + تناوب محفوظ</b><br>المبنى يدخل الدورة بس بعد بلوغ مستوى فتحه وتنفيذ وظيفته وتفعيل تطويره وفتحه فعليًا.</div>'
     +ch.upcoming_buildings.map(function(x,i){return '<div class="mission-row"><div class="rank">'+(i+1)+'</div><div><b>'+esc(x.name)+' — مستوى '+x.target+'</b><small>أهمية '+x.importance+' • تأثير قرار '+x.ranking.decision_impact+' • أضعف مبنى '+x.ranking.weakest+' • تناوب '+x.ranking.rotation+' • مجموع '+x.ranking.total+'</small></div><b>جاي</b></div>'}).join(''):'')
   +'<div class="list-row"><div class="rank">📩</div><div><b>'+esc(player.scenario.title||'رسالة مهمة')+'</b><small>رسالة من '+esc(player.scenario.from)+' مستنية قرارك</small></div><b>جديد</b></div>';
  openList('📜 مهام الفصول',body,
@@ -5506,6 +6756,7 @@ function openChapter(){
  setListBg(49.5,27.6);
 }
 function goMission(buildingId){
+ var b=buildingById(buildingId);if(!b||!b.mission_ready)return;
  closePanelsSilent();flyToBuilding(buildingId,2.25);sfx('click');
  setTimeout(function(){openBuilding(buildingId)},950);
 }
@@ -5657,91 +6908,24 @@ async function logout(){
    والسوق، ذهابًا وعودة، ويلتقون فتظهر فقاعة كلام ويقفون لحظة.
    الكانفس فوق الخريطة ومواضعهم تُحسب من نفس تحويل الزوم والسحب،
    فحجمهم وموضعهم مربوطان بالخريطة دائمًا. بلا دوائر وبلا قفز. */
-/* [navigation-graph + walk-mask v3.27] طبقة مشي صريحة: عقد وحواف
-   على الشوارع والأرصفة وحلقة ساحة النافورة فقط. الأهداف العشوائية
-   تُختار من جيران العقدة الحالية، فلا عبور لمبنى أو نافورة أو سور. */
-var WALK_NODES={
- r0c0:[7.6,4.0],
- r0c1:[31.8,4.0],
- r0c2:[67.4,4.0],
- r0c3:[93.6,4.0],
- r1c0:[7.6,14.9],
- r1c1:[31.8,14.9],
- r1c2:[67.4,14.9],
- r1c3:[93.6,14.9],
- r2c0:[7.6,25.0],
- r2c1:[31.8,25.0],
- r2c2:[67.4,25.0],
- r2c3:[93.6,25.0],
- r3c0:[7.6,37.3],
- r3c1:[31.8,37.3],
- r3c2:[67.4,37.3],
- r3c3:[93.6,37.3],
- r4c0:[7.6,49.3],
- r4c1:[31.8,49.3],
- r4c2:[67.4,49.3],
- r4c3:[93.6,49.3],
- r5c0:[7.6,61.5],
- r5c1:[31.8,61.5],
- r5c2:[67.4,61.5],
- r5c3:[93.6,61.5],
- r6c0:[7.6,73.3],
- r6c1:[31.8,73.3],
- r6c2:[67.4,73.3],
- r6c3:[93.6,73.3],
- r7c0:[7.6,86.3],
- r7c1:[31.8,86.3],
- r7c2:[67.4,86.3],
- r7c3:[93.6,86.3],
- r8c0:[7.6,96.8],
- r8c1:[31.8,96.8],
- r8c2:[67.4,96.8],
- r8c3:[93.6,96.8]
-};
-var WALK_EDGES=[
- ['r0c0','r0c1'],['r0c0','r1c0'],['r0c1','r0c2'],['r0c1','r1c1'],['r0c2','r0c3'],['r0c2','r1c2'],['r0c3','r1c3'],['r1c0','r1c1'],['r1c0','r2c0'],['r1c1','r1c2'],['r1c1','r2c1'],['r1c2','r1c3'],['r1c2','r2c2'],['r1c3','r2c3'],['r2c0','r2c1'],['r2c0','r3c0'],['r2c1','r2c2'],['r2c1','r3c1'],['r2c2','r2c3'],['r2c2','r3c2'],['r2c3','r3c3'],['r3c0','r3c1'],['r3c0','r4c0'],['r3c1','r3c2'],['r3c1','r4c1'],['r3c2','r3c3'],['r3c2','r4c2'],['r3c3','r4c3'],['r4c0','r4c1'],['r4c0','r5c0'],['r4c1','r4c2'],['r4c1','r5c1'],['r4c2','r4c3'],['r4c2','r5c2'],['r4c3','r5c3'],['r5c0','r5c1'],['r5c0','r6c0'],['r5c1','r5c2'],['r5c1','r6c1'],['r5c2','r5c3'],['r5c2','r6c2'],['r5c3','r6c3'],['r6c0','r6c1'],['r6c0','r7c0'],['r6c1','r6c2'],['r6c1','r7c1'],['r6c2','r6c3'],['r6c2','r7c2'],['r6c3','r7c3'],['r7c0','r7c1'],['r7c0','r8c0'],['r7c1','r7c2'],['r7c1','r8c1'],['r7c2','r7c3'],['r7c2','r8c2'],['r7c3','r8c3'],['r8c0','r8c1'],['r8c1','r8c2'],['r8c2','r8c3']
-];
-var WALK_ADJ={};
-Object.keys(WALK_NODES).forEach(function(id){WALK_ADJ[id]=[]});
-WALK_EDGES.forEach(function(e){WALK_ADJ[e[0]].push(e[1]);WALK_ADJ[e[1]].push(e[0])});
-/* [collision-system] بصمات مبانٍ ونافورة للتحقق من طبقة المشي */
-/* عوائق المشي داخل قطع المباني بهامش، فخطوط الشوارع والأرصفة حولها صالحة */
-var WALK_OBSTACLES=[{x:9,y:5.4,w:21.5,h:8.4},{x:33.5,y:5.4,w:32,h:8.4},{x:68.5,y:5.4,w:23.5,h:8.4},{x:9,y:16.9,w:21.5,h:7.4},{x:33.5,y:16.9,w:32,h:7.4},{x:68.5,y:16.9,w:23.5,h:7.4},{x:9,y:27,w:21.5,h:9},{x:33.5,y:27,w:32,h:9},{x:68.5,y:27,w:23.5,h:9},{x:9,y:39.7,w:21.5,h:8.3},{x:33.5,y:39.7,w:32,h:8.3},{x:68.5,y:39.7,w:23.5,h:8.3},{x:9,y:51.4,w:21.5,h:8.8},{x:33.5,y:51.4,w:32,h:8.8},{x:68.5,y:51.4,w:23.5,h:8.8},{x:9,y:63.4,w:21.5,h:8.6},{x:33.5,y:63.4,w:32,h:8.6},{x:68.5,y:63.4,w:23.5,h:8.6},{x:9,y:75.4,w:21.5,h:9.6},{x:33.5,y:75.4,w:32,h:9.6},{x:68.5,y:75.4,w:23.5,h:9.6},{x:9,y:88.4,w:21.5,h:8.2},{x:33.5,y:88.4,w:32,h:8.2},{x:68.5,y:88.4,w:23.5,h:8.2}];
-function pointInWalkMask(x,y){
- if(x<3||x>97||y<3||y>98)return false;
- for(var i=0;i<WALK_OBSTACLES.length;i++){var b=WALK_OBSTACLES[i];
-  if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return false;}
- return WALK_EDGES.some(function(e){
-  var a=WALK_NODES[e[0]],c=WALK_NODES[e[1]];
-  var vx=c[0]-a[0],vy=(c[1]-a[1])*1.78,wx=x-a[0],wy=(y-a[1])*1.78;
-  var t=Math.max(0,Math.min(1,(wx*vx+wy*vy)/(vx*vx+vy*vy)));
-  var dx=wx-vx*t,dy=wy-vy*t;return dx*dx+dy*dy<=1.7*1.7;});
-}
-function peoplePathsClear(){
- return WALK_EDGES.every(function(e){
-  var a=WALK_NODES[e[0]],b=WALK_NODES[e[1]];
-  for(var i=0;i<=20;i++){var t=i/20;
-   if(!pointInWalkMask(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))return false;}
-  return true;});
-}
 /* HUMAN-SCALE: مولّد من src/human-scale.js بواسطة tools/sync-ui.py — لا تعدّله هنا مباشرة */
 // مقياس بشري موحد لخريطة DONDARO.
-// المرجع: عرض خريطة 1152px -> شخص 12x24px (1.042% x 2.083%).
+// المرجع: عرض خريطة 1152px -> شخص 9x18px ثابت.
 // كل أبعاد الأشخاص على الخريطة تمر من هنا، ولا مقياس منفصل في أي نظام رسم.
 const HUMAN_SCALE = Object.freeze({
   referenceMapWidth: 1152,
-  referenceHeight: 24,
-  referenceWidth: 12,
-  heightRatio: 24 / 1152,
-  widthRatio: 12 / 1152
+  referenceHeight: 18,
+  referenceWidth: 9,
+  heightRatio: 18 / 1152,
+  widthRatio: 9 / 1152
 });
 
 // أسماء توافقية للكود والاختبارات السابقة، مشتقة من الثابت الموحد فقط.
 const HUMAN_REFERENCE_MAP_WIDTH = HUMAN_SCALE.referenceMapWidth;
 const HUMAN_HEIGHT_RATIO = HUMAN_SCALE.heightRatio;
 const HUMAN_WIDTH_RATIO = HUMAN_SCALE.widthRatio;
-const HUMAN_MIN_VARIANT = 0.85;
-const HUMAN_MAX_VARIANT = 1.15;
+const HUMAN_MIN_VARIANT = 1;
+const HUMAN_MAX_VARIANT = 1;
 
 const humanDimensionsCache = new Map();
 
@@ -5755,7 +6939,7 @@ function clampHumanVariant(variant) {
 // displayedMapWidth هو عرض الخريطة المعروض فعليًا بالبكسل
 // (mapWorldW * mapScale). لا حد أعلى أو أدنى بالبكسل على الحجم:
 // الشخص يكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
-// variant اختياري لاختلاف طبيعي ثابت لكل شخصية بين 85% و115%.
+// الحجم ثابت 9x18 لكل الأشخاص؛ variant توافقية فقط وتُثبّت عند 1.
 function getHumanDimensions(displayedMapWidth, variant) {
   const mapWidth = Number.isFinite(displayedMapWidth) && displayedMapWidth > 0
     ? displayedMapWidth : 0;
@@ -5806,14 +6990,20 @@ var HUMAN_MODEL_ASSETS={
  fallback:{path:'/models/citizen-male.glb?v=1',label:'النموذج الحالي الاحتياطي'}
 };
 var PEOPLE=[
- {name:'فيني',model:'mafia',tint:0x2a3a5f,start:'r8c0',speed:30,heightVariant:1},
- {name:'برونو كوستا',model:'guard',tint:0x1a1a22,start:'r4c1',speed:28,heightVariant:1.1},
- {name:'كلارا مينديز',model:'navy',tint:0xe8ecf2,start:'r2c1',speed:27,heightVariant:0.9},
- {name:'فيكتور الذئب',model:'guard',tint:0x3a4030,start:'r1c2',speed:29,heightVariant:1.05},
- {name:'روكو',model:'mafia',tint:0x4a1414,start:'r1c1',speed:31,heightVariant:1.1},
- {name:'فيفيان كروس',model:'navy',tint:0x6b1220,start:'r3c1',speed:27,heightVariant:0.95},
- {name:'الشيف',model:'fallback',tint:0xf2ead8,start:'r3c2',speed:26,heightVariant:1}
+ {name:'فيني',model:'mafia',tint:0x2a3a5f,category:'family',startGate:'family_home',speed:30,heightVariant:1},
+ {name:'برونو كوستا',model:'guard',tint:0x1a1a22,category:'mercenaries',startGate:'mercenaries',speed:28,heightVariant:1},
+ {name:'كلارا مينديز',model:'navy',tint:0xe8ecf2,category:'civilian',startGate:'hospital',speed:27,heightVariant:1},
+ {name:'فيكتور الذئب',model:'guard',tint:0x3a4030,category:'mercenaries',startGate:'range',speed:29,heightVariant:1},
+ {name:'روكو',model:'mafia',tint:0x4a1414,category:'bikers',startGate:'bikers',speed:31,heightVariant:1},
+ {name:'فيفيان كروس',model:'navy',tint:0x6b1220,category:'family',startGate:'palace',speed:27,heightVariant:1},
+ {name:'الشيف',model:'fallback',tint:0xf2ead8,category:'civilian',startGate:'bank',speed:26,heightVariant:1}
 ];
+var peopleGateSim=null;
+function peopleGateOpts(){
+ var locked=new Set();
+ if(player&&player.buildings)player.buildings.forEach(function(b){if(b.locked)locked.add(b.id)});
+ return {level:(player&&player.level)||1,lockedBuildingIds:locked};
+}
 var peopleState={ready:false,error:null,walkers:[]};
 window.__people3d=peopleState;
 function buildActors(){
@@ -5884,7 +7074,22 @@ async function initPeople3D(){
    +'<div class="meet3d" id="meetBubble" style="display:none">💬</div>';
   var nameEls=namesEl.querySelectorAll('.pname');
   var meetEl=el('meetBubble');
-  peopleState.collisionOk=peoplePathsClear();
+  peopleGateSim=new PeopleGateSim(roadNet,PEOPLE.map(function(d,i){return {id:'person_'+i,category:d.category,startGate:d.startGate,speed:d.speed,scheduleIndex:i}}),peopleGateOpts());
+  peopleState.collisionValidator=new PeopleCollisionValidator(roadNet,{
+   schedule:function(callback){
+    if(window.requestIdleCallback)requestIdleCallback(callback,{timeout:500});
+    else setTimeout(callback,0);
+   },
+   onUpdate:function(validator){
+    peopleState.gatesValid=validator.gatesValid;
+    peopleState.routesValid=validator.routesValid;
+    peopleState.collisionOk=validator.collisionOk;
+    peopleState.collisionValidation=validator.status;
+    peopleState.collisionValidationVersion=validator.version;
+    peopleState.collisionValidationError=validator.error;
+   }
+  });
+  peopleState.collisionValidator.start(roadNet);
   var walkers=PEOPLE.map(function(p,i){
    var asset=humanAssets[p.model]||fallbackAsset;
    var obj=skelMod.clone(asset.gltf.scene);
@@ -5905,15 +7110,16 @@ async function initPeople3D(){
    var mixer=new THREE.AnimationMixer(obj);
    var walk=mixer.clipAction(asset.walkClip);walk.play();
    var idle=mixer.clipAction(asset.idleClip);idle.enabled=true;idle.setEffectiveWeight(0);idle.play();
-   var startNode=p.start,nextOpts=WALK_ADJ[startNode];
-   var targetNode=nextOpts[Math.floor(Math.random()*nextOpts.length)];
-   return {def:p,obj:obj,pivot:pivot,group:group,asset:asset,modelH:asset.modelH,mixer:mixer,walk:walk,idle:idle,
-    from:startNode,to:targetNode,prev:null,t:Math.random()*0.55,
-    speedNow:p.speed*(0.82+Math.random()*0.36),phase:Math.random()*6.28,
-    x:WALK_NODES[startNode][0],y:WALK_NODES[startNode][1],pause:0,nameEl:nameEls[i]};
+   var agent=peopleGateSim.agents[i];
+   return {def:p,agent:agent,obj:obj,pivot:pivot,group:group,asset:asset,modelH:asset.modelH,mixer:mixer,walk:walk,idle:idle,
+    x:agent.pos[0],y:agent.pos[1],nameEl:nameEls[i]};
   });
   peopleState.walkers=walkers;peopleState.ready=true;peopleState.modelH=modelH;peopleState.getHumanDimensions=getHumanDimensions;peopleState.humanDimensions=function(variant){return getHumanDimensions(mapWorldW*mapScale,variant)};peopleState.box={min:box.min.toArray(),max:box.max.toArray()};
-  peopleState.positions=function(){return walkers.map(function(w){return {name:w.def.name,x:+w.x.toFixed(2),y:+w.y.toFixed(2),pause:false}}) };
+  peopleState.positions=function(){return walkers.map(function(w){return {name:w.def.name,x:+w.x.toFixed(2),y:+w.y.toFixed(2),state:w.agent.state,active:w.agent.active,currentGate:w.agent.currentGate,targetGate:w.agent.targetGate,category:w.agent.category,adult:w.agent.adult,weaponVisible:w.agent.weaponVisible}})};
+  peopleState.minCenterGapPx=function(){return peopleGateSim.currentMinCenterGapPx};
+  peopleState.currentMinCenterGapPx=peopleState.minCenterGapPx;
+  peopleState.minCenterGapEverPx=function(){return peopleGateSim.minCenterGapEverPx};
+  peopleState.activePeopleCount=function(){return peopleGateSim.activeCount()};
   var clock=new THREE.Clock();
   var meetCooldown=0,meetUntil=0;
   function vehicleNearPerson(w){
@@ -5940,8 +7146,8 @@ async function initPeople3D(){
     camera.left=0;camera.right=r.width;camera.top=0;camera.bottom=-r.height;camera.updateProjectionMatrix();
    }
    var paused=document.hidden||!!document.querySelector('.overlay.open');
-   /* مقياس بشري موحد من src/human-scale.js: ارتفاع الشخص 2.083% من
-      عرض الخريطة المعروض (24px على مرجع 1152px) وعرضه نصفه، بلا سقف
+   /* مقياس بشري موحد من src/human-scale.js: ارتفاع الشخص 18/1152 من
+      عرض الخريطة المعروض (18px على مرجع 1152px) وعرضه نصفه، بلا سقف
       بكسل ثابت، فيكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
       CITY_W=1 حاليًا، وضربها يحفظ الصيغة لو تغيرت منطقة المدينة. */
    var displayedMapWidth=mapWorldW*mapScale;
@@ -5953,62 +7159,42 @@ async function initPeople3D(){
    if(!paused&&meetCooldown<=0){
     for(var i=0;i<walkers.length&&!meeting;i++)for(var j=i+1;j<walkers.length;j++){
      var a=walkers[i],b=walkers[j];
+     if(!a.agent.active||!b.agent.active)continue;
      var dx=(a.x-b.x)/100*mapWorldW,dy=(a.y-b.y)/100*mapWorldH;
      if(dx*dx+dy*dy<38*38){meeting=[a,b];break}
     }
-    if(meeting){meetCooldown=9;meetUntil=performance.now()+2400;meeting[0].pauseUntil=meetUntil;meeting[1].pauseUntil=meetUntil;
-     meetEl.textContent='💬 '+meeting[0].def.name+' و'+meeting[1].def.name;
+    if(meeting&&peopleGateSim.startMeeting(meeting[0].agent.id,meeting[1].agent.id,2.4)){meetCooldown=9;meetUntil=performance.now()+2400;meetEl.textContent='💬 '+meeting[0].def.name+' و'+meeting[1].def.name;
      meetEl.dataset.x=(meeting[0].x+meeting[1].x)/2;meetEl.dataset.y=Math.min(meeting[0].y,meeting[1].y);
      meetEl.style.display='';}
    }
    if(meetEl.style.display!=='none'&&performance.now()>meetUntil)meetEl.style.display='none';
+   if(!paused){
+    peopleGateSim.setOpts(peopleGateOpts());
+    peopleGateSim.externalWaitIds=new Set(walkers.filter(function(w){return w.agent.active&&vehicleNearPerson(w)}).map(function(w){return w.agent.id}));
+    peopleGateSim.step(dt);
+   }
    walkers.forEach(function(w){
-    var moving=false;
-    var meetingPause=w.pauseUntil&&performance.now()<w.pauseUntil;
-    var vehiclePause=!paused&&vehicleNearPerson(w);
-    if((meetingPause||vehiclePause)&&!paused){w.walk.setEffectiveWeight(0);w.idle.setEffectiveWeight(1);w.mixerDt=dt;}
-    else if(!paused){
-      var from=WALK_NODES[w.from],to=WALK_NODES[w.to];
-      var segPx=Math.hypot((to[0]-from[0])/100*mapWorldW,(to[1]-from[1])/100*mapWorldH);
-      var speed=w.speedNow*(1+0.10*Math.sin(performance.now()/900+w.phase));
-      w.t+=dt*speed/Math.max(1,segPx);
-      while(w.t>=1){
-       w.t-=1;w.prev=w.from;w.from=w.to;
-       var opts=WALK_ADJ[w.from].filter(function(id){return id!==w.prev});
-       if(!opts.length)opts=WALK_ADJ[w.from];
-       w.to=opts[Math.floor(Math.random()*opts.length)];
-       w.speedNow=w.def.speed*(0.82+Math.random()*0.36);
-       from=WALK_NODES[w.from];to=WALK_NODES[w.to];
-       segPx=Math.hypot((to[0]-from[0])/100*mapWorldW,(to[1]-from[1])/100*mapWorldH);
-      }
-      w.x=from[0]+(to[0]-from[0])*w.t;
-      w.y=from[1]+(to[1]-from[1])*w.t;
-      var dirX=(to[0]-from[0])/100*mapWorldW,dirY=(to[1]-from[1])/100*mapWorldH;
-      w.dirX=dirX;w.dirY=dirY;
-      w.pivot.rotation.y=Math.atan2(dirX,-dirY);
-      moving=true;
-     w.walk.setEffectiveWeight(1);
-     w.idle.setEffectiveWeight(0);
-     /* إيقاع الخطوة مربوط بطول خطوة متناسب مع ارتفاع الشخص في العالم،
-        فلا انزلاق قدمين عند تغير السرعة أو مقياس الخريطة */
+    w.x=w.agent.pos[0];w.y=w.agent.pos[1];
+    w.moving=!paused&&!!w.agent.moving;
+    w.vehiclePause=peopleGateSim.externalWaitIds.has(w.agent.id);
+    var dirX=Math.cos(w.agent.heading),dirY=Math.sin(w.agent.heading);
+    w.dirX=dirX;w.dirY=dirY;
+    w.pivot.rotation.y=Math.atan2(dirX,-dirY);
+    if(w.moving){
+     w.walk.setEffectiveWeight(1);w.idle.setEffectiveWeight(0);
      var stridePx=Math.max(1,getHumanDimensions(mapWorldW,w.def.heightVariant).height*2.4);
-     var stepRate=speed/stridePx;
-     w.walk.timeScale=stepRate<0.55?0.55:(stepRate>1.7?1.7:stepRate);
-     w.mixerDt=dt;
+     w.walk.timeScale=w.def.speed/stridePx;
+    }else{
+     w.walk.setEffectiveWeight(0);w.idle.setEffectiveWeight(1);
     }
+    w.mixerDt=paused?0:dt;
     /* [map-camera] نفس تحويل الخريطة بالضبط: لا زوم مستقل للكانفس.
        إحداثيات عالم لا شاشة، وارتكاز Bottom Center عند القدمين:
        أصل النموذج عند الأرض والجسم يمتد لأعلى، والظل عند نقطة التلامس. */
     var dims=getHumanDimensions(displayedMapWidth,w.def.heightVariant);
     var sx=mapTX+(w.x/100)*mapWorldW*mapScale;
     var sy=mapTY+(w.y/100)*mapWorldH*mapScale;
-    /* إزاحة حارة جانبية صغيرة (أقل من عرض شخص) تمنع التكديس في نقطة
-       واحدة وتبقى داخل ممر المشي، وتتدرج مع الزوم ككل عناصر العالم */
-    if(w.lane===undefined)w.lane=(walkers.indexOf(w)%3-1)*0.55;
-    var lanePx=w.lane*dims.width;
-    var ldx=0,ldy=0;
-    if(w.dirX!==undefined){var dl=Math.hypot(w.dirX,w.dirY)||1;ldx=-w.dirY/dl*lanePx;ldy=w.dirX/dl*lanePx;}
-    sx+=ldx;sy+=ldy;
+    /* الحارة اليمنية ومسافة الأمان محسوبة داخل PeopleGateSim */
     /* Depth Sorting: الأقرب لأسفل الشاشة أمام الأبعد، داخل طبقة
        الأشخاص فقط؛ أزرار الواجهة والتسميات في طبقات أعلى دائمًا */
     /* Depth Sorting بين الشخصيات فقط: الأقرب لأسفل الخريطة أمام الأبعد.
@@ -6016,7 +7202,7 @@ async function initPeople3D(){
     w.group.position.set(sx,-sy,(w.y/100)*40-20);
     /* تكبير موحد على المحاور الثلاثة من ارتفاع Bounding Box الحقيقي */
     w.group.scale.setScalar(dims.height/w.modelH);
-    w.group.visible=sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
+    w.group.visible=!!w.agent.active&&sx>-60&&sx<r.width+60&&sy>-80&&sy<r.height+60;
     /* تقليل التحديث خارج الشاشة: لا AnimationMixer لشخص غير ظاهر */
     if(w.group.visible&&w.mixerDt){w.mixer.update(w.mixerDt);}
     w.mixerDt=0;
@@ -6904,9 +8090,9 @@ export default {
         const settlement = settleIncome(state, Math.floor(Date.now() / 1000));
         player.money += settlement.gain;
         player.state = state;
-        const generatedBefore = JSON.stringify((state.chapter || {}).generated_mission || null);
+        const generatedBefore = JSON.stringify(state.chapter || {});
         const view = pub(player);
-        const generatedChanged = JSON.stringify((state.chapter || {}).generated_mission || null) !== generatedBefore;
+        const generatedChanged = JSON.stringify(state.chapter || {}) !== generatedBefore;
         if (settlement.changed || generatedChanged) {
           const saved = await savePlayer(db, auth.token, player, player.version || 0);
           if (!saved) {
