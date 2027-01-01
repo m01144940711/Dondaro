@@ -108,7 +108,7 @@ test("v3.39 collectibles catalog: exact prices, unlocks, caps, costs and images"
     assert.equal(item.gem_price, gems, item.id);
     assert.deepEqual(item.upgrade_costs, costs, item.id);
     assert.equal(item.level_desc.length, max, item.id);
-    assert.equal(item.image, `/img/item-${item.id}-l1.webp?v=41`);
+    assert.equal(item.image, `/img/item-${item.id}-l1.webp?v=42`);
   }
   assert.equal(player.items.reduce((n, i) => n + i.max_level, 0), 54);
 });
@@ -135,7 +135,7 @@ test("v3.39 collectibles: unlock, cash/gems purchase, money-only upgrade, caps, 
   r = await call(env, "/api/upgrade-item", { method: "POST", token: a.token, body: { item: "heli" } });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.data.player.money, 80500);
-  assert.equal(r.data.player.items.find(i => i.id === "heli").image, "/img/item-heli-l2.webp?v=41");
+  assert.equal(r.data.player.items.find(i => i.id === "heli").image, "/img/item-heli-l2.webp?v=42");
 
   seed(env, a.token, { state: { items: ["watch"], item_levels: { watch: 5 } } });
   r = await call(env, "/api/upgrade-item", { method: "POST", token: a.token, body: { item: "watch" } });
@@ -162,7 +162,7 @@ test("v3.39 migration: ownership, legacy level and prestige preserved idempotent
   assert.equal(watch.level, 8);
   assert.equal(watch.display_level, "8/5");
   assert.equal(watch.legacy, true);
-  assert.equal(watch.image, "/img/item-watch-l5.webp?v=41");
+  assert.equal(watch.image, "/img/item-watch-l5.webp?v=42");
   assert.equal(st.data.money, 77777);
   assert.equal(st.data.prestige, 63);
   // old contribution: watch 1 + 7 upgrades, plane 3 + 9 upgrades = 20
@@ -207,12 +207,12 @@ test("v3.39 item level image route is whitelisted and bounded by cap", async () 
   const env = makeEnv();
   const webp = new Uint8Array([0x52,0x49,0x46,0x46,0,0,0,0,0x57,0x45,0x42,0x50]);
   await env.DONDARO_KV.put("img:item-watch-l5", webp);
-  let res = await worker.fetch(new Request("http://localhost/img/item-watch-l5.webp?v=41"), env);
+  let res = await worker.fetch(new Request("http://localhost/img/item-watch-l5.webp?v=42"), env);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("Content-Type"), "image/webp");
-  res = await worker.fetch(new Request("http://localhost/img/item-watch-l6.webp?v=41"), env);
+  res = await worker.fetch(new Request("http://localhost/img/item-watch-l6.webp?v=42"), env);
   assert.equal(res.status, 404);
-  res = await worker.fetch(new Request("http://localhost/img/item-plane-l10.webp?v=41"), env);
+  res = await worker.fetch(new Request("http://localhost/img/item-plane-l10.webp?v=42"), env);
   assert.equal(res.status, 404, "whitelisted but absent in fake KV");
 });
 

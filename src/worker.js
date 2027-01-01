@@ -294,7 +294,7 @@ function itemImageLevel(item, level) {
   return Math.max(1, Math.min(item.max_level, safeInteger(level, 1, 1, 10)));
 }
 function itemImagePath(item, level) {
-  return "/img/item-" + item.id + "-l" + itemImageLevel(item, level) + ".webp?v=41";
+  return "/img/item-" + item.id + "-l" + itemImageLevel(item, level) + ".webp?v=42";
 }
 function normalizeItemsState(s) {
   const rawItems = Array.isArray(s.items) ? s.items : [];
