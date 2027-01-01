@@ -89,20 +89,56 @@ const FUNCTIONAL_BUILDING_IDS = new Set([
 // محرك الأهلية المركزي الوحيد لمهام التطوير وAPI التطوير.
 // locked_until وحدها لا تكفي أبدًا: يلزم كتالوج + بلوغ unlock + فتح
 // فعلي + وظيفة منفذة + تطوير مفعّل + قابلية تنفيذ من API (ليس حدًا أقصى).
-function buildingDevelopmentEligibility(building, playerLevel, buildingLevel) {
-  if (!building || !BUILDINGS.some((b) => b.id === building.id))
-    return { eligible: false, reason: "not_in_catalog" };
-  const unlock = Number(building.unlock_level || building.locked_until || 1);
-  if (playerLevel < unlock) return { eligible: false, reason: "unlock_not_reached", unlock_level: unlock };
-  if (building.implemented !== true || !FUNCTIONAL_BUILDING_IDS.has(building.id))
-    return { eligible: false, reason: "not_implemented", unlock_level: unlock };
-  if (building.development_enabled !== true)
-    return { eligible: false, reason: "development_disabled", unlock_level: unlock };
-  const open = playerLevel >= unlock && building.implemented === true && building.development_enabled === true;
-  if (!open) return { eligible: false, reason: "not_open", unlock_level: unlock };
-  const max = building.max_level || 10;
-  if (Number(buildingLevel || 1) >= max)
-    return { eligible: false, reason: "max_level", unlock_level: unlock };
+function finiteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function safeInteger(value, fallback = 0, min = null, max = null) {
+  const n = finiteNumber(value);
+  if (n === null) return fallback;
+  let out = Math.floor(n);
+  if (min !== null) out = Math.max(min, out);
+  if (max !== null) out = Math.min(max, out);
+  return out;
+}
+function normalizePlayerLevel(value) {
+  return safeInteger(value, 1, 1, 60);
+}
+function resolveBuilding(input) {
+  const id = typeof input === "string" ? input
+    : input && typeof input === "object" ? input.id : null;
+  return typeof id === "string" ? BUILDINGS.find((b) => b.id === id) || null : null;
+}
+function buildingUnlockLevel(building) {
+  const b = resolveBuilding(building);
+  return b ? safeInteger(b.unlock_level ?? b.locked_until, 1, 1, 60) : 1;
+}
+function buildingMaxLevel(building) {
+  const b = resolveBuilding(building);
+  return b ? safeInteger(b.max_level, 10, 1, 60) : 10;
+}
+function normalizeBuildingLevel(value) {
+  // مستوى إرثي سليم فوق الحد الحالي لا يُخفَض صامتًا؛ التطوير الإضافي
+  // وحده ممنوع، والعرض والدخل يظلان على القيمة المحفوظة السليمة.
+  return safeInteger(value, 1, 1, null);
+}
+function buildingDevelopmentEligibility(buildingInput, playerLevelInput, buildingLevelInput) {
+  const building = resolveBuilding(buildingInput);
+  if (!building) return { eligible: false, reason: "not_in_catalog", unlock_level: 1, open: false };
+  const playerLevel = normalizePlayerLevel(playerLevelInput);
+  const buildingLevel = normalizeBuildingLevel(buildingLevelInput);
+  const unlock = buildingUnlockLevel(building);
+  const implemented = building.implemented === true && FUNCTIONAL_BUILDING_IDS.has(building.id);
+  const developmentEnabled = building.development_enabled === true;
+  const open = playerLevel >= unlock && implemented && developmentEnabled;
+  if (playerLevel < unlock)
+    return { eligible: false, reason: "unlock_not_reached", unlock_level: unlock, open: false };
+  if (!implemented)
+    return { eligible: false, reason: "not_implemented", unlock_level: unlock, open: false };
+  if (!developmentEnabled)
+    return { eligible: false, reason: "development_disabled", unlock_level: unlock, open: false };
+  if (!open) return { eligible: false, reason: "not_open", unlock_level: unlock, open: false };
+  if (buildingLevel >= buildingMaxLevel(building))
+    return { eligible: false, reason: "max_level", unlock_level: unlock, open: true };
   return { eligible: true, reason: "eligible", unlock_level: unlock, open: true };
 }
 function buildingMissionReady(building, playerLevel, buildingLevel) {
@@ -112,9 +148,21 @@ function buildingMissionReady(building, playerLevel, buildingLevel) {
 // مصدر الحقيقة الوحيد لعرض حالة كل مبنى في الخريطة والكارت والمهام.
 // locked تعني غير مفتوح فعليًا، سواء لم يبلغ اللاعب مستوى الفتح أو
 // بلغته وظيفة المبنى غير منفذة/تطويره غير مفعّل. بلوغ المستوى وحده
-// لا يجعل المبنى مفتوحًا ولا يعرض مستوى تطوير قديمًا كأنه مستوى حالي.
-function buildingState(building, playerLevel, buildingLevel) {
-  const unlock = Number(building.unlock_level || building.locked_until || 1);
+// لا يجعل المبنى مفتوحًا ولا يعرض مستوى الفتح كأنه مستوى تطوير.
+function buildingState(buildingInput, playerLevelInput, buildingLevelInput) {
+  const building = resolveBuilding(buildingInput);
+  const playerLevel = normalizePlayerLevel(playerLevelInput);
+  const buildingLevel = normalizeBuildingLevel(buildingLevelInput);
+  if (!building) {
+    return {
+      status: "locked_unimplemented", reason: "المبنى غير معروف أو غير منفذ وظيفيًا",
+      unlock_level: 1, level_reached: false, implemented: false,
+      development_enabled: false, open: false, locked: true, future: true,
+      development_eligible: false, mission_ready: false,
+      mission_eligibility: "not_in_catalog", display_level: null,
+    };
+  }
+  const unlock = buildingUnlockLevel(building);
   const levelReached = playerLevel >= unlock;
   const implemented = building.implemented === true && FUNCTIONAL_BUILDING_IDS.has(building.id);
   const developmentEnabled = building.development_enabled === true;
@@ -133,11 +181,11 @@ function buildingState(building, playerLevel, buildingLevel) {
   return {
     status, reason, unlock_level: unlock, level_reached: levelReached,
     implemented, development_enabled: developmentEnabled,
-    open, locked: !open, future: !!building.locked_until,
+    open, locked: !open, future: !implemented,
     development_eligible: eligibility.eligible,
     mission_ready: eligibility.eligible,
     mission_eligibility: eligibility.reason,
-    display_level: open ? Number(buildingLevel || 1) : unlock,
+    display_level: open ? buildingLevel : null,
   };
 }
 
@@ -272,20 +320,21 @@ const SKILL_TREES = {
 };
 const SKILL_MAX_RANK = 5;
 function skillRecord(s, charId) {
-  s.char_skills = s.char_skills || {};
-  const rec = s.char_skills[charId] || {};
+  s.char_skills = s.char_skills && typeof s.char_skills === "object" ? s.char_skills : {};
+  const rec = s.char_skills[charId] && typeof s.char_skills[charId] === "object"
+    ? s.char_skills[charId] : {};
   return { branch: [0,1].includes(rec.branch) ? rec.branch : null,
-           rank: Math.max(0, Math.min(SKILL_MAX_RANK, Math.floor(rec.rank || 0))) };
+           rank: safeInteger(rec.rank, 0, 0, SKILL_MAX_RANK) };
 }
 function skillMaxRankForBuilding(buildingLevel) {
-  return Math.min(SKILL_MAX_RANK, Math.floor(((buildingLevel || 1) + 1) / 2));
+  return Math.min(SKILL_MAX_RANK, Math.floor((normalizeBuildingLevel(buildingLevel) + 1) / 2));
 }
 function skillRequiredBuildingLevel(rank) { return 1 + (rank - 1) * 2; }
 function skillCost(rank) { return 800 * rank; }
 function skillView(s, ch) {
   const buildingId = CHARACTER_BUILDINGS[ch.id] || "training";
   const building = BUILDINGS.find((b) => b.id === buildingId);
-  const buildingLevel = (s.buildings || {})[buildingId] || 1;
+  const buildingLevel = normalizeBuildingLevel((s.buildings || {})[buildingId]);
   const rec = skillRecord(s, ch.id);
   const nextRank = rec.rank + 1;
   return {
@@ -301,12 +350,17 @@ function skillView(s, ch) {
     options: (SKILL_TREES[ch.id] || []).map(([name, effect, desc], i) => ({ branch: i, name, effect, desc })),
   };
 }
-function clampPower(v) { return Math.max(0, Math.min(100, Math.round(v || 0))); }
+function clampPower(v) {
+  const n = finiteNumber(v);
+  return n === null ? 0 : Math.max(0, Math.min(100, Math.round(n)));
+}
 function powerForState(s) {
-  if (typeof s.power === "number" && Number.isFinite(s.power)) return clampPower(s.power);
+  if (finiteNumber(s.power) !== null) return clampPower(s.power);
   let power = 10;
-  for (const lvl of Object.values(s.char_levels || {})) power += Math.max(0, (lvl || 1) - 1) * 2;
-  for (const rec of Object.values(s.char_skills || {})) power += Math.max(0, rec.rank || 0) * 2;
+  for (const lvl of Object.values(s.char_levels || {}))
+    power += Math.max(0, safeInteger(lvl, 1, 1, 10) - 1) * 2;
+  for (const rec of Object.values(s.char_skills || {}))
+    power += safeInteger(rec && rec.rank, 0, 0, SKILL_MAX_RANK) * 2;
   return clampPower(power);
 }
 function decisionPowerDelta(eff) {
@@ -740,7 +794,9 @@ function challengeFor(s, prestige, nowSec) {
   };
 }
 function clampPrestige(v) {
-  return Math.max(PRESTIGE_MIN, Math.min(PRESTIGE_MAX, v));
+  const n = finiteNumber(v);
+  return n === null ? PRESTIGE_MIN
+    : Math.max(PRESTIGE_MIN, Math.min(PRESTIGE_MAX, Math.floor(n)));
 }
 
 // تقديم على وظيفة بقبول/رفض: كل فترة متقدم جديد لكل دور، بكارت فيه
@@ -916,33 +972,35 @@ const BUILDING_MISSION_META = {
   station:{importance:48,char:"فيني",impact:{prestige:6,power:5,loyalty:4,heat:5,income:8},linked:"تأمين شحنة محطة القطار"},
 };
 function missionContext(s, ctx) {
-  ctx = ctx || {};
-  const level = Math.max(1, ctx.level || levelFromXp(s.xp || 0));
+  ctx = ctx && typeof ctx === "object" ? ctx : {};
+  const xp = finiteNumber(s.xp);
+  const level = normalizePlayerLevel(ctx.level ?? (xp === null ? 1 : levelFromXp(Math.max(0, xp))));
   return {
     level,
     prestige: clampPrestige(ctx.prestige == null ? 50 : ctx.prestige),
     power: clampPower(ctx.power == null ? powerForState(s) : ctx.power),
-    loyalty: Math.max(0, Math.min(100, ctx.loyalty == null ? (s.loyalty == null ? 50 : s.loyalty) : ctx.loyalty)),
-    heat: Math.max(0, Math.min(100, ctx.heat || 0)),
-    money: Math.max(0, ctx.money || 0),
+    loyalty: safeInteger(ctx.loyalty ?? s.loyalty, 50, 0, 100),
+    heat: safeInteger(ctx.heat, 0, 0, 100),
+    money: safeInteger(ctx.money, 0, 0, null),
     income: incomeRatePerHour(s),
   };
 }
 function buildingMissionCandidates(s, ctx, sim) {
   const c = missionContext(s, ctx);
-  const levels = sim && sim.levels ? sim.levels : (s.buildings || {});
-  const counts = sim && sim.counts ? sim.counts : ((s.chapter || {}).building_mission_counts || {});
-  const last = sim && sim.last ? sim.last : ((s.chapter || {}).building_mission_last || {});
-  const seq = sim && sim.seq != null ? sim.seq : (((s.chapter || {}).generated_seq || 0) + 1);
-  const rotationIndex = sim && sim.rotation_index != null ? sim.rotation_index
-    : ((s.chapter || {}).building_mission_rotation_index || 0);
-  const eligible = BUILDINGS.filter((b) => {
-    const lvl = levels[b.id] || 1;
-    return buildingMissionReady(b, c.level, lvl) && BUILDING_MISSION_META[b.id];
-  });
+  const rawLevels = sim && sim.levels ? sim.levels : (s.buildings || {});
+  const levels = Object.fromEntries(BUILDINGS.map((b) => [b.id, normalizeBuildingLevel(rawLevels[b.id])]));
+  const rawCounts = sim && sim.counts ? sim.counts : ((s.chapter || {}).building_mission_counts || {});
+  const rawLast = sim && sim.last ? sim.last : ((s.chapter || {}).building_mission_last || {});
+  const counts = Object.fromEntries(BUILDINGS.map((b) => [b.id, safeInteger(rawCounts[b.id], 0, 0, null)]));
+  const last = Object.fromEntries(BUILDINGS.map((b) => [b.id, safeInteger(rawLast[b.id], 0, 0, null)]));
+  const seq = safeInteger(sim && sim.seq != null ? sim.seq : ((s.chapter || {}).generated_seq || 0) + 1, 1, 1, null);
+  const rotationIndex = safeInteger(sim && sim.rotation_index != null ? sim.rotation_index
+    : (s.chapter || {}).building_mission_rotation_index, 0, 0, null) % BUILDINGS.length;
+  const eligible = BUILDINGS.filter((b) =>
+    buildingMissionReady(b, c.level, levels[b.id]) && BUILDING_MISSION_META[b.id]);
   if (!eligible.length) return [];
-  const avg = eligible.reduce((n,b)=>n+(levels[b.id]||1),0) / eligible.length;
-  const maxLvl = Math.max(...eligible.map((b)=>levels[b.id]||1));
+  const avg = eligible.reduce((n,b)=>n+levels[b.id],0) / eligible.length;
+  const maxLvl = Math.max(...eligible.map((b)=>levels[b.id]));
   const needs = {
     prestige: (100 - c.prestige) / 90,
     power: (100 - c.power) / 90,
@@ -952,18 +1010,18 @@ function buildingMissionCandidates(s, ctx, sim) {
   };
   return eligible.map((b) => {
     const meta = BUILDING_MISSION_META[b.id];
-    const lvl = levels[b.id] || 1;
+    const lvl = levels[b.id];
     const impactRaw = meta.impact.prestige*needs.prestige + meta.impact.power*needs.power +
       meta.impact.loyalty*needs.loyalty + meta.impact.heat*needs.heat + meta.impact.income*needs.income;
     const decisionImpact = Math.round(impactRaw * 4 * 10) / 10;
     const weakest = Math.round(((maxLvl - lvl) * 9 + Math.max(0, avg - lvl) * 7) * 10) / 10;
     const catalogIndex = BUILDINGS.findIndex((x) => x.id === b.id);
     const rotationDistance = (catalogIndex - rotationIndex + BUILDINGS.length) % BUILDINGS.length;
-    const age = Math.max(0, seq - (last[b.id] || 0));
-    const rotation = Math.min(90, age * 7) + ((counts[b.id] || 0) === 0 ? 35 : 0);
+    const age = Math.max(0, seq - last[b.id]);
+    const rotation = Math.min(90, age * 7) + (counts[b.id] === 0 ? 35 : 0);
     const levelFit = b.locked_until && c.level - b.locked_until <= 2 ? 18 : 0;
     const total = Math.round((meta.importance + decisionImpact + weakest + rotation + levelFit) * 10) / 10;
-    return { building:b, meta, level:lvl, target:lvl+1, age, counts:counts[b.id]||0,
+    return { building:b, meta, level:lvl, target:lvl+1, age, counts:counts[b.id],
       catalog_index:catalogIndex, rotation_distance:rotationDistance,
       ranking:{ importance:meta.importance, decision_impact:decisionImpact, weakest, rotation,
         rotation_index:rotationIndex, rotation_distance:rotationDistance,
@@ -978,135 +1036,300 @@ function chooseBuildingMission(s, ctx, sim) {
   // لا عشوائية، والمبنى الجديد غير الأضعف لا يسرق الدور.
   return candidates[0];
 }
-function generatedMissionReward(building, target) {
-  const meta = BUILDING_MISSION_META[building.id] || { importance: 50 };
+function generatedMissionReward(buildingInput, targetInput) {
+  const building = resolveBuilding(buildingInput);
+  const meta = building ? BUILDING_MISSION_META[building.id] || { importance: 50 } : { importance: 50 };
+  const target = safeInteger(targetInput, 2, 2, building ? buildingMaxLevel(building) : 10);
   return {
     money: Math.round((1200 + meta.importance * 35 + target * 650) / 100) * 100,
     gems: Math.max(4, Math.round(meta.importance / 8) + target),
     prestige: target % 3 === 0 ? 3 : 2,
   };
 }
-function linkedMissionProgress(s, stored) {
-  const counter = stored.counter || "char_missions_total";
-  const current = counter === "dispatch_claims" ? ((s.counters || {}).dispatch_claims || 0)
-    : counter === "scenario_total" ? (s.scenario || 0)
-    : ((s.counters || {}).char_missions_total || 0);
-  return Math.max(0, Math.min(1, current - (stored.baseline || 0)));
+const LINKED_COUNTERS = new Set(["dispatch_claims", "char_missions_total", "scenario_total"]);
+function linkedCounterValue(s, counter) {
+  if (counter === "dispatch_claims") return safeInteger((s.counters || {}).dispatch_claims, 0, 0, null);
+  if (counter === "scenario_total") return safeInteger(s.scenario, 0, 0, null);
+  return safeInteger((s.counters || {}).char_missions_total, 0, 0, null);
 }
-function linkedMissionReward(building, level) {
-  const meta = BUILDING_MISSION_META[building.id] || { importance: 50 };
+function linkedMissionProgress(s, stored) {
+  if (!stored || !LINKED_COUNTERS.has(stored.counter)) return 0;
+  const baseline = safeInteger(stored.baseline, -1, null, null);
+  if (baseline < 0) return 0;
+  // baseline أكبر من العداد الحالي لا يكمل المهمة تلقائيًا ولا يحذفها.
+  return Math.max(0, Math.min(1, linkedCounterValue(s, stored.counter) - baseline));
+}
+function linkedMissionReward(buildingInput, levelInput) {
+  const building = resolveBuilding(buildingInput);
+  const meta = building ? BUILDING_MISSION_META[building.id] || { importance: 50 } : { importance: 50 };
+  const level = safeInteger(levelInput, 1, 1, building ? buildingMaxLevel(building) : 10);
   return { money: Math.round((900 + meta.importance * 25 + level * 350) / 100) * 100,
     gems: Math.max(3, Math.round(meta.importance / 10)), prestige: 2 };
 }
-function queuePendingMissionReward(s, pending) {
-  s.chapter = s.chapter || {};
-  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
-    ? s.chapter.pending_mission_rewards : [];
-  if (!s.chapter.pending_mission_rewards.some((x) => x.id === pending.id)) {
-    s.chapter.pending_mission_rewards.push(pending);
+function isPlainObject(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function quarantineChapterItem(s, key, item, reason) {
+  s.chapter = isPlainObject(s.chapter) ? s.chapter : {};
+  const list = Array.isArray(s.chapter.quarantined_mission_data)
+    ? s.chapter.quarantined_mission_data : [];
+  let fingerprint;
+  try { fingerprint = JSON.stringify([key, reason, item]); } catch { fingerprint = key + ":" + reason; }
+  if (!list.some((x) => x && x.fingerprint === fingerprint)) {
+    list.push({ key, reason, fingerprint, item: item === undefined ? null : item });
   }
+  s.chapter.quarantined_mission_data = list;
+}
+function canonicalPendingMissionReward(raw) {
+  if (!isPlainObject(raw)) return { ok: false, reason: "pending_not_object" };
+  const kind = raw.kind;
+  if (kind !== "generated" && kind !== "linked") return { ok: false, reason: "pending_kind" };
+  const building = resolveBuilding(raw.building);
+  // مكافأة قديمة مستحقة قد تخص مبنى صار غير منفذ في الكتالوج الحالي؛
+  // المصدر الرسمي وإعادة الحساب يكفيان لحفظها، ولا تُفتح بها مهمة جديدة.
+  if (!building || !BUILDING_MISSION_META[building.id])
+    return { ok: false, reason: "pending_building" };
+  if (!Number.isInteger(raw.seq) || raw.seq < 1) return { ok: false, reason: "pending_seq" };
+  const seq = raw.seq;
+  const max = buildingMaxLevel(building);
+  if (!Number.isInteger(raw.target)) return { ok: false, reason: "pending_target" };
+  const target = raw.target;
+  if (kind === "generated" && (target < 2 || target > max))
+    return { ok: false, reason: "pending_target_range" };
+  if (kind === "linked" && (target < 1 || target > max))
+    return { ok: false, reason: "pending_target_range" };
+  const sourceId = kind === "generated"
+    ? "gen-" + seq + "-" + building.id + "-" + target
+    : "linked-" + seq + "-" + building.id;
+  const pendingId = "pending-" + sourceId;
+  if (raw.source_id !== undefined && raw.source_id !== null && raw.source_id !== "" &&
+      raw.source_id !== sourceId)
+    return { ok: false, reason: "pending_source_mismatch" };
+  if (raw.id !== undefined && raw.id !== null && raw.id !== "" &&
+      raw.id !== pendingId && raw.id !== sourceId)
+    return { ok: false, reason: "pending_id_mismatch" };
+  if (!raw.source_id && !raw.id) return { ok: false, reason: "pending_identity_missing" };
+  return {
+    ok: true,
+    pending: {
+      id: pendingId,
+      source_id: sourceId,
+      kind,
+      seq,
+      building: building.id,
+      target,
+      title: kind === "generated"
+        ? "مكافأة مستحقة عن تطوير " + building.name + " لمستوى " + target
+        : "مكافأة مستحقة عن مهمة مرتبطة بـ" + building.name,
+      // لا نثق في مكافأة مخزنة: إعادة الحساب من المصدر الرسمي فقط.
+      reward: kind === "generated"
+        ? generatedMissionReward(building, target)
+        : linkedMissionReward(building, target),
+    },
+  };
+}
+function sanitizePendingMissionRewards(s) {
+  s.chapter = isPlainObject(s.chapter) ? s.chapter : {};
+  const rawList = Array.isArray(s.chapter.pending_mission_rewards)
+    ? s.chapter.pending_mission_rewards : [];
+  const out = [];
+  const seenIds = new Set();
+  const seenSources = new Set();
+  for (const raw of rawList) {
+    const checked = canonicalPendingMissionReward(raw);
+    if (!checked.ok) {
+      quarantineChapterItem(s, "pending_mission_rewards", raw, checked.reason);
+      continue;
+    }
+    const pending = checked.pending;
+    if (seenIds.has(pending.id) || seenSources.has(pending.source_id)) {
+      quarantineChapterItem(s, "pending_mission_rewards", raw, "pending_duplicate_source");
+      continue;
+    }
+    seenIds.add(pending.id);
+    seenSources.add(pending.source_id);
+    out.push(pending);
+  }
+  s.chapter.pending_mission_rewards = out;
+  return out;
+}
+function queuePendingMissionReward(s, pendingInput) {
+  sanitizePendingMissionRewards(s);
+  const checked = canonicalPendingMissionReward(pendingInput);
+  if (!checked.ok) {
+    quarantineChapterItem(s, "pending_mission_rewards", pendingInput, checked.reason);
+    return false;
+  }
+  const pending = checked.pending;
+  if (s.chapter.pending_mission_rewards.some((x) =>
+      x.id === pending.id || x.source_id === pending.source_id)) return false;
+  s.chapter.pending_mission_rewards.push(pending);
+  return true;
 }
 function recordBuildingMissionCompletion(s, buildingId, seq, target) {
-  s.chapter = s.chapter || {};
-  s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
-  s.chapter.building_mission_last = s.chapter.building_mission_last || {};
-  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
-  if (!Number.isInteger(s.chapter.building_mission_rotation_index))
-    s.chapter.building_mission_rotation_index = 0;
-  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
-  s.chapter.building_mission_counts[buildingId] = (s.chapter.building_mission_counts[buildingId] || 0) + 1;
-  s.chapter.building_mission_last[buildingId] = seq || 0;
-  const rec = s.chapter.building_mission_records[buildingId] ||
-    { count:0, last_seq:0, last_target:null, completed:0 };
-  rec.count = (rec.count || 0) + 1;
-  rec.completed = (rec.completed || 0) + 1;
-  rec.last_seq = seq || 0;
-  rec.last_target = target || null;
-  s.chapter.building_mission_records[buildingId] = rec;
-  const idx = BUILDINGS.findIndex((b) => b.id === buildingId);
+  const building = resolveBuilding(buildingId);
+  if (!building) return false;
+  s.chapter = isPlainObject(s.chapter) ? s.chapter : {};
+  s.chapter.building_mission_counts = isPlainObject(s.chapter.building_mission_counts)
+    ? s.chapter.building_mission_counts : {};
+  s.chapter.building_mission_last = isPlainObject(s.chapter.building_mission_last)
+    ? s.chapter.building_mission_last : {};
+  s.chapter.building_mission_records = isPlainObject(s.chapter.building_mission_records)
+    ? s.chapter.building_mission_records : {};
+  s.chapter.building_mission_rotation_index =
+    safeInteger(s.chapter.building_mission_rotation_index, 0, 0, null) % BUILDINGS.length;
+  const safeSeq = safeInteger(seq, 0, 0, null);
+  const safeTarget = Number.isInteger(target) ? target : null;
+  s.chapter.building_mission_counts[building.id] =
+    safeInteger(s.chapter.building_mission_counts[building.id], 0, 0, null) + 1;
+  s.chapter.building_mission_last[building.id] = safeSeq;
+  const old = isPlainObject(s.chapter.building_mission_records[building.id])
+    ? s.chapter.building_mission_records[building.id] : {};
+  s.chapter.building_mission_records[building.id] = {
+    count: safeInteger(old.count, 0, 0, null) + 1,
+    completed: safeInteger(old.completed, 0, 0, null) + 1,
+    last_seq: safeSeq,
+    last_target: safeTarget,
+  };
+  const idx = BUILDINGS.findIndex((b) => b.id === building.id);
   if (idx >= 0) s.chapter.building_mission_rotation_index = (idx + 1) % BUILDINGS.length;
+  return true;
+}
+function linkedMissionContinuable(s, stored, ctx) {
+  if (!isPlainObject(stored)) return { ok: false, reason: "linked_not_object" };
+  const building = resolveBuilding(stored.building);
+  if (!building || !BUILDING_MISSION_META[building.id])
+    return { ok: false, reason: "linked_building" };
+  if (building.implemented !== true || !FUNCTIONAL_BUILDING_IDS.has(building.id))
+    return { ok: false, reason: "linked_unimplemented", building };
+  const playerLevel = missionContext(s, ctx).level;
+  if (playerLevel < buildingUnlockLevel(building))
+    return { ok: false, reason: "linked_unlock_not_reached", building };
+  if (!Number.isInteger(stored.seq) || stored.seq < 1)
+    return { ok: false, reason: "linked_seq", building };
+  if (!Number.isInteger(stored.level) || stored.level < 1 ||
+      stored.level > buildingMaxLevel(building))
+    return { ok: false, reason: "linked_level", building };
+  if (!LINKED_COUNTERS.has(stored.counter))
+    return { ok: false, reason: "linked_counter", building };
+  if (!Number.isInteger(stored.baseline) || stored.baseline < 0)
+    return { ok: false, reason: "linked_baseline", building };
+  const currentBuildingLevel = normalizeBuildingLevel((s.buildings || {})[building.id]);
+  if (currentBuildingLevel < stored.level)
+    return { ok: false, reason: "linked_building_level_regressed", building };
+  // لا نشترط buildingLevel < max: مهمة فُتحت قبل الحد الأقصى تستمر
+  // وتُكمل وتُصرف مرة واحدة حتى لو وصل المبنى للحد بعد فتحها.
+  return {
+    ok: true,
+    building,
+    mission: {
+      seq: stored.seq,
+      building: building.id,
+      level: stored.level,
+      counter: stored.counter,
+      baseline: stored.baseline,
+    },
+  };
 }
 function sanitizeStoredBuildingMissions(s, ctx) {
   const c = missionContext(s, ctx);
-  s.chapter = s.chapter || {};
-  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
-    ? s.chapter.pending_mission_rewards.filter((x) => x && x.id && x.reward) : [];
+  s.chapter = isPlainObject(s.chapter) ? s.chapter : {};
+  sanitizePendingMissionRewards(s);
   // ترحيل حفظ قديم idempotent بإصدار صريح: مرة واحدة فقط، بلا تصفير
   // claimed أو مستويات أو XP أو عملات، والمكافأة المستحقة مرة واحدة.
-  const migrationVersion = Number(s.chapter.building_missions_migration_version || 0);
-  if (migrationVersion < 1) {
-    const seenPending = new Set();
-    s.chapter.pending_mission_rewards = s.chapter.pending_mission_rewards.filter((x) => {
-      if (seenPending.has(x.id)) return false;
-      seenPending.add(x.id); return true;
-    });
-    s.chapter.building_mission_records = s.chapter.building_mission_records || {};
-    for (const b of BUILDINGS) {
-      const rec = s.chapter.building_mission_records[b.id] || {};
-      s.chapter.building_mission_records[b.id] = {
-        count: Math.max(0, Math.floor(rec.count || ((s.chapter.building_mission_counts || {})[b.id] || 0))),
-        last_seq: Math.max(0, Math.floor(rec.last_seq || ((s.chapter.building_mission_last || {})[b.id] || 0))),
-        last_target: rec.last_target || null,
-        completed: Math.max(0, Math.floor(rec.completed || 0)),
-      };
-    }
-    if (!Number.isInteger(s.chapter.building_mission_rotation_index))
-      s.chapter.building_mission_rotation_index = 0;
-    s.chapter.building_missions_migration_version = 1;
-  }
-  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
+  const migrationVersion = safeInteger(s.chapter.building_missions_migration_version, 0, 0, null);
+  if (migrationVersion < 1) s.chapter.building_missions_migration_version = 1;
+
+  s.chapter.building_mission_counts = isPlainObject(s.chapter.building_mission_counts)
+    ? s.chapter.building_mission_counts : {};
+  s.chapter.building_mission_last = isPlainObject(s.chapter.building_mission_last)
+    ? s.chapter.building_mission_last : {};
+  s.chapter.building_mission_records = isPlainObject(s.chapter.building_mission_records)
+    ? s.chapter.building_mission_records : {};
   for (const b of BUILDINGS) {
-    if (!s.chapter.building_mission_records[b.id])
-      s.chapter.building_mission_records[b.id] = { count:0, last_seq:0, last_target:null, completed:0 };
+    const count = safeInteger(s.chapter.building_mission_counts[b.id], 0, 0, null);
+    const last = safeInteger(s.chapter.building_mission_last[b.id], 0, 0, null);
+    s.chapter.building_mission_counts[b.id] = count;
+    s.chapter.building_mission_last[b.id] = last;
+    const rec = isPlainObject(s.chapter.building_mission_records[b.id])
+      ? s.chapter.building_mission_records[b.id] : {};
+    s.chapter.building_mission_records[b.id] = {
+      count: Math.max(count, safeInteger(rec.count, 0, 0, null)),
+      last_seq: Math.max(last, safeInteger(rec.last_seq, 0, 0, null)),
+      last_target: Number.isInteger(rec.last_target) ? rec.last_target : null,
+      completed: safeInteger(rec.completed, 0, 0, null),
+    };
   }
+  s.chapter.building_mission_rotation_index =
+    safeInteger(s.chapter.building_mission_rotation_index, 0, 0, null) % BUILDINGS.length;
+  s.chapter.generated_seq = safeInteger(s.chapter.generated_seq, 0, 0, null);
 
   const generated = s.chapter.generated_mission;
-  if (generated) {
-    const b = BUILDINGS.find((x) => x.id === generated.building);
-    const target = Math.floor(generated.target || 0);
-    const buildingLevel = b ? ((s.buildings || {})[b.id] || 1) : 1;
-    const valid = b && buildingMissionReady(b, c.level, Math.min(buildingLevel, target - 1)) && BUILDING_MISSION_META[b.id] &&
-      target >= 2 && target <= (b.max_level || 10) &&
-      (target <= buildingLevel || target === buildingLevel + 1);
-    if (!valid) {
-      if (b && target >= 2 && target <= buildingLevel) {
-        queuePendingMissionReward(s, {
-          id: "pending-gen-" + (generated.seq || 0) + "-" + b.id + "-" + target,
-          source_id: "gen-" + (generated.seq || 0) + "-" + b.id + "-" + target,
-          kind: "generated", seq: generated.seq || 0, building: b.id, target,
-          title: "مكافأة مستحقة عن تطوير " + b.name + " لمستوى " + target,
-          reward: generatedMissionReward(b, target),
-        });
-      }
+  if (generated !== null && generated !== undefined) {
+    const b = isPlainObject(generated) ? resolveBuilding(generated.building) : null;
+    const seqOk = isPlainObject(generated) && Number.isInteger(generated.seq) && generated.seq >= 1;
+    const targetOk = isPlainObject(generated) && Number.isInteger(generated.target) &&
+      generated.target >= 2 && b && generated.target <= buildingMaxLevel(b);
+    const buildingLevel = b ? normalizeBuildingLevel((s.buildings || {})[b.id]) : 1;
+    const sourceOk = !!(b && seqOk && targetOk && BUILDING_MISSION_META[b.id]);
+    const completed = sourceOk && generated.target <= buildingLevel;
+    const eligibleNow = sourceOk && b.implemented === true &&
+      FUNCTIONAL_BUILDING_IDS.has(b.id) && c.level >= buildingUnlockLevel(b);
+    const continuable = eligibleNow &&
+      (completed || (generated.target === buildingLevel + 1 &&
+        buildingMissionReady(b, c.level, buildingLevel)));
+    if (completed && !eligibleNow) {
+      // إنجاز قديم لمبنى لم يعد مؤهلًا: مكافأة معلقة محفوظة، لا حذف.
+      queuePendingMissionReward(s, {
+        id: "pending-gen-" + generated.seq + "-" + b.id + "-" + generated.target,
+        source_id: "gen-" + generated.seq + "-" + b.id + "-" + generated.target,
+        kind: "generated", seq: generated.seq, building: b.id, target: generated.target,
+      });
+      s.chapter.generated_mission = null;
+    } else if (continuable) {
+      s.chapter.generated_mission = {
+        seq: generated.seq, building: b.id, target: generated.target,
+      };
+    } else {
+      quarantineChapterItem(s, "generated_mission", generated, "generated_not_continuable");
       s.chapter.generated_mission = null;
     }
   }
 
   const linked = s.chapter.linked_mission;
-  if (linked) {
-    const b = BUILDINGS.find((x) => x.id === linked.building);
-    const valid = b && buildingMissionReady(b, c.level, (s.buildings || {})[b.id] || 1) && BUILDING_MISSION_META[b.id];
-    if (!valid) {
-      if (b && linkedMissionProgress(s, linked) >= 1) {
+  if (linked !== null && linked !== undefined) {
+    const checked = linkedMissionContinuable(s, linked, ctx);
+    if (checked.ok) {
+      s.chapter.linked_mission = checked.mission;
+    } else {
+      const b = checked.building || (isPlainObject(linked) ? resolveBuilding(linked.building) : null);
+      const sourceProvable = !!(b && BUILDING_MISSION_META[b.id] &&
+        Number.isInteger(linked.seq) && linked.seq >= 1 &&
+        Number.isInteger(linked.level) && linked.level >= 1 &&
+        linked.level <= buildingMaxLevel(b) &&
+        LINKED_COUNTERS.has(linked.counter) &&
+        Number.isInteger(linked.baseline) && linked.baseline >= 0 &&
+        linkedMissionProgress(s, linked) >= 1);
+      if (sourceProvable) {
         queuePendingMissionReward(s, {
-          id: "pending-linked-" + (linked.seq || 0) + "-" + b.id,
-          source_id: "linked-" + (linked.seq || 0) + "-" + b.id,
-          kind: "linked", seq: linked.seq || 0, building: b.id,
-          target: Math.max(1, Math.floor(linked.level || 1)),
-          title: "مكافأة مستحقة عن مهمة مرتبطة بـ" + b.name,
-          reward: linkedMissionReward(b, Math.max(1, Math.floor(linked.level || 1))),
+          id: "pending-linked-" + linked.seq + "-" + b.id,
+          source_id: "linked-" + linked.seq + "-" + b.id,
+          kind: "linked", seq: linked.seq, building: b.id, target: linked.level,
         });
+      } else {
+        quarantineChapterItem(s, "linked_mission", linked, checked.reason);
       }
       s.chapter.linked_mission = null;
     }
   }
 }
 function pendingMissionRewardView(s) {
-  const pending = ((s.chapter || {}).pending_mission_rewards || [])[0];
+  sanitizePendingMissionRewards(s);
+  const pending = s.chapter.pending_mission_rewards[0];
   if (!pending) return null;
   return {
-    id: pending.id, generated: true, pending_reward: true, seq: pending.seq || 0,
-    chapter: 3, stage: pending.seq || 1, difficulty: "سهلة", type: "reward",
+    id: pending.id, source_id: pending.source_id, generated: true, pending_reward: true,
+    seq: pending.seq, chapter: 3, stage: pending.seq, difficulty: "سهلة", type: "reward",
     target: 1, building: pending.building, char: "فيفيان كروس",
     title: pending.title, desc: "المكافأة مستحقة ومحفوظة، واستلامها لا يحتاج الذهاب لمبنى مقفول.",
     reward: pending.reward, progress: 1, done: true, claimed: false, locked: false,
@@ -1114,11 +1337,16 @@ function pendingMissionRewardView(s) {
   };
 }
 function generatedMissionView(s, ctx, stored) {
-  const seq = stored && stored.seq ? stored.seq : (((s.chapter || {}).generated_seq || 0) + 1);
+  sanitizeStoredBuildingMissions(s, ctx);
+  const activeStored = isPlainObject(s.chapter.generated_mission)
+    ? s.chapter.generated_mission : null;
+  const seq = activeStored ? activeStored.seq
+    : safeInteger((s.chapter || {}).generated_seq, 0, 0, null) + 1;
   let choice = null;
-  if (stored && stored.building) {
-    choice = buildingMissionCandidates(s, ctx).find((x)=>x.building.id===stored.building) || null;
-    if (choice && stored.target) { choice = {...choice, target:stored.target}; }
+  if (activeStored) {
+    choice = buildingMissionCandidates(s, ctx)
+      .find((x) => x.building.id === activeStored.building) || null;
+    if (choice) choice = { ...choice, target: activeStored.target };
   }
   if (!choice) choice = chooseBuildingMission(s, ctx);
   if (!choice) return null;
@@ -1126,6 +1354,7 @@ function generatedMissionView(s, ctx, stored) {
   const reward = generatedMissionReward(b, target);
   const impactText = "هيبة " + meta.impact.prestige + " • قوة " + meta.impact.power +
     " • ولاء " + meta.impact.loyalty + " • حرارة الشرطة " + meta.impact.heat + " • دخل " + meta.impact.income;
+  const buildingLevel = normalizeBuildingLevel((s.buildings || {})[b.id]);
   return {
     id:"gen-" + seq + "-" + b.id + "-" + target, generated:true, seq,
     chapter:3, stage:seq, difficulty: target>=8?"صعبة":target>=5?"متوسطة":"سهلة",
@@ -1133,24 +1362,24 @@ function generatedMissionView(s, ctx, stored) {
     title:"طوّر " + b.name + " لمستوى " + target,
     desc:"أضعف مبنى مؤهل أولًا والتعادل بتناوب محفوظ: " + impactText + ". بعد التطوير تتفتح مهمة مرتبطة: " + meta.linked + ".",
     linked_mission:meta.linked, ranking:choice.ranking, reward,
-    progress:Math.min(target, (s.buildings || {})[b.id] || 1),
-    done:((s.buildings || {})[b.id] || 1) >= target, claimed:false, locked:false,
+    progress:Math.min(target, buildingLevel),
+    done:buildingLevel >= target, claimed:false, locked:false,
     chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"أضعف مبنى مؤهل أولًا، والتعادل بمؤشر تناوب محفوظ، ولا مبنى مؤهل يُنسى",
   };
 }
 function linkedMissionView(s, stored, ctx) {
-  if (!stored || !stored.building) return null;
-  const b = BUILDINGS.find((x)=>x.id===stored.building);
-  if (!b || !buildingMissionReady(b, missionContext(s, ctx).level, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1))) return null;
+  const checked = linkedMissionContinuable(s, stored, ctx);
+  if (!checked.ok) return null;
+  const b = checked.building;
+  const mission = checked.mission;
   const meta = BUILDING_MISSION_META[b.id];
-  if (!meta) return null;
-  const progress = linkedMissionProgress(s, stored);
+  const progress = linkedMissionProgress(s, mission);
   return {
-    id:"linked-" + stored.seq + "-" + b.id, generated:true, linked:true, seq:stored.seq,
-    chapter:3, stage:stored.seq, difficulty:"متوسطة", type:"linked", target:1,
+    id:"linked-" + mission.seq + "-" + b.id, generated:true, linked:true, seq:mission.seq,
+    chapter:3, stage:mission.seq, difficulty:"متوسطة", type:"linked", target:1,
     building:b.id, char:meta.char, title:"مهمة مرتبطة: " + meta.linked,
-    desc:"اتفتحت بعد تطوير " + b.name + " لمستوى " + stored.level + ". نفّذها من مكانها وبعدين استلم المكافأة.",
-    reward:linkedMissionReward(b, stored.level),
+    desc:"اتفتحت بعد تطوير " + b.name + " لمستوى " + mission.level + ". نفّذها من مكانها وبعدين استلم المكافأة.",
+    reward:linkedMissionReward(b, mission.level),
     progress, done:progress>=1, claimed:false, locked:false,
     chapter_title:"مهام مستمرة: تطوير المدينة", chapter_goal:"كل تطوير يفتح مهمة مرتبطة بمبناه",
   };
@@ -1158,8 +1387,8 @@ function linkedMissionView(s, stored, ctx) {
 function upcomingBuildingMissions(s, ctx, count) {
   const sim = { levels:{...(s.buildings || {})}, counts:{...((s.chapter || {}).building_mission_counts || {})},
     last:{...((s.chapter || {}).building_mission_last || {})},
-    rotation_index:((s.chapter || {}).building_mission_rotation_index || 0),
-    seq:((s.chapter || {}).generated_seq || 0) + 1 };
+    rotation_index:safeInteger((s.chapter || {}).building_mission_rotation_index, 0, 0, null),
+    seq:safeInteger((s.chapter || {}).generated_seq, 0, 0, null) + 1 };
   const out = [];
   for (let i=0;i<(count||12);i++) {
     const choice = chooseBuildingMission(s, ctx, sim);
@@ -1182,14 +1411,16 @@ function missionReward(m) {
            gems: Math.round(2 * scale), prestige: Math.min(3, 1 + Math.floor(stage / 4)) };
 }
 function campCapacity(s) {
-  return 300 + (((s.buildings || {}).bikers || 1) + ((s.buildings || {}).mercenaries || 1)) * 100;
+  return 300 + (normalizeBuildingLevel((s.buildings || {}).bikers) +
+    normalizeBuildingLevel((s.buildings || {}).mercenaries)) * 100;
 }
 function campUsed(s) {
   // القوات المرسلة في مهمة والمصابون في المستشفى لسه محسوبين على سعة
   // المعسكر، عشان عودتهم ما تعديش السعة ولا يتدرب بديلهم مكانهم.
-  const available = Object.values(s.troops || {}).reduce((n, v) => n + Math.max(0, v || 0), 0);
-  const dispatched = s.dispatch ? Math.max(0, s.dispatch.troops || 0) : 0;
-  return available + dispatched + Math.max(0, s.hospital_injured || 0);
+  const available = Object.values(s.troops || {})
+    .reduce((n, v) => n + safeInteger(v, 0, 0, null), 0);
+  const dispatched = s.dispatch ? safeInteger(s.dispatch.troops, 0, 0, null) : 0;
+  return available + dispatched + safeInteger(s.hospital_injured, 0, 0, null);
 }
 function splitInjured(units, injured) {
   // توزيع المصابين على أنواع القوات تناسبيًا بأكبر باقي، حتمي وقابل للاختبار.
@@ -1212,15 +1443,15 @@ function splitInjured(units, injured) {
 function missionProgress(s, m) {
   const ch = s.chapter || {};
   let v = 0;
-  if (m.type === "building") v = (s.buildings || {})[m.building] || 1;
+  if (m.type === "building") v = normalizeBuildingLevel((s.buildings || {})[m.building]);
   else if (m.type === "troops") v = campUsed(s);
   else if (m.type === "takeover") v = ch.takeover ? 1 : 0;
   else if (m.type === "decision") v = (ch.decisions && ch.decisions[m.id]) ? 1 : 0;
   else if (m.type === "dialogues") v = Object.keys(s.dialogue_done || {}).length;
   else if (m.type === "items") v = (s.items || []).length;
   else if (m.type === "hired") v = (s.gang_members || []).length;
-  else if (m.type === "scenarios") v = s.scenario || 0;
-  return Math.min(m.target, Math.max(0, v));
+  else if (m.type === "scenarios") v = safeInteger(s.scenario, 0, 0, null);
+  return Math.min(m.target, Math.max(0, safeInteger(v, 0, 0, null)));
 }
 function chapterView(s, ctx) {
   sanitizeStoredBuildingMissions(s, ctx);
@@ -1232,7 +1463,7 @@ function chapterView(s, ctx) {
     const building = BUILDINGS.find((b) => b.id === m.building);
     // مهمة فصل لمبنى مقفول أو غير منفذ وظيفيًا لا تُعرض ولا تعلق
     // التقدم؛ تدخل عند جاهزية مبناها، والمستلمة تبقى في السجل.
-    if (!isClaimed && building && !buildingMissionReady(building, c.level, Math.min((s.buildings || {})[building.id] || 1, (building.max_level || 10) - 1))) return [];
+    if (!isClaimed && building && !buildingState(building, c.level, (s.buildings || {})[building.id]).open) return [];
     const progress = missionProgress(s, m);
     const locked = seenCurrent && !isClaimed;
     if (!isClaimed && !seenCurrent) seenCurrent = true;
@@ -1264,46 +1495,124 @@ function chapterView(s, ctx) {
            takeover_done: !!(s.chapter && s.chapter.takeover) };
 }
 
-function normalizeState(s) {
+function quarantineBalance(s, key, value) {
+  if (!isPlainObject(s.balance_quarantine)) s.balance_quarantine = {};
+  if (!Object.hasOwn(s.balance_quarantine, key)) s.balance_quarantine[key] = value;
+}
+function normalizeState(input) {
+  const s = isPlainObject(input) ? input : {};
   // تنظيف قوات النظام القديم: جنود العائلة والسائقون وباقي وحدات
   // التدريب الملغية تتمسح، والحراس الشخصيون وفنيو الاتصالات يتحولون
   // لأدوار التقديم الحالية حفاظًا على تقدم اللاعب.
-  s.buildings = s.buildings && typeof s.buildings === "object" ? s.buildings : {};
-  for (const b of BUILDINGS) if (!(s.buildings[b.id] >= 1)) s.buildings[b.id] = 1;
-  s.troops = s.troops || {};
+  s.buildings = isPlainObject(s.buildings) ? s.buildings : {};
+  for (const b of BUILDINGS) s.buildings[b.id] = normalizeBuildingLevel(s.buildings[b.id]);
+  s.troops = isPlainObject(s.troops) ? s.troops : {};
   const t = s.troops;
-  if (t["الحراس الشخصيون"]) { t["الحراس"] = (t["الحراس"] || 0) + t["الحراس الشخصيون"]; delete t["الحراس الشخصيون"]; }
-  if (t["فنيو اتصالات"]) { t["مشغلو الاتصالات"] = (t["مشغلو الاتصالات"] || 0) + t["فنيو اتصالات"]; delete t["فنيو اتصالات"]; }
+  for (const [legacy, current] of [["الحراس الشخصيون", "الحراس"], ["فنيو اتصالات", "مشغلو الاتصالات"]]) {
+    if (Object.hasOwn(t, legacy)) {
+      t[current] = safeInteger(t[current], 0, 0, null) + safeInteger(t[legacy], 0, 0, null);
+      delete t[legacy];
+    }
+  }
   const allowed = new Set();
   for (const b of BUILDINGS) for (const u of b.units) allowed.add(u.name);
   for (const r of APPLICANT_ROLES) allowed.add(r.label);
-  for (const k of Object.keys(t)) if (!allowed.has(k) || !(t[k] > 0)) delete t[k];
-  if (typeof s.loyalty !== "number" || !Number.isFinite(s.loyalty)) s.loyalty = 50;
-  s.loyalty = Math.max(0, Math.min(100, s.loyalty));
-  s.applicants = s.applicants || {};
-  s.chapter = s.chapter && typeof s.chapter === "object" ? s.chapter : {};
-  s.chapter.claimed = Array.isArray(s.chapter.claimed) ? s.chapter.claimed : [];
-  s.chapter.building_mission_counts = s.chapter.building_mission_counts || {};
-  s.chapter.building_mission_last = s.chapter.building_mission_last || {};
-  s.chapter.building_mission_records = s.chapter.building_mission_records || {};
-  if (!Number.isInteger(s.chapter.building_mission_rotation_index))
-    s.chapter.building_mission_rotation_index = 0;
-  s.chapter.pending_mission_rewards = Array.isArray(s.chapter.pending_mission_rewards)
-    ? s.chapter.pending_mission_rewards : [];
-  s.counters = s.counters || {};
-  s.char_skills = s.char_skills || {};
-  s.gang_members = Array.isArray(s.gang_members) ? s.gang_members : [];
+  for (const k of Object.keys(t)) {
+    const count = safeInteger(t[k], 0, 0, null);
+    if (!allowed.has(k) || count <= 0) delete t[k];
+    else t[k] = count;
+  }
+  s.loyalty = safeInteger(s.loyalty, 50, 0, 100);
+  s.applicants = isPlainObject(s.applicants) ? s.applicants : {};
+  for (const role of APPLICANT_ROLES) {
+    const rec = isPlainObject(s.applicants[role.id]) ? s.applicants[role.id] : {};
+    s.applicants[role.id] = {
+      seq: safeInteger(rec.seq, 0, 0, null),
+      next_at: safeInteger(rec.next_at, 0, 0, null),
+    };
+  }
+  s.chapter = isPlainObject(s.chapter) ? s.chapter : {};
+  s.chapter.claimed = Array.isArray(s.chapter.claimed)
+    ? [...new Set(s.chapter.claimed.filter((x) => typeof x === "string"))] : [];
+  s.chapter.building_mission_counts = isPlainObject(s.chapter.building_mission_counts)
+    ? s.chapter.building_mission_counts : {};
+  s.chapter.building_mission_last = isPlainObject(s.chapter.building_mission_last)
+    ? s.chapter.building_mission_last : {};
+  s.chapter.building_mission_records = isPlainObject(s.chapter.building_mission_records)
+    ? s.chapter.building_mission_records : {};
+  s.chapter.building_mission_rotation_index =
+    safeInteger(s.chapter.building_mission_rotation_index, 0, 0, null) % BUILDINGS.length;
+  s.chapter.generated_seq = safeInteger(s.chapter.generated_seq, 0, 0, null);
+  sanitizePendingMissionRewards(s);
+  s.counters = isPlainObject(s.counters) ? s.counters : {};
+  s.counters.dispatch_claims = safeInteger(s.counters.dispatch_claims, 0, 0, null);
+  s.counters.char_missions_total = safeInteger(s.counters.char_missions_total, 0, 0, null);
+  s.scenario = safeInteger(s.scenario, 0, 0, null);
+  if (finiteNumber(s.xp) !== null) s.xp = safeInteger(s.xp, 0, 0, null);
+  // xp غائبة/تالفة تترك لـensureXp حتى يقدّرها من التقدم ولا ينزل مستوى قديم.
+  s.char_skills = isPlainObject(s.char_skills) ? s.char_skills : {};
+  s.char_levels = isPlainObject(s.char_levels) ? s.char_levels : {};
+  for (const ch of CHARACTERS) {
+    if (Object.hasOwn(s.char_levels, ch.id))
+      s.char_levels[ch.id] = safeInteger(s.char_levels[ch.id], 1, 1, 10);
+    const rec = skillRecord(s, ch.id);
+    if (Object.hasOwn(s.char_skills, ch.id)) s.char_skills[ch.id] = rec;
+  }
+  s.rewards = isPlainObject(s.rewards) ? s.rewards : {};
+  for (const k of Object.keys(s.rewards)) s.rewards[k] = safeInteger(s.rewards[k], 0, 0, null);
+  s.items = Array.isArray(s.items) ? [...new Set(s.items.filter((x) => typeof x === "string"))] : [];
+  s.item_levels = isPlainObject(s.item_levels) ? s.item_levels : {};
+  for (const k of Object.keys(s.item_levels))
+    s.item_levels[k] = safeInteger(s.item_levels[k], 1, 1, 10);
+  s.hospital_injured = safeInteger(s.hospital_injured, 0, 0, null);
+  s.hospital_units = isPlainObject(s.hospital_units) ? s.hospital_units : {};
+  for (const k of Object.keys(s.hospital_units)) {
+    const count = safeInteger(s.hospital_units[k], 0, 0, null);
+    if (count > 0) s.hospital_units[k] = count;
+    else delete s.hospital_units[k];
+  }
+  s.gang_members = Array.isArray(s.gang_members)
+    ? s.gang_members.filter((x) => isPlainObject(x)) : [];
   s.power = powerForState(s);
-  if (typeof s.gems !== "number" || !Number.isFinite(s.gems)) s.gems = 10;
-  s.gems = Math.max(0, Math.floor(s.gems));
+  if (s.gems === undefined) {
+    s.gems = 10; // رصيد بداية اللاعب الجديد فقط عند غياب الحقل أصلًا.
+  } else if (finiteNumber(s.gems) === null || s.gems < 0) {
+    // قيمة موجودة لكن غير قابلة للإثبات: نحفظ الأصل للمراجعة ولا نخترع
+    // رصيدًا قابلًا للصرف ولا نمسح الدليل صامتًا.
+    quarantineBalance(s, "gems", s.gems);
+    s.gems = 0;
+  } else {
+    s.gems = safeInteger(s.gems, 0, 0, null);
+  }
   return s;
+}
+function normalizePlayerColumns(player) {
+  const state = normalizeState(player.state);
+  player.state = state;
+  if (finiteNumber(player.money) === null || player.money < 0) {
+    quarantineBalance(state, "money", player.money === undefined ? null : player.money);
+    player.money = 0;
+  } else player.money = safeInteger(player.money, 0, 0, null);
+  if (finiteNumber(player.prestige) === null) {
+    quarantineBalance(state, "prestige", player.prestige === undefined ? null : player.prestige);
+  }
+  player.prestige = clampPrestige(player.prestige);
+  if (finiteNumber(player.heat) === null) {
+    quarantineBalance(state, "heat", player.heat === undefined ? null : player.heat);
+  }
+  player.heat = safeInteger(player.heat, 0, 0, 100);
+  if (finiteNumber(player.level) === null) {
+    quarantineBalance(state, "level", player.level === undefined ? null : player.level);
+  }
+  player.level = normalizePlayerLevel(player.level);
+  return player;
 }
 
 function applicantView(s, role, now) {
   const rec = (s.applicants || {})[role.id] || {};
-  const seq = rec.seq || 0;
-  const nextAt = rec.next_at || 0;
-  const hired = (s.troops || {})[role.label] || 0;
+  const seq = safeInteger(rec.seq, 0, 0, null);
+  const nextAt = safeInteger(rec.next_at, 0, 0, null);
+  const hired = safeInteger((s.troops || {})[role.label], 0, 0, null);
   if (now < nextAt) {
     return { role: role.id, label: role.label, title: role.title, building: role.building,
              hired, pending: null, next_in_seconds: nextAt - now };
@@ -1324,7 +1633,8 @@ const INCOME_CAP_MINUTES = 120;
 // مع الاحتفاظ بكسر العملة داخل last_income، فلا يضيع جزء الدقيقة ولا
 // يقل المعدل الفعلي عن دخل المباني المعلن (3105/ساعة عند مستوى 1).
 function incomeRatePerHour(s) {
-  return BUILDINGS.reduce((sum, b) => sum + b.income * ((s.buildings || {})[b.id] || 1), 0);
+  return BUILDINGS.reduce((sum, b) =>
+    sum + b.income * normalizeBuildingLevel((s.buildings || {})[b.id]), 0);
 }
 function incomeCapAmount(s) {
   return incomeRatePerHour(s) * (INCOME_CAP_MINUTES / 60);
@@ -1414,34 +1724,44 @@ function newState() {
 // v3.25: المستوى من خبرة XP بتتكسب من اللعب نفسه (حوارات ومهام وتطوير
 // وتدريب)، مش من الهيبة بس — قبل كده المستوى كان أقصاه 6 والتحالفات
 // عند 35 مستحيلة. منحنى هادي: مستوى 35 عند 12920 XP و60 عند 37170.
-function xpForLevel(level) { const n = Math.max(0, level - 1); return 40 * n + 10 * n * n; }
-function levelFromXp(xp) {
+function xpForLevel(level) {
+  const n = Math.max(0, normalizePlayerLevel(level) - 1);
+  return 40 * n + 10 * n * n;
+}
+function levelFromXp(xpInput) {
+  const xp = safeInteger(xpInput, 0, 0, null);
   let lvl = 1;
   while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
   return lvl;
 }
 function seedXp(s, prestige) {
   // تقدير خبرة اللاعبين القدام من تقدمهم المحفوظ، عشان محدش ينزل مستوى.
-  const buildings = Object.values(s.buildings || {}).reduce((n, v) => n + Math.max(0, (v || 1) - 1), 0) * 40;
-  const troops = Object.values(s.troops || {}).reduce((n, v) => n + Math.max(0, v || 0), 0) * 2;
+  const buildings = BUILDINGS.reduce((n, b) =>
+    n + Math.max(0, normalizeBuildingLevel((s.buildings || {})[b.id]) - 1), 0) * 40;
+  const troops = Object.values(s.troops || {})
+    .reduce((n, v) => n + safeInteger(v, 0, 0, null), 0) * 2;
   const dialogues = Object.keys(s.dialogue_done || {}).length * 25;
   const levelDialogues = Object.keys(s.level_dialogue_done || {}).length * 40;
   const items = (s.items || []).length * 40;
   const claimed = ((s.chapter || {}).claimed || []).length * 60;
   return buildings + troops + dialogues + levelDialogues + items + claimed +
-    (s.scenario || 0) * 25 + Math.max(0, (prestige || 0) - 10) * 10;
+    safeInteger(s.scenario, 0, 0, null) * 25 +
+    Math.max(0, clampPrestige(prestige) - 10) * 10;
 }
 function ensureXp(s, prestige, storedLevel) {
-  if (typeof s.xp !== "number" || !Number.isFinite(s.xp) || s.xp < 0) {
-    s.xp = Math.max(seedXp(s, prestige), xpForLevel(Math.max(1, storedLevel || 1)));
+  if (finiteNumber(s.xp) === null || s.xp < 0) {
+    s.xp = Math.max(seedXp(s, prestige), xpForLevel(normalizePlayerLevel(storedLevel)));
+  } else {
+    s.xp = safeInteger(s.xp, 0, 0, null);
   }
   return s.xp;
 }
 
 function pub(p) {
-  const s = normalizeState(p.state);
+  normalizePlayerColumns(p);
+  const s = p.state;
   ensureXp(s, p.prestige, p.level);
-  const effLevel = Math.max(p.level || 1, levelFromXp(s.xp));
+  const effLevel = Math.max(p.level, levelFromXp(s.xp));
   const nowSec = Math.floor(Date.now() / 1000);
   const applicantViews = APPLICANT_ROLES.map((r) => applicantView(s, r, nowSec));
   return {
@@ -1461,7 +1781,7 @@ function pub(p) {
     challenge: challengeFor(s, clampPrestige(p.prestige), nowSec),
     heat: p.heat,
     buildings: BUILDINGS.map((b) => {
-      const state = buildingState(b, effLevel, s.buildings[b.id] || 1);
+      const state = buildingState(b, effLevel, s.buildings[b.id]);
       return {
         id: b.id, name: b.name, income: state.open ? b.income : 0,
         troop: state.open && b.units.length ? b.units[0].name : null,
@@ -1469,8 +1789,8 @@ function pub(p) {
         units: state.open ? b.units.map((u) => ({
           name: u.name, image: u.image || null, cost: u.cost, tier: u.tier || 1,
           power: u.power || 1, req: u.req || 1, icon: u.icon || "🪖",
-          unlocked: ((s.buildings[b.id] || 1) >= (u.req || 1)),
-          owned: s.troops[u.name] || 0,
+          unlocked: (normalizeBuildingLevel(s.buildings[b.id]) >= (u.req || 1)),
+          owned: safeInteger(s.troops[u.name], 0, 0, null),
         })) : [],
         applicants: state.open ? applicantViews.filter((a) => a.building === b.id) : [],
         staff: state.open ? b.staff : [],
@@ -1488,28 +1808,28 @@ function pub(p) {
         development_eligible: state.development_eligible,
         mission_ready: state.mission_ready,
         mission_eligibility: state.mission_eligibility,
-        level: s.buildings[b.id] || 1,
+        level: normalizeBuildingLevel(s.buildings[b.id]),
         display_level: state.display_level,
         max_level: b.max_level || 10,
-        upgrade_cost: state.development_eligible ? 500 * (s.buildings[b.id] || 1) : null,
+        upgrade_cost: state.development_eligible ? 500 * normalizeBuildingLevel(s.buildings[b.id]) : null,
         characters: state.open
           ? CHARACTERS.filter((ch) => CHARACTER_BUILDINGS[ch.id] === b.id).map((ch) => ch.id)
           : [],
-        skill_max_rank: state.open ? skillMaxRankForBuilding(s.buildings[b.id] || 1) : 0,
+        skill_max_rank: state.open ? skillMaxRankForBuilding(s.buildings[b.id]) : 0,
       };
     }),
     troops: s.troops,
     dispatch: s.dispatch || null,
-    hospital_injured: s.hospital_injured || 0,
+    hospital_injured: safeInteger(s.hospital_injured, 0, 0, null),
     hospital_units: s.hospital_units || {},
     camp_capacity: campCapacity(s),
     camp_used: campUsed(s),
     chapter: chapterView(s, { level:effLevel, prestige:p.prestige, power:powerForState(s), loyalty:s.loyalty, heat:p.heat, money:p.money }),
     loyalty: s.loyalty,
     applicants: applicantViews,
-    scenario: (() => { const sc = SCENARIOS[s.scenario % SCENARIOS.length]; const flags = s.flags || {}; const text = sc.id === 6 && flags.wise_killed ? 'يا زعيم، اللي جايين على القصر دول أهل الحكيم طالبين الثأر. نهاجمهم بره ولا نعملهم كمين جوه؟' : sc.id === 5 && flags.betrayal_forgiven ? 'العيلة المنافسة سمعت إنك سامحت رجالتك، وجاية تتفاوض باحترام. نتفاوض من قوة ولا نفرض شروطنا؟' : sc.text; return { id: sc.id, title: sc.title, from: sc.from, text, choices: sc.choices, step: (s.scenario % SCENARIOS.length) + 1, total: SCENARIOS.length }; })(),
+    scenario: (() => { const sc = SCENARIOS[safeInteger(s.scenario, 0, 0, null) % SCENARIOS.length]; const flags = s.flags || {}; const text = sc.id === 6 && flags.wise_killed ? 'يا زعيم، اللي جايين على القصر دول أهل الحكيم طالبين الثأر. نهاجمهم بره ولا نعملهم كمين جوه؟' : sc.id === 5 && flags.betrayal_forgiven ? 'العيلة المنافسة سمعت إنك سامحت رجالتك، وجاية تتفاوض باحترام. نتفاوض من قوة ولا نفرض شروطنا؟' : sc.text; return { id: sc.id, title: sc.title, from: sc.from, text, choices: sc.choices, step: (safeInteger(s.scenario, 0, 0, null) % SCENARIOS.length) + 1, total: SCENARIOS.length }; })(),
     items: ITEMS.map((it) => { const owned = (s.items || []).includes(it.id);
-      const lvl = owned ? ((s.item_levels || {})[it.id] || 1) : 0;
+      const lvl = owned ? safeInteger((s.item_levels || {})[it.id], 1, 1, 10) : 0;
       return { ...it, owned, level: lvl, gem_price: it.price >= 150000 ? 50 : it.price >= 90000 ? 30 : it.price >= 60000 ? 20 : null,
         upgrade_cost: owned && lvl < 10 ? Math.round(it.price * 0.25 * lvl) : null,
         upgrade_prestige: 1,
@@ -1529,16 +1849,16 @@ function pub(p) {
       ...CHARACTERS.map((ch) => {
         const sk = skillView(s, ch);
         return { id: ch.id, name: ch.name, type: "character", building: sk.building,
-          building_name: sk.building_name, level: (s.char_levels || {})[ch.id] || 1,
+          building_name: sk.building_name, level: safeInteger((s.char_levels || {})[ch.id], 1, 1, 10),
           skill_rank: sk.rank, skill_name: sk.branch === null ? null : sk.options[sk.branch].name,
-          prestige_contribution: (s.char_prestige || {})[ch.id] || 0 };
+          prestige_contribution: safeInteger((s.char_prestige || {})[ch.id], 0, 0, null) };
       }),
       ...(s.gang_members || []),
       // قوات قديمة مجمعة قبل سجل الأفراد: تظهر كفرق، من غير تكرار
       // الأعضاء الجدد المسجلين فرديًا عند قبول طلب التوظيف.
       ...Object.entries(s.troops || {}).map(([label, count]) => {
         const individual = (s.gang_members || []).filter((m) => m.troop_label === label).length;
-        const rest = Math.max(0, (count || 0) - individual);
+        const rest = Math.max(0, safeInteger(count, 0, 0, null) - individual);
         return rest ? { id: "troop-" + label, name: label, type: "troop", count: rest,
           level: 1, skill_rank: 0, skill_name: null, prestige_contribution: 0 } : null;
       }).filter(Boolean),
@@ -1556,20 +1876,46 @@ function pub(p) {
   };
 }
 
+function saveResultFromRun(res) {
+  const changes = res && res.meta ? res.meta.changes : undefined;
+  if (changes === 1) return { ok: true, code: "saved", changes };
+  if (changes === 0) return { ok: false, code: "version_conflict", changes };
+  return { ok: false, code: "save_unconfirmed", changes: changes === undefined ? null : changes };
+}
+async function createPlayer(db, token, player) {
+  normalizePlayerColumns(player);
+  player.state = { ...player.state, _v: 1 };
+  player.version = 1;
+  const res = await db.prepare(
+    "INSERT INTO players (token,id,name,city,level,money,prestige,heat,state,created) VALUES (?,?,?,?,?,?,?,?,?,?)"
+  ).bind(token, player.id, player.name, player.city, player.level, player.money,
+    player.prestige, player.heat, JSON.stringify(player.state), player.created).run();
+  const result = saveResultFromRun(res);
+  // INSERT بلا ON CONFLICT: token موجود لا يُكتب فوقه أبدًا.
+  if (!result.ok && result.code === "version_conflict")
+    return { ok: false, code: "token_conflict", changes: 0 };
+  return result;
+}
 async function savePlayer(db, token, player, expectedVersion) {
-  const nextVersion = (expectedVersion || 0) + 1;
-  player.state = { ...(player.state || {}), _v: nextVersion };
-  if (expectedVersion === undefined) {
-    await db.prepare(
-      "INSERT INTO players (token,id,name,city,level,money,prestige,heat,state,created) VALUES (?,?,?,?,?,?,?,?,?,?) " +
-        "ON CONFLICT(token) DO UPDATE SET name=excluded.name,city=excluded.city,level=excluded.level,money=excluded.money,prestige=excluded.prestige,heat=excluded.heat,state=excluded.state"
-    ).bind(token, player.id, player.name, player.city, player.level, player.money, player.prestige, player.heat, JSON.stringify(player.state), player.created).run();
-    return true;
-  }
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 0)
+    return { ok: false, code: "save_unconfirmed", changes: null };
+  normalizePlayerColumns(player);
+  const nextVersion = expectedVersion + 1;
+  player.state = { ...player.state, _v: nextVersion };
   const res = await db.prepare(
     "UPDATE players SET name=?,city=?,level=?,money=?,prestige=?,heat=?,state=? WHERE token=? AND COALESCE(json_extract(state,'$._v'),0)=?"
-  ).bind(player.name, player.city, player.level, player.money, player.prestige, player.heat, JSON.stringify(player.state), token, expectedVersion).run();
-  return !res || !res.meta || res.meta.changes === undefined || res.meta.changes > 0;
+  ).bind(player.name, player.city, player.level, player.money, player.prestige,
+    player.heat, JSON.stringify(player.state), token, expectedVersion).run();
+  const result = saveResultFromRun(res);
+  if (result.ok) player.version = nextVersion;
+  return result;
+}
+function saveFailureResponse(result) {
+  if (result && result.code === "version_conflict")
+    return errorJson("حصل تعارض حفظ من طلب متزامن يا زعيم، حدّث وحاول تاني — ما ضاعش أي تحديث",
+      409, { code: "version_conflict" });
+  return errorJson("الحفظ مش مؤكد من قاعدة البيانات يا زعيم، حدّث وحاول تاني قبل أي إجراء جديد",
+    503, { code: "save_unconfirmed" });
 }
 
 async function readBody(request) {
@@ -1787,15 +2133,17 @@ async function authPlayer(request, db) {
   }
   if (!row) return null;
   try {
-    return {
-      token,
-      player: {
-        id: row.id, name: row.name, city: CITY, level: row.level,
-        money: row.money, prestige: row.prestige, heat: row.heat,
-        google_sub: row.google_sub || null, google_email: row.google_email || null,
-        state: JSON.parse(row.state), created: row.created, version: (JSON.parse(row.state)._v || 0),
-      },
-    };
+    const parsedState = JSON.parse(row.state);
+    if (!isPlainObject(parsedState)) return null;
+    const version = Number.isInteger(parsedState._v) && parsedState._v >= 0
+      ? parsedState._v : 0;
+    const player = normalizePlayerColumns({
+      id: row.id, name: row.name, city: CITY, level: row.level,
+      money: row.money, prestige: row.prestige, heat: row.heat,
+      google_sub: row.google_sub || null, google_email: row.google_email || null,
+      state: parsedState, created: row.created, version,
+    });
+    return { token, player };
   } catch {
     return null;
   }
@@ -1810,7 +2158,7 @@ async function handleRegister(request, db) {
   if (!name) return errorJson("اكتب اسم الزعيم الأول يا بطل", 400);
   const city = CITY;
   const lang = d.lang === "en" ? "en" : "ar";
-  const token = randomHex(24);
+  let token = randomHex(24);
   const player = {
     id: randomHex(6),
     name,
@@ -1822,8 +2170,14 @@ async function handleRegister(request, db) {
     state: { ...newState(), lang },
     created: Math.floor(Date.now() / 1000),
   };
-  await savePlayer(db, token, player);
-  return json({ token, player: pub(player) });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const created = await createPlayer(db, token, player);
+    if (created.ok) return json({ token, player: pub(player) });
+    if (created.code !== "token_conflict") return saveFailureResponse(created);
+    token = randomHex(24);
+  }
+  return errorJson("تعذر إنشاء حساب جديد دلوقتي يا زعيم، حاول تاني", 503,
+    { code: "save_unconfirmed" });
 }
 
 async function handleAction(request, db, path) {
@@ -1832,11 +2186,14 @@ async function handleAction(request, db, path) {
   const auth = await authPlayer(request, db);
   if (!auth) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
   const { token, player } = auth;
-  const s = normalizeState(player.state);
+  normalizePlayerColumns(player);
+  const s = player.state;
   ensureXp(s, player.prestige, player.level);
   const xpStart = s.xp;
   let { money, prestige, heat, level } = player;
   prestige = clampPrestige(prestige);
+  heat = safeInteger(heat, 0, 0, 100);
+  level = normalizePlayerLevel(level);
   const prestigeStart = prestige;
   let power = powerForState(s);
   const powerStart = power;
@@ -1858,8 +2215,9 @@ async function handleAction(request, db, path) {
   } else if (path === "/api/upgrade") {
     const b = BUILDINGS.find((x) => x.id === d.building);
     if (!b) return errorJson("مبنى غير معروف", 400);
-    const effLevelNow = Math.max(level || 1, levelFromXp(s.xp || 0));
-    const eligibility = buildingDevelopmentEligibility(b, effLevelNow, s.buildings[b.id] || 1);
+    const effLevelNow = Math.max(level, levelFromXp(s.xp));
+    const buildingLevel = normalizeBuildingLevel(s.buildings[b.id]);
+    const eligibility = buildingDevelopmentEligibility(b, effLevelNow, buildingLevel);
     if (!eligibility.eligible) {
       if (eligibility.reason === "max_level")
         return errorJson(b.name + " وصل أعلى مستوى " + (b.max_level || 10) + " يا زعيم لحد التحديث القادم", 400, { code: "building_not_eligible", reason: eligibility.reason });
@@ -1867,16 +2225,19 @@ async function handleAction(request, db, path) {
         return errorJson(b.name + " مقفول 🔒 — يتفتح عند مستوى " + eligibility.unlock_level + " وانت مستوى " + effLevelNow + "، وما اتخصمش أي حاجة", 400, { code: "building_not_eligible", reason: eligibility.reason });
       return errorJson(b.name + " وظيفته لسه مش منفذة أو تطويره مش مفعّل، فمش مفتوح فعليًا وما اتخصمش أي حاجة", 400, { code: "building_not_eligible", reason: eligibility.reason });
     }
-    const cost = 500 * (s.buildings[b.id] || 1);
+    if (d.pay !== undefined && d.pay !== "money" && d.pay !== "gems")
+      return errorJson("طريقة الدفع غير معروفة يا زعيم، اختار فلوس أو جواهر — ما اتخصمش أي حاجة",
+        400, { code: "invalid_pay" });
+    const cost = 500 * buildingLevel;
     if (d.pay === "gems") {
-      const gemCost = (s.buildings[b.id] || 1) * 3;
+      const gemCost = buildingLevel * 3;
       if ((s.gems || 0) < gemCost) return errorJson("الجواهر مش كفاية لتسريع تطوير " + b.name + ": محتاج " + gemCost + " 💎 ومعاك " + (s.gems || 0) + " — ما اتخصمش أي حاجة", 400, { need: gemCost, have: s.gems || 0, code: "insufficient_gems" });
       s.gems -= gemCost;
     } else {
       if (money < cost) return errorJson("الفلوس مش كفاية", 400, { need: cost, have: money, code: "insufficient_money" });
       money -= cost;
     }
-    s.buildings[b.id] = (s.buildings[b.id] || 1) + 1;
+    s.buildings[b.id] = buildingLevel + 1;
     s.xp += 30;
     prestige += 1; power += 1;
     const skillRank = skillMaxRankForBuilding(s.buildings[b.id]);
@@ -1983,7 +2344,7 @@ async function handleAction(request, db, path) {
     money += reward; prestige += 1;
     msg = "المهمة خلصت يا زعيم: مكافأة " + reward.toLocaleString("en-US") + " 💵 وهيبة +1، رجع " + returned + " فرد، والمصابين " + injured + " دخلوا المستشفى";
     dialogue = { from: "نتيجة المهمة", reply: msg, effects: { money: reward, prestige: 1, injured } };
-    s.counters = s.counters || {}; s.counters.dispatch_claims = (s.counters.dispatch_claims || 0) + 1;
+    s.counters = s.counters || {}; s.counters.dispatch_claims = safeInteger(s.counters.dispatch_claims, 0, 0, null) + 1;
     s.dispatch = null;
   } else if (path === "/api/chapter-mission") {
     s.chapter = s.chapter || {}; s.chapter.claimed = s.chapter.claimed || [];
@@ -2025,13 +2386,13 @@ async function handleAction(request, db, path) {
       if (s.chapter.decisions[m.id]) return errorJson("المهمة دي اتحسمت خلاص يا زعيم، كمّل اللي بعدها", 400);
       const decisionBuilding = BUILDINGS.find((b) => b.id === m.building);
       const decisionLevel = Math.max(level || 1, levelFromXp(s.xp || 0));
-      if (decisionBuilding && !buildingMissionReady(decisionBuilding, decisionLevel, Math.min((s.buildings || {})[decisionBuilding.id] || 1, (decisionBuilding.max_level || 10) - 1))) {
+      if (decisionBuilding && !buildingState(decisionBuilding, decisionLevel, (s.buildings || {})[decisionBuilding.id]).open) {
         return errorJson("مهمة " + decisionBuilding.name + " تبدأ بعد فتح المبنى وتفعيل وظيفته يا زعيم", 400);
       }
       const prev = CHAPTER_MISSIONS.slice(0, CHAPTER_MISSIONS.indexOf(m));
       if (prev.some((x) => {
         const b = BUILDINGS.find((building) => building.id === x.building);
-        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, decisionLevel, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingState(b, decisionLevel, (s.buildings || {})[b.id]).open);
       })) {
         return errorJson("لسه بدري على «" + m.title + "» يا زعيم: خلّص المهام اللي قبلها واستلم مكافآتها الأول", 400);
       }
@@ -2056,6 +2417,11 @@ async function handleAction(request, db, path) {
       const pendingIndex = (s.chapter.pending_mission_rewards || [])
         .findIndex((x) => x.id === d.id || x.source_id === d.id);
       if (pendingIndex >= 0) {
+        const checkedPending = canonicalPendingMissionReward(
+          s.chapter.pending_mission_rewards[pendingIndex]);
+        if (!checkedPending.ok)
+          return errorJson("المكافأة المحفوظة محتاجة مراجعة يا زعيم، وهي محفوظة وما ضاعتش",
+            409, { code: "pending_reward_quarantined", reason: checkedPending.reason });
         const pending = s.chapter.pending_mission_rewards.splice(pendingIndex, 1)[0];
         if (pending.kind === "generated") {
           s.chapter.generated_seq = Math.max(s.chapter.generated_seq || 0, pending.seq || 0);
@@ -2067,7 +2433,7 @@ async function handleAction(request, db, path) {
           " 💵 و+" + pending.reward.gems + " 💎 وهيبة +" + pending.reward.prestige + " 👑";
       } else if (CHAPTER_MISSIONS.some((x) => {
         const b = BUILDINGS.find((building) => building.id === x.building);
-        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, ctx.level, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingState(b, ctx.level, (s.buildings || {})[b.id]).open);
       })) {
         return errorJson("خلّص مهام الفصول الأول يا زعيم، وبعدها المهام المستمرة تتفتح", 400);
       } else if (d.id.startsWith("linked-")) {
@@ -2090,9 +2456,7 @@ async function handleAction(request, db, path) {
         s.chapter.generated_mission = null;
         const counter = (m.building === "bikers" || m.building === "mercenaries")
           ? "dispatch_claims" : "char_missions_total";
-        const baseline = counter === "dispatch_claims"
-          ? ((s.counters || {}).dispatch_claims || 0)
-          : ((s.counters || {}).char_missions_total || 0);
+        const baseline = linkedCounterValue(s, counter);
         s.chapter.linked_mission = { seq:m.seq, building:m.building, level:m.target, counter, baseline };
         money += m.reward.money; s.gems = (s.gems || 0) + m.reward.gems;
         prestige += m.reward.prestige; s.xp += 70;
@@ -2104,14 +2468,14 @@ async function handleAction(request, db, path) {
       if (!m) return errorJson("مهمة غير معروفة", 400);
       const missionBuilding = BUILDINGS.find((b) => b.id === m.building);
       const effLevelNow = Math.max(level || 1, levelFromXp(s.xp || 0));
-      if (missionBuilding && !buildingMissionReady(missionBuilding, effLevelNow, Math.min((s.buildings || {})[missionBuilding.id] || 1, (missionBuilding.max_level || 10) - 1))) {
+      if (missionBuilding && !buildingState(missionBuilding, effLevelNow, (s.buildings || {})[missionBuilding.id]).open) {
         return errorJson("مهمة " + missionBuilding.name + " تبدأ بعد فتح المبنى وتفعيل وظيفته يا زعيم", 400);
       }
       if (s.chapter.claimed.includes(m.id)) return errorJson("مكافأة المهمة دي اتاخدت قبل كده يا زعيم", 400);
       const prev = CHAPTER_MISSIONS.slice(0, CHAPTER_MISSIONS.indexOf(m));
       if (prev.some((x) => {
         const b = BUILDINGS.find((building) => building.id === x.building);
-        return !s.chapter.claimed.includes(x.id) && (!b || buildingMissionReady(b, effLevelNow, Math.min((s.buildings || {})[b.id] || 1, (b.max_level || 10) - 1)));
+        return !s.chapter.claimed.includes(x.id) && (!b || buildingState(b, effLevelNow, (s.buildings || {})[b.id]).open);
       })) {
         return errorJson("المكافآت بالترتيب يا زعيم: استلم مكافأة المرحلة اللي قبلها الأول", 400);
       }
@@ -2125,7 +2489,7 @@ async function handleAction(request, db, path) {
         reward.money.toLocaleString("en-US") + " 💵 و+" + reward.gems + " 💎 وهيبة +" + reward.prestige + " 👑";
     }
   } else if (path === "/api/scenario") {
-    const sc = SCENARIOS[s.scenario % SCENARIOS.length];
+    const sc = SCENARIOS[safeInteger(s.scenario, 0, 0, null) % SCENARIOS.length];
     const ch = d.choice;
     if (typeof ch !== "number" || !Number.isInteger(ch) || ch < 0 || ch >= sc.choices.length) {
       return errorJson("اختيار غير صالح", 400);
@@ -2145,7 +2509,7 @@ async function handleAction(request, db, path) {
     if (sc.id === 4) s.flags[["betrayal_confronted", "betrayal_watched", "betrayal_forgiven"][ch]] = true;
     if (sc.id === 5) s.relations.rivals = (s.relations.rivals || 0) + [10, -5, -15][ch];
     if (sc.id === 8) s.relations.casino_partner = ch === 0 ? 10 : -10;
-    s.scenario += 1;
+    s.scenario = safeInteger(s.scenario, 0, 0, null) + 1;
     s.xp += 25;
   } else if (path === "/api/bribe") {
     if (heat <= 0) return errorJson("حرارة الشرطة صفر أصلًا يا زعيم، مفيش داعي لرشوة — ما اتخصمش أي حاجة", 400);
@@ -2158,6 +2522,9 @@ async function handleAction(request, db, path) {
     if (!item) return errorJson("المقتنى ده مش موجود", 400);
     s.items = s.items || [];
     if (s.items.includes(item.id)) return errorJson(item.name + " عندك بالفعل يا زعيم، ما اتخصمش أي حاجة", 400);
+    if (d.pay !== undefined && d.pay !== "money" && d.pay !== "gems")
+      return errorJson("طريقة الدفع غير معروفة يا زعيم، اختار فلوس أو جواهر — ما اتخصمش أي حاجة",
+        400, { code: "invalid_pay" });
     const gemPrice = item.price >= 150000 ? 50 : item.price >= 90000 ? 30 : item.price >= 60000 ? 20 : null;
     if (d.pay === "gems") {
       if (!gemPrice) return errorJson(item.name + " مش مقتنى نادر بالجواهر يا زعيم، اشتريها بالفلوس", 400);
@@ -2223,6 +2590,9 @@ async function handleAction(request, db, path) {
         " يوصل مستوى " + view.required_building_level + " (هو دلوقتي مستوى " + view.building_level + ") — طوّر المبنى الأول يا زعيم", 400,
         { code: "skill_locked", building: view.building, required_building_level: view.required_building_level });
     }
+    if (d.pay !== undefined && d.pay !== "money" && d.pay !== "gems")
+      return errorJson("طريقة الدفع غير معروفة يا زعيم، اختار فلوس أو جواهر — ما اتخصمش أي حاجة",
+        400, { code: "invalid_pay" });
     const cost = skillCost(nextRank);
     const gemCost = nextRank * 5;
     if (d.pay === "gems") {
@@ -2269,7 +2639,7 @@ async function handleAction(request, db, path) {
     const reward = 600 + 200 * lvl;
     const pGain = Math.min(3, (ch.prestige || 1) + Math.floor((lvl - 1) / 4));
     money += reward; prestige += pGain; power += 1; s.char_missions[ch.id] = now;
-    s.counters = s.counters || {}; s.counters.char_missions_total = (s.counters.char_missions_total || 0) + 1;
+    s.counters = s.counters || {}; s.counters.char_missions_total = safeInteger(s.counters.char_missions_total, 0, 0, null) + 1;
     s.xp += 20;
     s.char_prestige = s.char_prestige || {};
     s.char_prestige[ch.id] = (s.char_prestige[ch.id] || 0) + pGain;
@@ -2465,8 +2835,8 @@ async function handleAction(request, db, path) {
   } else if (dialogue && dialogue.effects) dialogue.effects.gems = 0;
   chapterView(s, { level, prestige, power, loyalty:s.loyalty, heat, money });
   Object.assign(player, { money, prestige, heat, level, state: s });
-  const saved = await savePlayer(db, token, player, player.version || 0);
-  if (!saved) return errorJson("حصل تعارض حفظ من طلب متزامن يا زعيم، حدّث وحاول تاني — ما ضاعش أي تحديث", 409, { code: "version_conflict" });
+  const saved = await savePlayer(db, token, player, player.version);
+  if (!saved.ok) return saveFailureResponse(saved);
   return json({ message: msg, dialogue, player: pub(player) });
 }
 
@@ -8107,8 +8477,8 @@ export default {
         // إعادة فتح اللعبة تسوّي الدخل فورًا وتضيفه للفلوس، بلا انتظار
         // دورة المزامنة وبلا زر جمع. الحفظ مشروط برقم النسخة، فطلب
         // متزامن خاسر لا يضيف الدخل مرة ثانية؛ نعيد قراءة الفائز.
-        const player = auth.player;
-        const state = normalizeState(player.state);
+        const player = normalizePlayerColumns(auth.player);
+        const state = player.state;
         const settlement = settleIncome(state, Math.floor(Date.now() / 1000));
         player.money += settlement.gain;
         player.state = state;
@@ -8116,8 +8486,9 @@ export default {
         const view = pub(player);
         const generatedChanged = JSON.stringify(state.chapter || {}) !== generatedBefore;
         if (settlement.changed || generatedChanged) {
-          const saved = await savePlayer(db, auth.token, player, player.version || 0);
-          if (!saved) {
+          const saved = await savePlayer(db, auth.token, player, player.version);
+          if (!saved.ok) {
+            if (saved.code !== "version_conflict") return saveFailureResponse(saved);
             const fresh = await authPlayer(request, db);
             if (!fresh) return errorJson("غير مصرح: سجّل الدخول أولًا", 401);
             return json(pub(fresh.player));

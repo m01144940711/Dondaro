@@ -85,7 +85,7 @@ test("حالة كل مبنى من السيرفر: مقفول قبل المستو
     assert.equal(player.buildings.length, 24);
     for (const b of player.buildings) {
       assert.equal(b.locked, !b.open, `${b.id} locked/open عند مستوى ${level}`);
-      assert.equal(b.display_level, b.open ? b.level : b.unlock_level,
+      assert.equal(b.display_level, b.open ? b.level : null,
         `${b.id} display_level عند مستوى ${level}`);
       if (b.locked) {
         assert.match(b.state_status, /^locked_/);
@@ -110,7 +110,7 @@ test("حالة كل مبنى من السيرفر: مقفول قبل المستو
       const b = player.buildings.find((x) => x.id === id);
       assert.equal(b.open, false, `${id} غير منفذ فلا يفتح عند ${level}`);
       assert.equal(b.locked, true);
-      assert.equal(b.display_level, unlock);
+      assert.equal(b.display_level, null);
       assert.equal(b.state_status, level < unlock ? "locked_level" : "locked_unimplemented");
     }
     for (const id of FUNCTIONAL) {
@@ -126,7 +126,7 @@ test("حالة كل مبنى من السيرفر: مقفول قبل المستو
   const tc = player.buildings.find((b) => b.id === "training_center");
   assert.deepEqual(
     [tc.level, tc.display_level, tc.locked, tc.open, tc.state_status, tc.upgrade_cost],
-    [4, 30, true, false, "locked_unimplemented", null]);
+    [4, null, true, false, "locked_unimplemented", null]);
 });
 
 test("صور أشخاص الدراجين والمرتزقة: 16 صورة مميزة مربوطة وموجودة وتتقدم من Worker", async () => {

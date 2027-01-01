@@ -10672,19 +10672,30 @@ export const UNIT_IMAGE_BASE64 = Object.freeze({
 });
 
 const DECODED_IMAGE_CACHE = new Map();
+function isWebpBytes(bytes) {
+  return bytes && bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+}
 function decodeEmbeddedImage(cacheKey, encoded) {
-  if (!encoded) return null;
+  if (typeof encoded !== "string" || !encoded) return null;
   let bytes = DECODED_IMAGE_CACHE.get(cacheKey);
   if (!bytes) {
-    const binary = atob(encoded);
-    bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    try {
+      const binary = atob(encoded);
+      bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    } catch {
+      return null; // فشل الفك لا يُخزَّن في الكاش ولا يحوّل الصورة إلى 500.
+    }
+    if (!isWebpBytes(bytes)) return null;
     DECODED_IMAGE_CACHE.set(cacheKey, bytes);
   }
   // نسخة لكل استجابة حتى لا تفصل عملية قراءة الجسم المخزن المؤقت المشترك.
   return bytes.slice();
 }
 export function embeddedUnitImage(fileName) {
+  if (!Object.hasOwn(UNIT_IMAGE_BASE64, fileName)) return null;
   return decodeEmbeddedImage("unit:" + fileName, UNIT_IMAGE_BASE64[fileName]);
 }
 
@@ -15861,5 +15872,6 @@ export const LEGACY_ASSET_BASE64 = Object.freeze({
 });
 
 export function embeddedLegacyAsset(fileName) {
+  if (!Object.hasOwn(LEGACY_ASSET_BASE64, fileName)) return null;
   return decodeEmbeddedImage("legacy:" + fileName, LEGACY_ASSET_BASE64[fileName]);
 }
