@@ -127,7 +127,7 @@ test("register: بداية مستوى 1 و10000 فلوس و10 هيبة و24 مب
   assert.equal(player.heat, 0);
   assert.equal(player.buildings.length, 24);
   assert.ok(player.buildings.every((b) => b.level === 1));
-  assert.ok(player.buildings.every((b) => b.upgrade_cost === 500));
+  assert.ok(player.buildings.every((b) => b.open ? b.upgrade_cost === 500 : b.upgrade_cost === null));
   assert.equal(player.alliances_unlocked, false);
   assert.equal(player.max_level, 60);
   // نتيجة السيناريو مبهمة قبل القرار: اختيارات بس، من غير أي نتيجة.
@@ -439,14 +439,21 @@ test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلي�
 });
 
 test("v2.1 أحجام الأصول المضغوطة أصغر من v2", async () => {
-  const { statSync } = await import("node:fs");
-  const sizes = {
-    "map-v2.webp": 580468, "faces1.webp": 139188, "faces2.webp": 131056,
-    "roco.webp": 74878, "victor.webp": 56662, "icon-boss.webp": 60038,
-  };
-  for (const [file, before] of Object.entries(sizes)) {
-    const now = statSync(new URL("../assets/" + file, import.meta.url)).size;
-    assert.ok(now < before, file + " " + now + " < " + before);
+  const { readFileSync, statSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const manifest = JSON.parse(readFileSync(
+    new URL("../assets/asset-sizes-manifest.json", import.meta.url), "utf8"));
+  assert.equal(manifest.referenceVersion, "v2");
+  const { embeddedUnitImage, embeddedLegacyAsset } = await import("../src/unit-images.js");
+  for (const [file, info] of Object.entries(manifest.assets)) {
+    assert.equal(info.delivery, "embedded-base64-in-src/unit-images.js", file);
+    const bytes = embeddedUnitImage(file) || embeddedLegacyAsset(file);
+    assert.ok(bytes, file + " مضمّنة في الكود");
+    assert.equal(bytes.length, info.currentBytes, file + " الحجم الموثق");
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), info.sha256, file + " البصمة");
+    if (info.referenceBytes)
+      assert.ok(bytes.length < info.referenceBytes,
+        file + " " + bytes.length + " < " + info.referenceBytes);
   }
 });
 
@@ -938,7 +945,7 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
   // لها مبنى وشجرة من مهارتين.
   for (const b of a.player.buildings) {
     if (b.id !== "training" && !b.future) assert.ok(b.characters.length >= 1, b.id + " له شخصيات مهارات");
-    assert.equal(b.skill_max_rank, 1, b.id);
+    assert.equal(b.skill_max_rank, b.open ? 1 : 0, b.id);
   }
   assert.equal(Object.keys(a.player.char_skills).length, 23);
   for (const [id, sk] of Object.entries(a.player.char_skills)) {
@@ -1573,16 +1580,15 @@ test("v3.26 سلسلة مهام فصل أول كامل وبداية الثاني
 });
 
 
-test("v3.27 خريطة isometric نظيفة وطبقة مشي وأهداف عشوائية مستمرة", async () => {
+test("خريطة نظيفة وبوابات أشخاص حتمية بلا عشوائية", async () => {
   const env = makeEnv();
   const page = await call(env, "/");
   assert.match(page.text, /map-v333-lo\.webp\?v=46/);
   assert.match(page.text, /map-v333-t'\+i\+'\.webp\?v=46/);
   assert.doesNotMatch(page.text, /mapSurround|map-wide/);
-  assert.match(page.text, /WALK_NODES/);
-  assert.match(page.text, /pointInWalkMask/);
-  assert.match(page.text, /peoplePathsClear/);
-  assert.match(page.text, /Math\.random\(\)\*opts\.length/);
+  assert.match(page.text, /PEOPLE_GATES/);
+  assert.match(page.text, /PeopleGateSim/);
+  assert.doesNotMatch(page.text, /WALK_NODES|WALK_EDGES|peoplePathsClear/);
   assert.doesNotMatch(page.text, /pause=2\.4/);
   await env.DONDARO_KV.put("img:map-v333-lo", new Uint8Array([1,2,3]));
   const img = await worker.fetch(new Request("http://localhost/img/map-v333-lo.webp"), env);

@@ -316,13 +316,14 @@ test("نظام مهمات مستمر: أهمية وتأثير قرار وترت�
   assert.ok(current.generated, "بعد الفصول تتولد مهمة مستمرة");
   assert.ok(current.ranking.importance > 0 && current.ranking.decision_impact > 0);
   assert.ok(current.ranking.weakest >= 0 && current.ranking.rotation > 0 && current.ranking.total > 0);
-  assert.match(current.desc, /الأهمية وتأثير القرار/);
+  assert.match(current.desc, /أضعف مبنى مؤهل/);
   assert.ok(current.linked_mission);
   const upcoming = state.data.chapter.upcoming_buildings;
   assert.equal(upcoming.length, 24);
-  assert.equal(new Set(upcoming.map((x)=>x.building)).size, 24, "كل المباني الـ24 تدخل الدورة ولا يُنسى مبنى");
-  assert.ok(["palace","hospital","bank","bikers","mercenaries"].includes(upcoming[0].building),
-    "البداية من مباني القمة الخمسة حسب الحالة: " + upcoming[0].building);
+  assert.equal(new Set(upcoming.map((x)=>x.building)).size, 13,
+    "المباني الوظيفية الـ13 فقط تدخل الدورة، والمستقبلية غير المنفذة لا تظهر حتى عند مستوى 60");
+  assert.equal(upcoming[0].building, "training",
+    "أضعف مؤهل أولًا، والتعادل بمؤشر التناوب المحفوظ: " + upcoming[0].building);
   // نفّذ التطوير المطلوب ثم استلم: تتفتح مهمة مرتبطة بالمبنى نفسه.
   let r = await call(env, "/api/upgrade", { method:"POST", token, body:{ building:current.building } });
   assert.equal(r.status, 200, r.text);
@@ -350,9 +351,95 @@ test("المباني المقفولة تدخل التطوير والمهمات �
   assert.equal(r.status, 400); assert.match(r.data.error, /مستوى 30/);
   patchPlayer(env, token, { level:30 }, { xp:10000 });
   r = await call(env, "/api/upgrade", { method:"POST", token, body:{ building:"training_center" } });
-  assert.equal(r.status, 200, r.text);
-  assert.equal(r.data.player.buildings.find((b)=>b.id==="training_center").level, 2);
-  assert.equal(r.data.player.buildings.find((b)=>b.id==="training_center").locked, false);
+  assert.equal(r.status, 400, r.text);
+  assert.equal(r.data.code, "building_not_eligible");
+  assert.equal(r.data.reason, "not_implemented",
+    "بلوغ locked_until وحده لا يفتح مبنى غير منفذ");
+  const state = await call(env, "/api/state", { token });
+  const tc = state.data.buildings.find((b)=>b.id==="training_center");
+  assert.equal(tc.level, 1); assert.equal(tc.open, false); assert.equal(tc.mission_ready, false);
+});
+
+test("المهام للمباني المفتوحة وظيفيًا فقط: كل مقفول ومستقبلي وحد فتح وحالة قديمة", async () => {
+  const allIds = ["palace2","train20","takeover","listen_family","first_item","gate_guards","hospital2","tower2","army40","council1","casino2","bank2","port2","items2","dialogues8","army70","port_deal"];
+  const functional = ["palace","training","bikers","mercenaries","hospital","garage","range","tower","casino","bank","port","police","court"];
+  const future = [
+    ["training_center",30],["residence",32],["heliport",34],["market",36],
+    ["workshop",38],["fuel",40],["safehouse",42],["weapons",44],
+    ["prison",46],["power",48],["station",50],
+  ];
+  const xpFor = (level) => 40 * (level - 1) + 10 * (level - 1) * (level - 1);
+
+  for (const [building, unlock] of future) {
+    for (const level of [unlock - 1, unlock, 60]) {
+      const env = makeEnv(); const { token } = await register(env);
+      patchPlayer(env, token, { level, money: 500000 },
+        { xp: xpFor(level), last_income: Math.floor(Date.now()/1000),
+          chapter: { claimed: allIds, takeover: 1, decisions: { council1: 1, port_deal: 1 },
+            generated_mission: { seq: 11, building, target: 2 } } });
+      const state = await call(env, "/api/state", { token });
+      assert.equal(state.status, 200, state.text);
+      const current = state.data.chapter.missions.find((m) => m.id === state.data.chapter.current);
+      assert.ok(functional.includes(current.building),
+        building + " عند مستوى " + level + " لا يولد مهمة حالية: " + current.building);
+      assert.ok(state.data.chapter.upcoming_buildings.every((x) => functional.includes(x.building)),
+        building + " لا يظهر في ترتيب المهام الجاي عند مستوى " + level);
+      assert.equal(state.data.buildings.find((b) => b.id === building).mission_ready, false,
+        building + " غير جاهز للمهام قبل تنفيذ وظيفته");
+      const saved = JSON.parse(env.DB.rows.get(token).state);
+      assert.notEqual(saved.chapter.generated_mission.building, building,
+        "الحالة القديمة أعيد حسابها وحفظت لمبنى مفتوح");
+    }
+  }
+
+  // كل مبنى وظيفي مفتوح يدخل الدورة، ولا مبنى مستقبلي بينها.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    patchPlayer(env, token, { level: 60, money: 500000 },
+      { xp: xpFor(60), last_income: Math.floor(Date.now()/1000),
+        chapter: { claimed: allIds, takeover: 1, decisions: { council1: 1, port_deal: 1 } } });
+    const state = await call(env, "/api/state", { token });
+    assert.deepEqual(new Set(state.data.chapter.upcoming_buildings.map((x) => x.building)),
+      new Set(functional));
+    assert.ok(state.data.buildings.filter((b) => functional.includes(b.id)).every((b) => b.mission_ready));
+  }
+
+  // مكافأة مستحقة من حالة قديمة لمبنى غير جاهز لا تضيع، وتستلم بلا ذهاب له.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    const buildings = Object.fromEntries([...functional, ...future.map(([id]) => id)].map((id) => [id, 1]));
+    buildings.residence = 2;
+    patchPlayer(env, token, { level: 32, money: 100000 },
+      { xp: xpFor(32), buildings, last_income: Math.floor(Date.now()/1000),
+        chapter: { claimed: allIds, takeover: 1, decisions: { council1: 1, port_deal: 1 },
+          generated_mission: { seq: 11, building: "residence", target: 2 } } });
+    let state = await call(env, "/api/state", { token });
+    let current = state.data.chapter.missions.find((m) => m.id === state.data.chapter.current);
+    assert.equal(current.pending_reward, true);
+    assert.equal(current.done, true);
+    const moneyBefore = state.data.money;
+    let r = await call(env, "/api/chapter-mission",
+      { method: "POST", token, body: { id: current.id, action: "claim" } });
+    assert.equal(r.status, 200, r.text);
+    assert.ok(r.data.player.money > moneyBefore, "المكافأة المستحقة وصلت");
+    current = r.data.player.chapter.missions.find((m) => m.id === r.data.player.chapter.current);
+    assert.ok(functional.includes(current.building), "بعد الاستلام المهمة التالية لمبنى مفتوح");
+  }
+
+  // مهمة مرتبطة قديمة غير منجزة لمبنى غير جاهز تستبدل ولا تعلق التقدم.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    patchPlayer(env, token, { level: 60, money: 500000 },
+      { xp: xpFor(60), scenario: 3, last_income: Math.floor(Date.now()/1000),
+        chapter: { claimed: allIds, takeover: 1, decisions: { council1: 1, port_deal: 1 },
+          linked_mission: { seq: 12, building: "market", level: 2, counter: "scenario_total", baseline: 3 } } });
+    const state = await call(env, "/api/state", { token });
+    const current = state.data.chapter.missions.find((m) => m.id === state.data.chapter.current);
+    assert.ok(functional.includes(current.building));
+    assert.notEqual(current.building, "market");
+    const saved = JSON.parse(env.DB.rows.get(token).state);
+    assert.equal(saved.chapter.linked_mission, null);
+  }
 });
 
 test("فحص أزرار الواجهة كلها: معالجات موجودة ونوافذ لها إغلاق ولا رسالة عاجلة", () => {
@@ -462,4 +549,118 @@ test("هندسة كروت وحوار الشخصيات على 360 و390 و430 ب�
     // Hero نظيف 768x594 بلا اسم أو حوار أو أزرار مرسومة؛ contain يعرضه كاملًا
     assert.ok(Math.abs(heroH / heroW - 594 / 768) < 0.001);
   }
+});
+
+test("حكم ChatGPT: كتالوج 24 وأهلية مركزية وأضعف وتناوب وترحيل ورفض مباشر", async () => {
+  const allIds = ["palace2","train20","takeover","listen_family","first_item","gate_guards","hospital2","tower2","army40","council1","casino2","bank2","port2","items2","dialogues8","army70","port_deal"];
+  const functional = ["palace","training","bikers","mercenaries","hospital","garage","range","tower","casino","bank","port","police","court"];
+  const xpFor = (level) => 40 * (level - 1) + 10 * (level - 1) * (level - 1);
+  const baseChapter = { claimed: allIds, takeover: 1, decisions: { council1: 1, port_deal: 1 } };
+
+  // الكتالوج كامل: قبل/عند/بعد الفتح، منفذ وغير منفذ.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    patchPlayer(env, token, { level: 60, money: 500000 },
+      { xp: xpFor(60), last_income: Math.floor(Date.now()/1000), chapter: { ...baseChapter } });
+    const state = await call(env, "/api/state", { token });
+    assert.equal(state.data.buildings.length, 24);
+    for (const b of state.data.buildings) {
+      assert.ok(Number.isInteger(b.unlock_level), b.id + " unlock");
+      assert.equal(typeof b.implemented, "boolean", b.id);
+      assert.equal(typeof b.development_enabled, "boolean", b.id);
+      if (functional.includes(b.id)) {
+        assert.equal(b.implemented, true); assert.equal(b.development_enabled, true);
+        assert.equal(b.open, true); assert.equal(b.mission_ready, true);
+      } else {
+        assert.equal(b.implemented, false); assert.equal(b.development_enabled, false);
+        assert.equal(b.open, false, b.id + " لا يفتح عند 60 بلا تنفيذ");
+        assert.equal(b.mission_ready, false);
+        assert.equal(b.mission_eligibility, "not_implemented");
+      }
+    }
+    const residence = state.data.buildings.find((b) => b.id === "residence");
+    assert.equal(residence.unlock_level, 32);
+    // رفض مباشر من API بلا خصم.
+    const moneyBefore = state.data.money;
+    const r = await call(env, "/api/upgrade", { method: "POST", token, body: { building: "residence" } });
+    assert.equal(r.status, 400); assert.equal(r.data.reason, "not_implemented");
+    const after = await call(env, "/api/state", { token });
+    assert.equal(after.data.money, moneyBefore, "لا خصم عند رفض غير المؤهل");
+  }
+
+  // أضعف مؤهل + تعادل بمؤشر تناوب محفوظ + جديد غير أضعف لا يسرق الدور.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    const buildings = Object.fromEntries(functional.map((id) => [id, 3]));
+    buildings.hospital = 1; buildings.garage = 1; buildings.palace = 2;
+    patchPlayer(env, token, { level: 60, money: 500000 },
+      { xp: xpFor(60), buildings, last_income: Math.floor(Date.now()/1000),
+        chapter: { ...baseChapter, building_mission_rotation_index: 5 } });
+    let state = await call(env, "/api/state", { token });
+    let current = state.data.chapter.missions.find((m) => m.id === state.data.chapter.current);
+    assert.equal(current.building, "garage", "تعادل الأضعف يحسمه مؤشر التناوب 5");
+    // قصر مستوى 2 أضعف من الباقي 3 لكنه ليس الأضعف 1، فلا يسرق الدور.
+    assert.notEqual(current.building, "palace");
+  }
+
+  // حد أقصى للكل: انتظار مناسب بلا مهمة وبلا تعليق.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    const buildings = Object.fromEntries(functional.map((id) => [id, id === "palace" ? 50 : 10]));
+    patchPlayer(env, token, { level: 60, money: 500000 },
+      { xp: xpFor(60), buildings, last_income: Math.floor(Date.now()/1000), chapter: { ...baseChapter } });
+    const state = await call(env, "/api/state", { token });
+    assert.equal(state.data.chapter.current, null);
+    assert.equal(state.data.chapter.waiting_for_eligible_building, true);
+    assert.deepEqual(state.data.chapter.upcoming_buildings, []);
+    assert.ok(state.data.buildings.filter((b) => functional.includes(b.id))
+      .every((b) => b.mission_ready === false && b.mission_eligibility === "max_level"));
+  }
+
+  // ترحيل idempotent: مكافأة مكررة في الحفظ مرة واحدة، ولا تصفير.
+  {
+    const env = makeEnv(); const { token } = await register(env);
+    const buildings = Object.fromEntries(functional.map((id) => [id, 1])); buildings.residence = 2;
+    patchPlayer(env, token, { level: 32, money: 123456 },
+      { xp: xpFor(32), buildings, last_income: Math.floor(Date.now()/1000),
+        chapter: { ...baseChapter,
+          generated_mission: { seq: 11, building: "residence", target: 2 },
+          pending_mission_rewards: [
+            { id: "pending-gen-11-residence-2", source_id: "gen-11-residence-2", kind: "generated",
+              seq: 11, building: "residence", target: 2, title: "مكافأة مستحقة",
+              reward: { money: 1000, gems: 5, prestige: 2 } },
+            { id: "pending-gen-11-residence-2", source_id: "gen-11-residence-2", kind: "generated",
+              seq: 11, building: "residence", target: 2, title: "مكافأة مستحقة",
+              reward: { money: 1000, gems: 5, prestige: 2 } },
+          ] } });
+    let state = await call(env, "/api/state", { token });
+    state = await call(env, "/api/state", { token }); // ترحيل متكرر
+    const saved = JSON.parse(env.DB.rows.get(token).state);
+    assert.equal(saved.chapter.building_missions_migration_version, 1);
+    assert.equal(saved.chapter.pending_mission_rewards.length, 1, "مرة واحدة فقط");
+    assert.deepEqual(saved.chapter.claimed, allIds, "لا تصفير claimed");
+    assert.equal(saved.buildings.residence, 2, "لا تصفير مستويات");
+    assert.ok(saved.xp >= xpFor(32), "لا تصفير XP");
+    assert.ok(state.data.money >= 123456, "لا تصفير عملات");
+    assert.ok(saved.chapter.building_mission_records.residence, "سجل مستقل لكل مبنى");
+    const current = state.data.chapter.missions.find((m) => m.id === state.data.chapter.current);
+    assert.equal(current.pending_reward, true);
+    let r = await call(env, "/api/chapter-mission", { method: "POST", token, body: { id: current.id, action: "claim" } });
+    assert.equal(r.status, 200, r.text);
+    const moneyAfter = r.data.player.money;
+    r = await call(env, "/api/chapter-mission", { method: "POST", token, body: { id: current.id, action: "claim" } });
+    assert.equal(r.status, 400, "استلام مكرر مرفوض");
+    state = await call(env, "/api/state", { token });
+    assert.equal(state.data.money, moneyAfter, "لا مكافأة مكررة");
+  }
+
+  // حراس الواجهة الستة.
+  const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
+  assert.match(ui, /function currentMission\(\)[\s\S]*?missionBuildingReady\(m\)/);
+  assert.match(ui, /function missionDest\(m\)\{\s*if\(!m\|\|!missionBuildingReady\(m\)\)return null;/);
+  assert.match(ui, /function goMissionDest\(m\)[\s\S]*?if\(!d\)return;/);
+  assert.match(ui, /function renderMissionBar\(\)[\s\S]*?missionBuildingReady\(m\)/);
+  assert.match(ui, /function openChapter\(\)[\s\S]*?!missionBuildingReady\(m\)/);
+  assert.match(ui, /cur\.building===b\.id&&b\.mission_ready/);
+  assert.match(ui, /if\(b\.locked\)\{[\s\S]*?bUpgrade'\)\.classList\.add\('hidden'\)/);
 });

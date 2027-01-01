@@ -1,20 +1,20 @@
 // مقياس بشري موحد لخريطة DONDARO.
-// المرجع: عرض خريطة 1152px -> شخص 12x24px (1.042% x 2.083%).
+// المرجع: عرض خريطة 1152px -> شخص 9x18px ثابت.
 // كل أبعاد الأشخاص على الخريطة تمر من هنا، ولا مقياس منفصل في أي نظام رسم.
 export const HUMAN_SCALE = Object.freeze({
   referenceMapWidth: 1152,
-  referenceHeight: 24,
-  referenceWidth: 12,
-  heightRatio: 24 / 1152,
-  widthRatio: 12 / 1152
+  referenceHeight: 18,
+  referenceWidth: 9,
+  heightRatio: 18 / 1152,
+  widthRatio: 9 / 1152
 });
 
 // أسماء توافقية للكود والاختبارات السابقة، مشتقة من الثابت الموحد فقط.
 export const HUMAN_REFERENCE_MAP_WIDTH = HUMAN_SCALE.referenceMapWidth;
 export const HUMAN_HEIGHT_RATIO = HUMAN_SCALE.heightRatio;
 export const HUMAN_WIDTH_RATIO = HUMAN_SCALE.widthRatio;
-export const HUMAN_MIN_VARIANT = 0.85;
-export const HUMAN_MAX_VARIANT = 1.15;
+export const HUMAN_MIN_VARIANT = 1;
+export const HUMAN_MAX_VARIANT = 1;
 
 const humanDimensionsCache = new Map();
 
@@ -28,7 +28,7 @@ export function clampHumanVariant(variant) {
 // displayedMapWidth هو عرض الخريطة المعروض فعليًا بالبكسل
 // (mapWorldW * mapScale). لا حد أعلى أو أدنى بالبكسل على الحجم:
 // الشخص يكبر ويصغر بنفس نسبة الزوم تمامًا كالمباني والمركبات.
-// variant اختياري لاختلاف طبيعي ثابت لكل شخصية بين 85% و115%.
+// الحجم ثابت 9x18 لكل الأشخاص؛ variant توافقية فقط وتُثبّت عند 1.
 export function getHumanDimensions(displayedMapWidth, variant) {
   const mapWidth = Number.isFinite(displayedMapWidth) && displayedMapWidth > 0
     ? displayedMapWidth : 0;

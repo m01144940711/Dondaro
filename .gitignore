@@ -10,3 +10,11 @@ dist/
 *.jpg
 *.jpeg
 *.png
+# أصول v2.1 المعتمدة المطلوبة لاختبار الأحجام تدخل Git
+!assets/map-v2.webp
+!assets/faces1.webp
+!assets/faces2.webp
+!assets/roco.webp
+!assets/victor.webp
+!assets/icon-boss.webp
+!assets/unit-*.webp
