@@ -300,3 +300,40 @@ test("worker: health reports intro version, homepage contains intro", async () =
   assert.ok(home.includes('id="introOverlay"'));
   assert.ok(home.includes("اضغط للبدء"));
 });
+
+test("intro loading fix: immediate poster/status and independent asset timeouts", async () => {
+  assert.match(ui, /id="introPoster"[\s\S]*\/img\/icon\.webp\?v=28/);
+  assert.match(ui, /id="introStatus"[^>]*>بنجهّز المشهد والخريطة والموسيقى…/);
+  assert.match(ui, /introAssetTimeoutMs=\{video:15000,map:8000,icon:8000,audio:8000\}/);
+  const { sandbox, elements, timers, images, audios } = makeRuntime();
+  sandbox.startIntro();
+  await tick();
+  // Delayed video alone: other assets complete, progress is exactly 50%.
+  images.forEach((im) => im.onload());
+  audios[0].emit("loadedmetadata");
+  assert.equal(sandbox.introPctShown, 50);
+  assert.equal(elements.introStart.disabled, true);
+  // Video timeout fails only video; it is not counted as success.
+  timers.find((t) => t.ms === 15000).fn();
+  assert.ok(sandbox.introFailed.video);
+  assert.equal(sandbox.introPctShown, 50);
+  assert.equal(elements.introOverlay.classList.contains("error"), true);
+});
+
+test("intro loading fix: map failure is 70%, retry success clears old error", async () => {
+  const { sandbox, elements, images, audios } = makeRuntime();
+  sandbox.startIntro();
+  await tick();
+  elements.introVideo.emit("canplaythrough");
+  images[0].onerror(); // map
+  images[1].onload(); // icon
+  audios[0].emit("loadedmetadata");
+  assert.equal(sandbox.introPctShown, 70);
+  assert.match(elements.introError.textContent, /تعذّر تحميل الخريطة/);
+  sandbox.introRetry();
+  assert.equal(elements.introError.textContent, "");
+  images[2].onload();
+  assert.equal(sandbox.introPctShown, 100);
+  assert.equal(elements.introError.textContent, "");
+  assert.equal(elements.introOverlay.classList.contains("error"), false);
+});

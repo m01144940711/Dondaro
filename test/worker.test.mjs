@@ -127,7 +127,7 @@ test("register: بداية مستوى 1 و10000 فلوس و10 هيبة و24 مب
   assert.equal(player.heat, 0);
   assert.equal(player.buildings.length, 24);
   assert.ok(player.buildings.every((b) => b.level === 1));
-  assert.ok(player.buildings.every((b) => b.upgrade_cost === 500));
+  assert.ok(player.buildings.every((b) => b.open ? b.upgrade_cost === 500 : b.upgrade_cost === null));
   assert.equal(player.alliances_unlocked, false);
   assert.equal(player.max_level, 60);
   // نتيجة السيناريو مبهمة قبل القرار: اختيارات بس، من غير أي نتيجة.
@@ -269,7 +269,7 @@ test("scenario: تسلسل لحد الحكيم وقتل الحكيم في دور
   assert.equal(r.data.player.loyalty, 45);
   assert.match(r.data.dialogue.boss, /اقتلوه/);
   assert.match(r.data.dialogue.reply, /الدم بيجيب دم/);
-  assert.deepEqual(r.data.dialogue.effects, { prestige: -3, power: -3, heat: 15, money: -1500, loyalty: -5, gems: 0 });
+  assert.deepEqual(r.data.dialogue.effects, { prestige: -3, power: -3, heat: 15, money: -1500, loyalty: -5, prestige_earned: -3, prestige_before: 20, prestige_after: 17, prestige_capped: false, prestige_floored: false, gems: 0 });
   assert.equal(r.data.player.level, 2); // XP من السيناريوهات رفع المستوى
   // اللي بعده بالترتيب: خيانة من الداخل.
   assert.equal(r.data.player.scenario.id, 4);
@@ -401,16 +401,16 @@ test("v2.1 collect: رسالة واضحة حتى لو الدخل صفر، وبا
   assert.equal(r.status, 200);
   assert.match(r.data.message, /الدخل بيزيد تلقائيًا/);
   assert.equal(r.data.player.money, 10000);
-  // 90 ثانية عدت: دقيقة واحدة تتحسب (51) و30 ثانية تفضل محفوظة.
+  // 90 ثانية عدت: التسوية بالثانية بمعدل 3105/ساعة = 77، والكسر يفضل محفوظًا.
   const row = env.DB.rows.get(token);
   const st = JSON.parse(row.state);
   st.last_income = Math.floor(Date.now() / 1000) - 90;
   row.state = JSON.stringify(st);
   r = await call(env, "/api/collect", { method: "POST", token, body: {} });
-  assert.equal(r.data.player.money, 10051);
+  assert.equal(r.data.player.money, 10077);
   assert.match(r.data.message, /الدخل انضاف تلقائيًا/);
   const after = JSON.parse(env.DB.rows.get(token).state);
-  assert.ok(Math.floor(Date.now() / 1000) - after.last_income >= 29, "باقي الدقيقة محفوظ");
+  assert.ok(Math.floor(Date.now() / 1000) - after.last_income < 2, "كسر العملة محفوظ داخل المؤقت");
 });
 
 test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلية، بلا rAF، أصول بإصدار، لوحات أصغر", async () => {
@@ -424,7 +424,7 @@ test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلي�
   }
   assert.match(html, /\/img\/map-v333-lo\.webp\?v=46/); assert.match(html, /map-v333-t/);
   assert.match(html, /\/img\/icon\.webp\?v=28/);
-  assert.match(html, /autoIncome/); assert.ok(html.includes("اجمع الدخل") && html.includes("moneyPopup"), "زر جمع الدخل داخل رسالة نقص الفلوس فقط"); assert.ok(!html.includes("ادفع الرشوة"), "لا رشوة في المتجر");
+  assert.match(html, /autoIncome/); assert.ok(!html.includes("اجمع الدخل") && html.includes("moneyPopup"), "لا زر جمع يدوي؛ الدخل تلقائي"); assert.ok(!html.includes("ادفع الرشوة"), "لا رشوة في المتجر");
   assert.match(html, /\.close-x\{width:40px;height:40px/);
   assert.match(html, /\.panel\{width:min\(520px,92vw\)/);
   assert.match(html, /animation:pace/);
@@ -439,14 +439,21 @@ test("v2.1 واجهة خفيفة: أشخاص قليلون بأسماء فعلي�
 });
 
 test("v2.1 أحجام الأصول المضغوطة أصغر من v2", async () => {
-  const { statSync } = await import("node:fs");
-  const sizes = {
-    "map-v2.webp": 580468, "faces1.webp": 139188, "faces2.webp": 131056,
-    "roco.webp": 74878, "victor.webp": 56662, "icon-boss.webp": 60038,
-  };
-  for (const [file, before] of Object.entries(sizes)) {
-    const now = statSync(new URL("../assets/" + file, import.meta.url)).size;
-    assert.ok(now < before, file + " " + now + " < " + before);
+  const { readFileSync, statSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const manifest = JSON.parse(readFileSync(
+    new URL("../assets/asset-sizes-manifest.json", import.meta.url), "utf8"));
+  assert.equal(manifest.referenceVersion, "v2");
+  const { embeddedUnitImage, embeddedLegacyAsset } = await import("../src/unit-images.js");
+  for (const [file, info] of Object.entries(manifest.assets)) {
+    assert.equal(info.delivery, "embedded-base64-in-src/unit-images.js", file);
+    const bytes = embeddedUnitImage(file) || embeddedLegacyAsset(file);
+    assert.ok(bytes, file + " مضمّنة في الكود");
+    assert.equal(bytes.length, info.currentBytes, file + " الحجم الموثق");
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), info.sha256, file + " البصمة");
+    if (info.referenceBytes)
+      assert.ok(bytes.length < info.referenceBytes,
+        file + " " + bytes.length + " < " + info.referenceBytes);
   }
 });
 
@@ -770,13 +777,16 @@ test("عدّاد الدخل وأرقام إنجليزية في كل الواجه
   assert.equal(player.income_pending, 0);
   assert.equal(player.income_per_hour, 3105);
   assert.equal(player.income_cap, 6210);
-  // ساعة عدت: الدخل المتراكم 3105
+  // ساعة عدت: إعادة فتح الحالة تسوّي 3105 تلقائيًا وتضيفها للفلوس.
   const row = env.DB.rows.get(token);
   const st = JSON.parse(row.state);
   st.last_income = Math.floor(Date.now() / 1000) - 3600;
   row.state = JSON.stringify(st);
   const s2 = await call(env, "/api/state", { token });
-  assert.equal(s2.data.income_pending, 3105);
+  assert.equal(s2.data.money, 13105);
+  assert.equal(s2.data.income_pending, 0);
+  const s3 = await call(env, "/api/state", { token });
+  assert.equal(s3.data.money, 13105, "إعادة التحميل لا تكرر الدخل");
   // رسائل السيرفر بأرقام إنجليزية
   const r = await call(env, "/api/train", { method: "POST", token,
     body: { building: "mercenaries", units: { "المرتزقة": 100 } } });
@@ -883,12 +893,13 @@ test("الحكيم: قبول النصيحة ورفضها بنتائج هيبة �
   }
 });
 
-test("مكتبة الحوارات: 141 حوارًا وشاشة موحدة وروابط هندسية وخيانة", async () => {
+test("مكتبة الحوارات: 153 حوارًا وشاشة موحدة وروابط هندسية وخيانة", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم الحوارات", "نابولي");
   const counts = a.player.dialogue_counts;
-  assert.equal(Object.keys(counts).length, 21);
-  assert.equal(Object.values(counts).reduce((x, y) => x + y, 0), 141, "120 قديم + 21 دفعة ChatGPT دون حذف");
+  assert.equal(Object.keys(counts).length, 23);
+  assert.equal(Object.values(counts).reduce((x, y) => x + y, 0), 153, "120 قديم + 21 دفعة ChatGPT + 12 لجابرييل وتاجر السلاح دون حذف");
+  assert.equal(counts.gabriel, 6); assert.equal(counts.armsdealer, 6);
   assert.equal(counts.don, 1); assert.equal(counts.renata, 6); assert.equal(counts.giuseppe, 8, "جوزيبي + أهل السوق");
   assert.equal(counts.silvano, 7, "سيلفانو + الزعماء المنافسون");
   for (const id of ["wise","vivian","roco","victor","sofia","clara","cairo","anastasia","zero","valeria","chef","marco","fini","bruno","diego","volkov","lawyer"]) {
@@ -934,9 +945,9 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
   // لها مبنى وشجرة من مهارتين.
   for (const b of a.player.buildings) {
     if (b.id !== "training" && !b.future) assert.ok(b.characters.length >= 1, b.id + " له شخصيات مهارات");
-    assert.equal(b.skill_max_rank, 1, b.id);
+    assert.equal(b.skill_max_rank, b.open ? 1 : 0, b.id);
   }
-  assert.equal(Object.keys(a.player.char_skills).length, 21);
+  assert.equal(Object.keys(a.player.char_skills).length, 23);
   for (const [id, sk] of Object.entries(a.player.char_skills)) {
     assert.equal(sk.options.length, 2, id + " مهارتين للاختيار");
     assert.ok(sk.building && sk.building_name, id + " مبنى");
@@ -995,7 +1006,7 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
   // واجهة: رسالة داخل الشاشة 3 ثوانٍ وزرين وشجرة مهارات وقوة.
   const page = await call(env, "/");
   for (const needle of ["moneyPopup", "showMoneyPopup", "setTimeout(hideMoneyPopup,3000)",
-    "اجمع الدخل", "روح للمتجر", "الفلوس مش كفاية يا زعيم", "skillTreeHtml",
+    "hideMoneyPopup", "روح للمتجر", "الفلوس مش كفاية يا زعيم", "skillTreeHtml",
     "upgradeSkill", "/api/upgrade-skill", "شجرة مهارات", "id=\"power\"",
     "upgradeBuilding", "moneyCheck"]) {
     assert.ok(page.text.includes(needle), needle);
@@ -1006,7 +1017,9 @@ test("v3.2 كل المباني: مهارات شخصياتها وقوة وهيب�
 test("شاشة العصابة الدائرية: صفحات وأسهم وX وانضمام تلقائي وهوية حمراء ذهبية", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم العصابة", "نابولي");
-  assert.equal(a.player.gang_members.length, 21, "كل الشخصيات في قائمة العصابة");
+  assert.equal(a.player.gang_members.length, 23, "كل الشخصيات في قائمة العصابة");
+  assert.ok(a.player.gang_members.some((m) => m.id === "gabriel" && m.name === "جابرييل"));
+  assert.ok(a.player.gang_members.some((m) => m.id === "armsdealer" && m.name === "تاجر السلاح"));
   const before = a.player.gang_members.length;
   const guard = a.player.applicants.find((x) => x.role === "guard");
   assert.ok(guard.pending);
@@ -1042,7 +1055,7 @@ test("v3.3 دفعة ChatGPT: 21 حوارًا وتحويل دخل وحدود وم
     body: { character: "don", choice: 0, dialogue_id: "cg-don-1" } });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.data.dialogue.effects,
-    { prestige: 2, power: 2, heat: 0, money: 0, loyalty: 3, gems: 2 });
+    { prestige: 2, power: 2, heat: 0, money: 0, loyalty: 3, prestige_earned: 2, prestige_before: 10, prestige_after: 12, prestige_capped: false, prestige_floored: false, gems: 2 });
   assert.match(r.data.dialogue.boss, /لن أضيع وقتي/);
   assert.match(r.data.dialogue.reply, /هذا ما كنت أنتظره/);
   // تكرار نفس الحسم مرفوض ولا مكافأة مزدوجة.
@@ -1079,7 +1092,7 @@ test("v3.3 دفعة ChatGPT: 21 حوارًا وتحويل دخل وحدود وم
 test("v3.4 JSON مستويات 1-60: استيراد 60 حوارًا و180 اختيارًا مرة واحدة", async () => {
   const env = makeEnv();
   const a = await register(env, "زعيم المستويات", "نابولي");
-  assert.equal(Object.values(a.player.dialogue_counts).reduce((x, y) => x + y, 0), 141,
+  assert.equal(Object.values(a.player.dialogue_counts).reduce((x, y) => x + y, 0), 153,
     "مكتبة الشخصيات الحالية محفوظة دون حذف");
   const ld = a.player.level_dialogue;
   assert.equal(ld.level, 1); assert.equal(ld.chapter, "العودة");
@@ -1088,7 +1101,7 @@ test("v3.4 JSON مستويات 1-60: استيراد 60 حوارًا و180 اخت
     body: { level: 1, choice: 1 } });
   assert.equal(r.status, 200, r.text);
   assert.deepEqual(r.data.dialogue.effects,
-    { prestige: 3, power: 1, heat: -1, money: 0, loyalty: 4, gems: 3 });
+    { prestige: 3, power: 1, heat: -1, money: 0, loyalty: 4, prestige_earned: 3, prestige_before: 10, prestige_after: 13, prestige_capped: false, prestige_floored: false, gems: 3 });
   assert.equal(r.data.player.level_dialogue.id, "lvlx-1", "الموسع يكمل الحالي تناوبًا");
   const again = await call(env, "/api/level-dialogue", { method: "POST", token: a.token,
     body: { level: 1, id: "lvl-1", choice: 1 } });
@@ -1154,7 +1167,7 @@ test("v3.6 شاشة نتيجة عربية منفصلة وضبط شاشات وص�
   // صور بلا تمديد: نسب ثابتة وcover للصور المفردة
   assert.match(page.text, /\.char-face\{[^}]*aspect-ratio:3\/4[^}]*background-size:500% auto/);
   assert.match(page.text, /\.char-card \.cf\{[^}]*aspect-ratio:4\/3[^}]*background-size:500% auto/);
-  assert.match(page.text, /\.dlg-hero\{[^}]*background-size:cover/);
+  assert.match(page.text, /\.dlg-hero\{[^}]*background-size:contain/);
   assert.match(page.text, /\.item-card img\{[^}]*object-fit:cover/);
   assert.doesNotMatch(page.text, /\.char-face\{width:92px;min-height:112px[^}]*background-size:500% 100%/);
   // كتابة مبانٍ بلا خلفية + نهار فقط + خريطة مضيئة بلا تظليم
@@ -1567,16 +1580,15 @@ test("v3.26 سلسلة مهام فصل أول كامل وبداية الثاني
 });
 
 
-test("v3.27 خريطة isometric نظيفة وطبقة مشي وأهداف عشوائية مستمرة", async () => {
+test("خريطة نظيفة وبوابات أشخاص حتمية بلا عشوائية", async () => {
   const env = makeEnv();
   const page = await call(env, "/");
   assert.match(page.text, /map-v333-lo\.webp\?v=46/);
   assert.match(page.text, /map-v333-t'\+i\+'\.webp\?v=46/);
   assert.doesNotMatch(page.text, /mapSurround|map-wide/);
-  assert.match(page.text, /WALK_NODES/);
-  assert.match(page.text, /pointInWalkMask/);
-  assert.match(page.text, /peoplePathsClear/);
-  assert.match(page.text, /Math\.random\(\)\*opts\.length/);
+  assert.match(page.text, /PEOPLE_GATES/);
+  assert.match(page.text, /PeopleGateSim/);
+  assert.doesNotMatch(page.text, /WALK_NODES|WALK_EDGES|peoplePathsClear/);
   assert.doesNotMatch(page.text, /pause=2\.4/);
   await env.DONDARO_KV.put("img:map-v333-lo", new Uint8Array([1,2,3]));
   const img = await worker.fetch(new Request("http://localhost/img/map-v333-lo.webp"), env);
@@ -1596,13 +1608,13 @@ test("زر موافق الذهبي الكبير في كل الحوارات وب�
   assert.doesNotMatch(page.text, /reply-hint|الرد وصل — دوس/);
 });
 
-test("v3.30 كل شخصية بصورة مستقلة والشيف بزي شيف", async () => {
+test("الكروت المعتمدة: 23 شخصية بصورة مستقلة والشيف بزي شيف", async () => {
   const r = await worker.fetch(new Request("https://x/"), { DONDARO_KV: new FakeKV(), DB: new FakeD1() });
   const html = await r.text();
-  const imgs = [...html.matchAll(/faceImg:'\/img\/char-([a-z]+)-v330\.webp/g)].map(m=>m[1]);
-  assert.equal(imgs.length, 21);
-  assert.equal(new Set(imgs).size, 21);
-  assert.ok(imgs.includes("chef") && imgs.includes("sofia") && imgs.includes("clara"));
+  const imgs = [...html.matchAll(/faceImg:'\/img\/hero-([a-z]+)-v342\.webp/g)].map(m=>m[1]);
+  assert.equal(imgs.length, 23);
+  assert.equal(new Set(imgs).size, 23);
+  assert.ok(imgs.includes("chef") && imgs.includes("sofia") && imgs.includes("clara") && imgs.includes("gabriel") && imgs.includes("armsdealer"));
   assert.ok(!/faceImg:'\/img\/(roco|victor|diego|volkov|wise)\.webp/.test(html));
 });
 

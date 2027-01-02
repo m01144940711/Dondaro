@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 parts = []
 for name in ("road-detector.js", "road-centerline.js",
-             "vehicle-system.js", "road-pathfinder.js"):
+             "vehicle-system.js", "road-pathfinder.js", "people-gates.js"):
     code = (ROOT / "src" / name).read_text(encoding="utf-8")
     code = re.sub(r"^import .*;$", "", code, flags=re.M)
     code = re.sub(r"^export ", "", code, flags=re.M)

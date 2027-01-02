@@ -6,6 +6,8 @@ import {
   findRoute, mapToScreen, screenToMap, VehicleSim, dist, toPx,
   footprintInsideRoad, vehicleDimsPx, MAP_W, MAP_H,
 } from "../src/vehicles-core.mjs";
+import { PEOPLE_GATES, findPeopleGateRoute, validatePeopleGate, validatePeopleRoute, nextPeopleTarget } from "../src/people-gates.js";
+import { getHumanDimensions } from "../src/human-scale.js";
 
 const data = JSON.parse(readFileSync(new URL("../src/road-network.json", import.meta.url), "utf8"));
 const ui = readFileSync(new URL("../src/ui.html", import.meta.url), "utf8");
@@ -467,16 +469,34 @@ test("إصلاح لقطات محمد: لا مركبات فوق المباني و
         "مسار رأسي فوق المباني عند x=47.4");
     }
   }
-  // الأشخاص: مقياس مركزي 2.083% من عرض الخريطة (24px على مرجع 1152) بلا سقف بكسل
+  // الأشخاص: 9×18px عند مرجع 1152، بتناسب زوم كامل بلا حد أدنى أو أقصى
   assert.match(ui, /function getHumanDimensions\(displayedMapWidth, variant\)/);
   assert.match(ui, /getHumanDimensions\(displayedMapWidth,w\.def\.heightVariant\)/);
   assert.doesNotMatch(ui, /personH=Math\.min\(/);
   assert.ok(!ui.includes("mapScale*0.021"), "الحجم العملاق القديم اتشال");
   assert.match(ui, /#people3d\{position:absolute;inset:0;width:100%;height:100%/,
     "كانفس الأشخاص بمقاس الشاشة لا بحجم buffer مضروبًا في كثافة البكسل");
-  // مسارات المشي على الأرصفة بين الصفوف لا داخل القطع
-  assert.match(ui, /r5c1:\[31\.8,61\.5\]/);
-  assert.ok(!ui.includes("r5c1:[31.8,59.6]"), "صف المشي القديم فوق الورشة اتشال");
+  // شبكة بوابات الأشخاص بدل عقد المشي العشوائية القديمة
+  assert.ok(!ui.includes("WALK_NODES") && !ui.includes("WALK_EDGES"));
+  assert.equal(PEOPLE_GATES.length, 24);
+  for (const gate of PEOPLE_GATES) assert.ok(validatePeopleGate(net, gate), gate.id);
+  let directed = 0;
+  for (const from of PEOPLE_GATES) for (const to of PEOPLE_GATES) {
+    if (from === to) continue;
+    const route = findPeopleGateRoute(net, from.id, to.id);
+    assert.ok(route && validatePeopleRoute(net, route), from.id + " -> " + to.id);
+    directed++;
+  }
+  assert.equal(directed, 552);
+  assert.equal(nextPeopleTarget(
+    { category: "family", currentGate: "family_home", scheduleIndex: 0 }, { level: 1 }).gateId,
+    "palace", "وجهة ثابتة لا عشوائية");
+  assert.deepEqual(
+    [getHumanDimensions(1152).width, getHumanDimensions(1152).height], [9, 18]);
+  assert.deepEqual(
+    [getHumanDimensions(576).width, getHumanDimensions(576).height], [4.5, 9]);
+  assert.deepEqual(
+    [getHumanDimensions(2304).width, getHumanDimensions(2304).height], [18, 36]);
   // مركبات مقروءة: أكبر من v3.35 وبصور حقيقية
   assert.ok(car.length >= 2.5 && car.width >= 1.3, "سيارة مقروءة على الموبايل");
   assert.ok(bike.length >= 1.9 && bike.width >= 0.86, "دراجة مقروءة على الموبايل");
